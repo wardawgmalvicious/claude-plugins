@@ -27,6 +27,8 @@ The 3 highest-leverage entry points (Monitor Fabric DW overview, Query Insights,
 - [Custom SQL pools](https://learn.microsoft.com/fabric/data-warehouse/custom-sql-pools) — the autonomous `SELECT` / non-`SELECT` split and what custom pools change: classifiers, burstable capacity, permissions, limits, and the `program_name` / `sql_pool_insights` queries that monitor them. Summarized in `monitoring.md` § SQL Pool Pressure.
 - [Configure custom SQL pools in the Fabric portal](https://learn.microsoft.com/fabric/data-warehouse/configure-custom-sql-pools-portal) — walkthrough, including proving which pool a query used from its Statement ID.
 - [Configure custom SQL pools by using the Fabric REST API](https://learn.microsoft.com/fabric/data-warehouse/configure-custom-sql-pools-api) — the `sqlPoolsConfiguration` calls listed in `warehouse-api.md`.
+- [On-demand billing for Fabric Data Warehouse (preview)](https://learn.microsoft.com/fabric/data-warehouse/on-demand-billing) — the workspace compute ceiling, queueing when it is hit, rejection at the 24-hour consumption limit, and the system pool's third of the ceiling under custom SQL pools. Summarized in `monitoring.md` § SQL Pool Pressure; pricing stays on Learn.
+- [Configure on-demand billing for Fabric Data Warehouse (preview)](https://learn.microsoft.com/fabric/data-warehouse/configure-on-demand-billing) — capacity-admin setup, ceiling sizing, and the `sql_pool_insights` query whose `current_workspace_capacity` column reads `F64` or `On-demand <n> CUs`.
 
 ## Performance guidance
 

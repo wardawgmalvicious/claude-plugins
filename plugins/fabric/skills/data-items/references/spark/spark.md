@@ -41,6 +41,39 @@ Two different things that are often confused:
 
 `spark.conf.get("trident.workspace.id")` also returns the workspace ID but is internal Spark conf, not documented surface, and is unavailable in pure-Python notebooks. Prefer `notebookutils.runtime.context` for identity lookups; reserve `spark.conf.*` for session tuning.
 
+## Power Query M in a notebook (preview)
+
+`notebookutils.powerquery` runs Power Query M from a notebook and
+returns PySpark DataFrames, through existing Fabric connections,
+gateway-backed ones included. Learn marks it preview, **read operations
+only** ([NotebookUtils Power Query utilities](https://learn.microsoft.com/fabric/data-engineering/notebookutils/notebookutils-power-query),
+read 2026-11-21; its examples are PySpark, and it says nothing of a
+Python notebook).
+
+```python
+notebookutils.powerquery.executeQuery(query_name, script, connections=None)
+```
+
+- **`query_name`** is a string or a list of unique, nonempty names. A
+  string returns a DataFrame. **A list returns a `QueryResults`
+  container, even for one name**: `successes` and `failures` dicts,
+  `results["Q"]` (raises `QueryExecutionError` on a failed query),
+  `get("Q")`, `is_all_success()` and `raise_if_failed()`.
+- **`script`** is an M expression, which NotebookUtils wraps in an M
+  document as a query of that name, or a whole M document. Several queries
+  need a document that begins `section`, each requested one a `shared`
+  member.
+- **`connections`** are Fabric connection names or IDs, a string or a
+  list; omit it for a query needing none. The M script still names the
+  source, so its details must match the connection. A duplicate name
+  needs the ID. The list is not assigned to queries by position: every
+  query in the document sees all of it.
+- **Limits**: 230 seconds per evaluation, 180 through a gateway; names
+  to 80 characters; the document to 512 KiB as UTF-8, the wrapper
+  included; up to 100 connections.
+- `notebookutils.powerquery.help()` and `help("executeQuery")` list the
+  module's own help.
+
 ## Python notebooks (no Spark)
 
 A Python notebook runs no Spark session, so most of this file does not
@@ -145,11 +178,36 @@ To keep the results, use a table or an MLV ([mlv.md](references/mlv.md)).
 - Avoid high-cardinality partition columns; aim for partitions ≥ 1 GB
 - SQL Endpoint metadata sync lag is normally < 1 minute but increases with: many lakehouses per workspace, small-file fragmentation, large ETL volume, or SQLEP idle > 15 min (this describes the legacy background sync)
 
-### New SQL analytics endpoint metadata sync (PREVIEW, May 2026)
+### New SQL analytics endpoint metadata sync (GA, November 2026)
 
-Opt-in faster sync that keeps data queryable within seconds of landing. **Preview** — and applies to **NEW SQL analytics endpoints only**: existing endpoints in the workspace stay on the legacy sync above.
+Faster sync that keeps data queryable within seconds of landing.
+**Generally available, and the default for a new endpoint**: provisioning
+one sets the workspace to **New metadata sync**. An existing endpoint
+keeps the sync it was created with: new if the workspace had New
+metadata sync on then, else the legacy sync above until upgraded (Learn's
+[metadata sync](https://learn.microsoft.com/fabric/data-engineering/sql-analytics-endpoint-metadata-sync#new-metadata-sync)
+page, read 2026-11-21).
 
-- **Enable**: Workspace settings → Warehouse → New metadata sync (preview). Only endpoints created *after* enabling get the new sync.
+- **Enable**: Workspace settings → Data Warehouse → New metadata sync.
+  It applies to new endpoints in the workspace and upgrades no existing
+  one.
+- **Upgrade an existing endpoint** by three REST calls, which Learn
+  marks preview though the sync itself is GA:
+  1. Check the version: `metadataSyncMigrationStatus` returns `V1`
+     (legacy) or `V2` (new); the item details' **Metadata sync** reads
+     **Legacy** for V1.
+  1. Run `preflightMetadataSyncUpgrade`, which assesses each table and
+     changes none. It blocks a table with multi-part checkpoints, more
+     than 1,000 commits since its last checkpoint, or `id` column
+     mapping.
+  1. Run `upgradeMetadataSync`, a maintenance activity, since it changes
+     tables. One table upgraded makes the endpoint V2; a table that
+     fails stays on V1 and doesn't sync automatically, and a resend
+     retries only those. Scheduled `refreshMetadata` calls
+     are no longer needed for V2 tables.
+
+  Methods, paths and responses:
+  [sql-endpoint-api.md](../warehouse/references/sql-endpoint-api.md).
 - **Architecture**: external-tables-based Delta-log parsing with decoupled schema-vs-data change detection (schema changes and data changes refresh separately), plus a periodic background refresh and on-demand refresh when a read query hits stale data.
 - **New DMV** `sys.dm_db_external_tables_log_status` — `last_update_time_utc`, `latest_log_version`, `latest_checkpoint_version`, `is_blocked` (`1` = last update blocked, `0` = succeeded).
 - **Targeted manual refresh** (new-sync endpoints only, for data-only changes):
@@ -159,7 +217,8 @@ Opt-in faster sync that keeps data queryable within seconds of landing. **Previe
   ```
 
   For schema changes (add/drop tables or columns, type changes) use the full-item Refresh SQL endpoint metadata REST API instead.
-- **Limitations**: no support for multi-part checkpoint (a deprecated Delta feature — tables containing them fail to update); cannot be enabled when the workspace uses workspace private link.
+- **Limitations**: no support for multi-part checkpoint (a deprecated
+  Delta feature — tables containing them fail to update).
 
 ## Notebook REST API / UI Upload
 

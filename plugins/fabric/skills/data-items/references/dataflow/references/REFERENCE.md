@@ -18,7 +18,9 @@ in [dataflow-api.md](dataflow-api.md) § Public parameter types.
 Supported destinations: Azure SQL databases, Azure Data Explorer
 (Kusto), Azure Data Lake Gen2, Fabric Lakehouse tables, Fabric Lakehouse
 files, Fabric Warehouse, Fabric KQL database, Fabric SQL database,
-SharePoint files, Snowflake, PostgreSQL.
+SharePoint files, Snowflake, PostgreSQL, and in preview Google BigQuery
+and Amazon S3 ([below](#google-bigquery-and-amazon-s3-destinations-preview),
+Learn, 2026-11-21).
 
 - **Only tabular queries** can take a destination — functions and lists
   cannot.
@@ -75,6 +77,19 @@ with no remapping. Under manual dynamic schema, update the column
 mapping yourself before republishing. Through an on-premises data
 gateway, install the latest gateway version; older ones lack the
 connector changes Snowflake destinations need (Learn, 2026-10-06).
+
+### Google BigQuery and Amazon S3 destinations (preview)
+
+Both are in preview (Learn, 2026-11-21). BigQuery writes tables in a
+BigQuery dataset; S3 writes files in an S3 bucket. Add one by **Add data
+destination** on the query, with a connection that has write permission.
+Through an on-premises data gateway, both need the November 2026 release,
+version **3000.342.0** or later. Amazon S3 is also a data source.
+Learn's known issues for them: BigQuery writes can be slower than
+expected during preview, BigQuery has an empty-query-result limitation,
+and S3 has a bucket-root write limitation with a subfolder workaround.
+Settings for each are on the connector pages, which this reference has
+not read.
 
 ### Type support
 

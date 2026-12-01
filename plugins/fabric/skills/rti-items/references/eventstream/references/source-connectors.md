@@ -16,7 +16,8 @@ schema mode. Summarised in `eventstream.md`; this is the exhaustive list.
 | **MongoDB CDC** | **GA (September 2026).** Specify collections to monitor; initial snapshot + tail. No Git integration or deployment-pipeline support |
 | **Azure Cosmos DB CDC** | Container-level change feed |
 | **Mirrored Database Delta CDF (preview, April 2026)** | New: stream row-level inserts/updates/deletes from a Mirrored Database's Delta Change Data Feed into Eventstream. Toggle via Mirrored DB config dashboard → **Delta table management** → **Enable delta change data feed**, or via `enableDeltaChangeDataFeed` in the [Mirrored DB REST API](https://learn.microsoft.com/fabric/mirroring/mirrored-database-rest-api#enable-delta-change-data-feed-for-a-mirrored-database). Connector reference: [extended capabilities](https://learn.microsoft.com/fabric/mirroring/extended-capabilities). Held as preview: What's New calls it GA (September 2026), but Learn's source list still says "Mirrored Database Change Feed (preview)" (2026-10-06). |
-| **Azure Event Hubs / IoT Hub** | Native sources — no CDC layer. Event Hubs auth is **Shared Access Key** in both the basic and extended-features pivots; **workspace identity** (Entra ID) instead of shared access keys is in **preview (Aug 2026)** — announced in What's New, but not yet on the connector's Learn page, so expect the UI to lead the docs. Not the **Event Hubs shortcut** (preview), which makes the hub the default stream: [below](#azure-event-hubs-shortcuts-preview) |
+| **Azure Event Hubs / IoT Hub** | Native sources — no CDC layer. Event Hubs auth is **Shared Access Key** in both the basic and extended-features pivots; **workspace identity** (Entra ID) instead of shared access keys is in **preview (Aug 2026)** — announced in What's New, but not yet on the connector's Learn page, so expect the UI to lead the docs. Not the **Event Hubs shortcut** (preview), which makes the hub the default stream: [below](#azure-event-hubs-shortcuts-preview). IoT Hub can also push into a custom endpoint source by its **routing endpoint** (GA): [below](#azure-iot-hub-routing-endpoint) |
+| **Business events** | **GA (November 2026).** Consume a business event from an Event Schema Set; several at once only from the same set. The consumer must be in the set's region, and a source workspace that blocks public access needs the eventstream in the same workspace or a private link. Publish business events after the eventstream is running: those sent while it is stopped aren't processed. [Learn](https://learn.microsoft.com/fabric/real-time-hub/add-source-business-events), read 2026-11-21 |
 | **Apache Kafka / Amazon MSK / Confluent Cloud Kafka** | Kafka-protocol sources — base connector **GA (June 2026)**; SASL_SSL / SASL_PLAINTEXT / Microsoft Entra auth. Custom-CA / mTLS also **GA (July 2026)** — see below |
 | **Amazon Kinesis Data Streams** | Single-shard or multi-shard |
 | **Azure Service Bus** | Queue or topic subscription — **GA (June 2026)** |
@@ -29,6 +30,36 @@ schema mode. Summarised in `eventstream.md`; this is the exhaustive list.
 | **Real-time weather** | Fabric-hosted demo source |
 | **Azure Data Explorer** | Pull from an existing ADX table |
 | **Custom stream connector (preview)** | Upload a Kafka Connect **source** plugin (sink plugins aren't supported); it then appears as a source in Real-Time hub. Sources on private networks, virtual or on-premises, aren't supported |
+
+## Azure IoT Hub routing endpoint
+
+**IoT Hub pushes into an eventstream**, the reverse of the source row
+above, which pulls. The **Microsoft Fabric Eventstream routing endpoint
+is GA** and covers the classic and MQTT v5 connection profiles, though
+the MQTT v5 profile itself stays preview. Every claim here is from
+Learn's [IoT Hub
+endpoints](https://learn.microsoft.com/azure/iot-hub/iot-hub-devguide-endpoints),
+bar the CLI's parameters and status, from its
+[`az iot hub message-endpoint create`](https://learn.microsoft.com/cli/azure/iot/hub/message-endpoint/create)
+reference, both read 2026-11-21.
+
+- **Target**: a published eventstream's **custom endpoint** (custom app)
+  source. In its **Details** pane pick **Event Hub** as the protocol and
+  **Entra ID Authentication**, and take the connection details; set up
+  the workspace for Entra auth first.
+- **Auth**: Entra ID only, by the hub's system- or user-assigned managed
+  identity. A SAS key isn't supported.
+- **Messages**: CloudEvents 1.0 binary content mode over AMQP, not the
+  schema other routing endpoints use. User metadata is still there but
+  surfaces only through `GETMETADATAPROPERTYVALUE` in a SQL operator
+  ahead of the destination.
+- **Enrichment property names**: start with a lowercase letter, only
+  lowercase letters and digits, at most 20 characters; no hyphen,
+  underscore, period or camelCase.
+- **Create it** with the Azure CLI or Bicep. `az iot hub message-endpoint
+  create fabric-eventstream` needs the Fabric workspace, eventstream and
+  source GUIDs and the source's `sb://` URI and entity path, and its
+  command group is **preview**.
 
 ## Azure Event Hubs shortcuts (preview)
 

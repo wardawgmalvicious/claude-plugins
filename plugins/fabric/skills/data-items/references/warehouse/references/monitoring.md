@@ -197,9 +197,38 @@ values above. Three behaviours to plan for (Learn, read 2026-10-24):
   "The assigned SQL pool for this query has no resources and must be
   reconfigured." until an admin reconfigures the pools.
 
-## SQL Endpoint Metadata Sync (new sync — Preview, May 2026)
+**On-demand billing (preview, Learn read 2026-11-30)** is a capacity
+admin setting that bills warehouse compute apart from the Fabric
+capacity, under a per-workspace compute ceiling, and it changes how the
+pools above behave:
 
-Diagnose slow/stale Lakehouse SQLEP reads when queries return data older than what has landed. On endpoints created under the **new metadata-sync preview** (opt-in, new endpoints only):
+- With custom SQL pools on, the workspace compute ceiling becomes the
+  total poolable compute. The system pool always takes about a third of
+  it, and the percentages given to user-controlled pools apply to the
+  remaining two-thirds, not to the full ceiling.
+- A workspace at its ceiling queues queries until resources free up;
+  nothing is throttled or cancelled, and running queries finish. A query
+  whose plan cannot fit within the ceiling is rejected: "This query was
+  rejected due to current capacity constraints".
+- Once the capacity's rolling 24-hour consumption limit is reached, new
+  queries are rejected until consumption is available again.
+- `sql_pool_insights.current_workspace_capacity` says which billing a
+  pool runs on: an F SKU name such as `F64` for shared capacity, or
+  `On-demand <n> CUs` with the pool's currently allocated ceiling.
+- Alerting on approaching the spend or ceiling limits is not available
+  in preview.
+
+Pool pressure under a ceiling therefore means the ceiling may be too
+low. Capacity admins set it
+([on-demand billing](https://learn.microsoft.com/fabric/data-warehouse/on-demand-billing),
+[configure it](https://learn.microsoft.com/fabric/data-warehouse/configure-on-demand-billing)).
+
+## SQL Endpoint Metadata Sync (new sync — GA, November 2026)
+
+Diagnose slow/stale Lakehouse SQLEP reads when queries return data older
+than what has landed. On endpoints on the **new metadata sync** (V2:
+one created with the workspace setting on, as a new endpoint now is by
+default, or a legacy one upgraded):
 
 ```sql
 -- Inspect per-table sync freshness and blocked state
@@ -210,7 +239,11 @@ FROM sys.dm_db_external_tables_log_status;   -- is_blocked: 1 = last update bloc
 EXEC sys.sp_dw_refresh_ext_table 'dbo.<table>';
 ```
 
-Schema changes (add/drop tables or columns, type changes) need the full-item Refresh SQL endpoint metadata REST API instead. Full preview note — enablement, architecture, limitations — lives in **[spark.md](../../spark/spark.md)**; the slow-SQLEP gotcha cross-references it in the **rest-api skill**'s `references/gotchas.md`.
+Schema changes (add/drop tables or columns, type changes) need the
+full-item Refresh SQL endpoint metadata REST API instead. The full note —
+enablement, upgrade, architecture, limitations — lives in
+**[spark.md](../../spark/spark.md)**; the slow-SQLEP gotcha
+cross-references it in the **rest-api skill**'s `references/gotchas.md`.
 
 ## Result Set Caching
 

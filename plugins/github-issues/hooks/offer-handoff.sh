@@ -68,9 +68,10 @@
 # the offer for a board, its briefs filed as issues by the file-issue skill,
 # and there or where it finds no brief it names the command that lists a
 # board's issues: handoff-status.py, in the triage-inbox skill deployed beside
-# this hook or, run from a plugin, in the plugin's own
-# skills/triage-inbox/scripts/, which the plugin ships beside the skills
-# that call it. It names nothing where neither holds it, and never reads the
+# this hook or, run from a plugin, in ${CLAUDE_PLUGIN_ROOT}/scripts/, where
+# the plugin keeps a copy for the skills that call it, in place and
+# installed alike. It names
+# nothing where none holds it, and never reads the
 # board itself: a SessionStart hook must not wait on the network. A repo with
 # neither the folder nor the rule, or a cwd in no checkout, gets the paragraph
 # on skills alone: an offer there would have nowhere to put a brief.
@@ -192,25 +193,26 @@ home_relative() {
 # board_command: the line naming the command that lists a board's issues,
 # where handoff-status.py is found; nothing otherwise.
 board_command() {
-    local base shown
+    local base shown script=skills/triage-inbox/scripts/handoff-status.py
     if [[ -n ${CLAUDE_PLUGIN_ROOT:-} ]]; then
         base=${CLAUDE_PLUGIN_ROOT//\\//}
         base=${base%/}
-        [[ -f $base/skills/triage-inbox/scripts/handoff-status.py ]] || return 0
+        script=scripts/handoff-status.py
+        [[ -f $base/$script ]] || return 0
         home_relative "$base"
         shown=$REPLY
     else
         base=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
         base=${base//\\//}
         base=${base%/}
-        [[ -f $base/skills/triage-inbox/scripts/handoff-status.py ]] || return 0
+        [[ -f $base/$script ]] || return 0
         # Shown from ~, so the profile path stays out of the context.
         # shellcheck disable=SC2088 # a literal ~ for Claude's command, never expanded here
         shown="~/${base##*/}"
     fi
     # shellcheck disable=SC2016 # the backticks are literal, marking a command
-    printf 'Open issues on a GitHub board linked to this repo, where it keeps its\nqueue on one, are listed by `uv run --no-project %s/skills/triage-inbox/scripts/handoff-status.py . --no-inbox`.\n' \
-        "$shown"
+    printf 'Open issues on a GitHub board linked to this repo, where it keeps its\nqueue on one, are listed by `uv run --no-project %s/%s . --no-inbox`.\n' \
+        "$shown" "$script"
 }
 
 HEAD='This session was just compacted. A compaction summary keeps conclusions and

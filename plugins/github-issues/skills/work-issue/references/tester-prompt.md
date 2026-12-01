@@ -53,7 +53,8 @@ user can make, stop at once without working around it. If what was
 denied is a script you wrote to set up your probes, keep it, and on the
 DECIDE line give its full path and ask whether the parent should run it.
 
-End your reply with four labelled lines:
+End your reply, and any later one, with four labelled lines, each in
+full, never pointing back to an earlier reply:
 STATUS: passed, failed or stopped, and why.
 COMMITS: each commit's hash and subject, or none.
 DECIDE: a question for the user, or none.
@@ -82,6 +83,19 @@ paragraph where there is one:
 main checkout's copy: run every arm from a probe holding this
 worktree's copy, on --setting-sources project,local, as test-skill
 step 7 says.
+```
+
+For a skill in a plugin group, one the repo's marketplace serves in
+place, put this paragraph in place of the standing-group one:
+
+```text
+<name> is in the plugin <group>, which this machine loads from the main
+checkout: run every arm on --setting-sources project,local with
+--plugin-dir naming a scratch copy of this worktree's <group> folder,
+its plugin.json given its marketplace entry's skills paths, and one
+more --plugin-dir per plugin its dependencies name, as test-skill's
+guide to reading a failure says. A copy of the skill alone leaves
+${CLAUDE_PLUGIN_ROOT} literal and tests the harness.
 ```
 
 For a child of `work-issue`'s retest, which runs beside the rest of its
@@ -124,6 +138,10 @@ claude -p -n "test-skill: <name>" --permission-mode auto --permission-prompts no
   stdin is no argument. The pilot's first user record was the
   `test-skill` expansion (the pilot skill's `tests/skills/<name>/README.md`,
   where the repo keeps one).
+- **The plugin-group paragraph**: a plugin's skill reaches its scripts
+  by `${CLAUDE_PLUGIN_ROOT}`, which a copy of the skill alone leaves
+  literal, and a bare `--plugin-dir` on the group lists none of its
+  skills; test-skill's guide to reading a failure has the measure.
 - **The smoke paragraph**: the child rates nothing itself, and
   `test-skill` runs its full matrix unless told the change is a rename;
   the parent read `owed` from `retest.md`'s `--base` row.
@@ -204,6 +222,10 @@ claude -p -n "test-skill: <name>" --permission-mode auto --permission-prompts no
 - **"delete no brief"**: `test-skill` step 10 deletes a brief still
   queued, and an open edit brief naming the skill would lose its edit
   unmade.
+- **"and any later one … in full"**: a child woken after its labelled
+  reply, by a background task's notice, answered `NOTES: as in the
+  previous reply`, and `.result` holds only the last reply, so its stamp
+  command came back from the transcript instead (observed 2026-12-01, 2.1.333).
 - **The four labelled lines**: the parent reads `STATUS:` for passed,
   failed or stopped, `COMMITS:` beside `git log`, and asks `DECIDE:` and
   reports `NOTES:`.

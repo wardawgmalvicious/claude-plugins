@@ -125,10 +125,16 @@ question.
   report says its Markdown's claims went unchecked. **Where `review-code`
   is not installed**, invoke the bundled `/code-review` on
   `git diff --cached` and every staged path but Markdown instead (Claude
-  Code's skills docs, read 2026-11-16). It runs in the background, so end
-  the turn and commit only once its findings arrive, treating each as a
-  critical one (code-review-local docs, read 2026-11-16); with neither,
-  the report says no review ran. A shared tree's
+  Code's skills docs, read 2026-11-16). **Where the call starts a
+  background review, end the turn and commit only once its findings
+  arrive** (code-review-local docs, read 2026-11-16); where it returns
+  them in the turn, as the desktop app's model-invoked run did (observed
+  2026-11-21, 2.1.328), go on with them. **It marks each finding Important, Pre-existing
+  or Nit** (Claude Code changelog 2.1.328, read 2026-11-21): an Important
+  one stops the commit as a critical one does, and the rest go in the
+  report as left. **A finding carrying none of the three is a critical
+  one**, as the changelog marks them "on most models" only; with neither
+  review, the report says no review ran. A shared tree's
   `write-tree` gate stands: the review only reads, and the gate still
   refuses an index that moved meanwhile.
 - **Renames go through `git mv`** (or are staged so git detects the

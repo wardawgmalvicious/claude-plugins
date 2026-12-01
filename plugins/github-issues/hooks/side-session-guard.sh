@@ -18,6 +18,18 @@
 # What it decides, from the call's own input:
 #   - `use_worktree` false: allowed, in silence. The child starts in the
 #     parent's checkout, as work-issue's references/side-session.md starts one.
+#   - an `initiation` of `offer` with no `prompt`: exit 2, naming the offer.
+#     An offer shows the user a card to start a session or work here, and
+#     carries a title but no `prompt`, its brief following in a later call
+#     (as a desktop session read the tool, 2026-11-30; unverified here), so
+#     no retry can put a hand-back in it. The refusal says so, so a session
+#     does not retry with a `prompt` the tool rejects, and names the starts
+#     that work: ask in text, then `user_asked` with the block, or
+#     `use_worktree` false. An offer that does carry a `prompt` takes the
+#     checks below. Letting an offer through, to check the call that names
+#     its `proposal_id`, waits on a desktop probe that such a call reaches
+#     this hook with the `prompt` and the base (the user's pick of the
+#     refusal, 2026-11-30).
 #   - a `source_branch` that names a branch, with a brief that says how the
 #     branch lands: allowed, in silence. The brief says so by `landReady`, the
 #     mark the hand-back block names; by `audit-session.md`, the file a drift
@@ -35,8 +47,9 @@
 #
 # The protocol is work-issue's references/hand-back.md, named by a path the
 # refused session can Read from any repo: the plugin's own folder under
-# CLAUDE_PLUGIN_ROOT, else the account's config directory, as lead-edit-guard
-# finds its file.
+# CLAUDE_PLUGIN_ROOT, its skills/ or, for a skill group loaded in place, its
+# root, else the account's config directory, as lead-edit-guard finds its
+# file.
 #
 # A plugin's copy stands down beside this setup's own. The github-issues
 # plugin carries one, and a hook in both a settings file and a plugin's
@@ -58,15 +71,20 @@
 # suggested task's Options, which call no tool, and a child told the wrong
 # thing in a brief that names both fields.
 #
-# Not measured: whether Claude Code starts a PreToolUse hook for this tool at
-# all. A matcher naming Claude Desktop's terminal tool fired in a desktop
-# session on 2026-11-14 (2.1.321); this one waits for a desktop probe.
+# Claude Code starts this hook for the tool: on 2026-11-30 a client repo's
+# session in the desktop app's Code tab had two offer starts refused with
+# this hook's two messages, the version not recorded.
 #
 # Exit codes: 0 allows; 2 refuses, its stderr read by Claude; 1 when the input
 # was empty, shown as a `hook error` notice while the start proceeds. It fails
-# open, on the entry's default: this guards a habit, not a leak, so a broken
-# hook must not stop every side session. No `set -e`: each failure path says
-# so. Its cases are a suite kept with its source, under its name.
+# open, by the entry's "onFailure": "continue": this guards a habit, not a
+# leak, so a broken hook must not stop every side session. The default does
+# the same wherever Git Bash is found, but on Windows with no Git for Windows
+# the command runs in PowerShell, where `sh` is not found, and a PreToolUse
+# hook failing there with the field unset blocks every start (hooks docs,
+# "Failed hooks on Windows without Git Bash", read 2026-11-30). No `set -e`:
+# each failure path says so. Its cases are a suite kept with its source,
+# under its name.
 
 set -uo pipefail
 
@@ -87,16 +105,28 @@ RE='"tool_name"[[:space:]]*:[[:space:]]*"mcp__ccd_session__start_session"'
 RE='"use_worktree"[[:space:]]*:[[:space:]]*false'
 [[ $INPUT =~ $RE ]] && exit 0
 
-# The protocol's path, separators as "/".
+# The protocol's path, separators as "/". A skill group loaded as a plugin
+# in place keeps its skills at the plugin's root, not under skills/.
 if [[ -n ${CLAUDE_PLUGIN_ROOT:-} ]]; then
-    REF=$CLAUDE_PLUGIN_ROOT
+    REF=${CLAUDE_PLUGIN_ROOT//\\//}
+    REF=${REF%/}
+    [[ -d $REF/skills/work-issue || ! -d $REF/work-issue ]] && REF=$REF/skills
 else
     REF=${CLAUDE_CONFIG_DIR:-}
     # shellcheck disable=SC2088 # a path for Claude to read, not for this shell
     [[ -n $REF ]] || REF='~/.claude'
+    REF=${REF//\\//}
+    REF=${REF%/}/skills
 fi
-REF=${REF//\\//}
-REF=${REF%/}/skills/work-issue/references/hand-back.md
+REF=$REF/work-issue/references/hand-back.md
+
+RE='"initiation"[[:space:]]*:[[:space:]]*"offer"'
+# An empty or null prompt is none, as an empty source_branch is below.
+RE_PROMPT='"prompt"[[:space:]]*:[[:space:]]*"[^"]'
+if [[ $INPUT =~ $RE && ! $INPUT =~ $RE_PROMPT ]]; then
+    printf '%s\n' "side-session-guard: not started. This is an offer, initiation offer, which carries a title and no prompt, so nothing in it can say how a worktree's branch lands, and a message sent after the start reaches the child only once its turn ends. Do not retry the offer with a prompt. Ask the user in text instead, and on a yes start with initiation user_asked, use_worktree true, a branch_name, source_branch set to the branch that git ls-remote --symref origin HEAD names, and in the prompt the hand-back block of $REF, its section on the parent's start, so the child commits on its own branch, marks it landReady and pushes nothing. Where the task suits this checkout, pass use_worktree false, which this hook lets through." >&2
+    exit 2
+fi
 
 RE='"source_branch"[[:space:]]*:[[:space:]]*"[^"]+"'
 if [[ $INPUT =~ $RE ]]; then

@@ -1,6 +1,6 @@
 # Fabric Eventstream
 
-Streaming-data ingestion item that pulls events from a wide source surface (CDC / Event Hubs / Kafka / IoT / HTTP / MQTT) and routes them into Fabric destinations (Lakehouse, Eventhouse, Activator, derived stream, custom endpoint). Authoring is graph-based: source nodes → optional transformations → destination nodes, edited then **published** to go live.
+Streaming-data ingestion item that pulls events from a wide source surface (CDC / Event Hubs / Kafka / IoT / HTTP / MQTT) and routes them into Fabric destinations (Lakehouse, Eventhouse, Activator, derived stream, custom endpoint, business events). Authoring is graph-based: source nodes → optional transformations → destination nodes, edited then **published** to go live.
 
 ## Read first
 
@@ -41,7 +41,8 @@ per-source notes: [references/source-connectors.md](references/source-connectors
 |---|---|---|
 | **Database CDC** | Azure SQL, SQL MI, SQL Server on VM, PostgreSQL, MySQL, MongoDB, Cosmos DB | Azure SQL needs `sys.sp_cdc_enable_db`; you cannot enable Mirroring **and** Eventstream CDC on the same database; MongoDB (GA September 2026) has no Git integration or deployment-pipeline support |
 | **Mirrored DB Delta CDF** | Mirrored Database (preview, April 2026) | Row-level CDC off a Mirrored DB's Delta Change Data Feed — opt in per database. What's New calls it GA (September 2026), but Learn's source list still says preview (2026-10-06), so it stays preview here |
-| **Native Azure** | Event Hubs, IoT Hub | Auth is **Shared Access Key**; workspace-identity auth is preview (Aug 2026) and the UI leads the docs. A hub to use without a copy takes a **shortcut** instead (below) |
+| **Native Azure** | Event Hubs, IoT Hub | Auth is **Shared Access Key**; workspace-identity auth is preview (Aug 2026) and the UI leads the docs. A hub to use without a copy takes a **shortcut** instead (below). IoT Hub can also **push** into an eventstream, by its native routing endpoint (below) |
+| **Business events** | Business events (GA, November 2026) | Consumes business events from one **Event Schema Set**, same region as the consumer; if the set's workspace blocks public access, the eventstream must be in that workspace or reach it by a private link ([Learn](https://learn.microsoft.com/fabric/real-time-hub/add-source-business-events), read 2026-11-21) |
 | **Kafka protocol** | Apache Kafka, Amazon MSK, Confluent Cloud | GA June 2026. Custom CA / mTLS GA July 2026, under **TLS/mTLS settings** — MQTT has the same block |
 | **Other cloud / broker** | Kinesis, Service Bus, Google Pub/Sub, Solace PubSub+, Cribl, SAP Datasphere | Service Bus GA June 2026; Solace PubSub+, Cribl and SAP Datasphere GA September 2026. Cribl has no Git integration or deployment-pipeline support |
 | **Protocol / pull** | MQTT, HTTP (preview), Azure Data Explorer, Real-time weather | MQTT is GA (August 2026) with its own TLS/mTLS settings, though Learn's source list still labels it preview (2026-10-06). HTTP ships predefined public feeds for testing |
@@ -68,6 +69,16 @@ read 2026-11-18). Approval, topology, limits and removal:
 [references/source-connectors.md](references/source-connectors.md)
 § "Azure Event Hubs shortcuts (preview)".
 
+**Azure IoT Hub's native routing endpoint** (GA) is the push direction:
+the hub routes device messages into an eventstream's **custom endpoint**
+(custom app) source, with **Event Hub** as the protocol and **Entra ID
+Authentication**. It is Entra only, by the hub's system- or user-assigned
+managed identity; a SAS key isn't supported. Messages arrive as
+CloudEvents 1.0 binary content mode over AMQP, and user metadata shows
+only through a SQL operator. Detail:
+[references/source-connectors.md](references/source-connectors.md)
+§ "Azure IoT Hub routing endpoint" (Learn, read 2026-11-21).
+
 Sources behind a firewall need [Eventstream connector VNet
 injection](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/streaming-connector-private-network-support-guide).
 
@@ -87,6 +98,7 @@ See [references/eventstream-api.md](references/eventstream-api.md)
 | **Activator** | Rule-based alerts and automation (see below) |
 | **Derived stream** | Chain a downstream Eventstream — useful for fan-out and reusable transforms |
 | **Custom endpoint** | Push to an external Event Hubs / Kafka / AMQP-compatible system |
+| **Business events** | GA (November 2026). Publish the stream as business events: JSON input only, and a **Mapper** node when the schema differs. No REST creation, no Git or deployment-pipeline support, and not directly after a SQL code node. [Learn](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/add-destination-business-events), read 2026-11-21 |
 
 ## Activator destination
 

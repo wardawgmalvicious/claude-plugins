@@ -476,6 +476,23 @@ Responses carry no general remaining-quota counter, so a client backs off on the
 - `POST /v1/workspaces/{wsId}/assignToCapacity` with `{ "capacityId": "..." }` — assigns workspace to capacity.
 - Lakehouse, Warehouse, Notebook execution, and Spark Job Definitions all require workspace capacity. Without it, item creation returns `FeatureNotAvailable`.
 - After assignment, verify `GET /v1/workspaces/{wsId}` shows `capacityAssignmentProgress: "Completed"` before creating capacity-dependent items.
+- **On-demand billing, in preview, bills chosen work outside a
+  capacity's CUs.** On a paid F2 or larger, a capacity admin turns a
+  billing category on, making it a hybrid capacity, and that category's
+  operations stop drawing on its shared CUs; an **F0** capacity
+  provisions none, bills every supported category on demand and cannot
+  turn it off. A category past its spend limit, CU-hours over a rolling
+  24 hours, rejects new operations while running ones finish.
+  ([On-demand billing in Microsoft Fabric](https://learn.microsoft.com/fabric/enterprise/on-demand-billing), read 2026-11-30; [Set up on-demand billing](https://learn.microsoft.com/fabric/enterprise/on-demand-billing-setup), read 2026-11-30)
+- **An F0 capacity runs no Spark until On-demand Billing for Spark is
+  turned on**, with its maximum CUs, in the capacity's settings: a
+  workspace assigned to F0 has a capacity, yet its Spark workloads,
+  notebook and Spark job definition runs among them, do not run. That
+  setting, renamed from Autoscale Billing for Apache Spark and still
+  `autoscale-billing` in its Learn URLs, stands apart from the billing
+  categories and their spend limits. Workspace monitoring is not
+  supported on F0.
+  ([Configure on-demand billing for Spark](https://learn.microsoft.com/fabric/data-engineering/configure-autoscale-billing), read 2026-11-30; [Set up on-demand billing](https://learn.microsoft.com/fabric/enterprise/on-demand-billing-setup), read 2026-11-30; [On-demand billing meters and multipliers](https://learn.microsoft.com/fabric/enterprise/on-demand-billing-meters-multipliers), read 2026-11-30)
 
 ## Pagination
 

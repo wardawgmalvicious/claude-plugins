@@ -38,7 +38,7 @@ branch to a lead, from its worktree on the `landed` or `opened` reply
 ([lead-hand-off.md](lead-hand-off.md)):
 
 ```bash
-uv run --no-project "<skills>/triage-inbox/scripts/set-card.py" . <n> --status Deferred --reopen-when "$(cat "<S>/<slug>.trigger")" --unassign --comment "<S>/<slug>.defer.md"
+uv run --no-project "<scripts>/set-card.py" . <n> --status Deferred --reopen-when "$(cat "<S>/<slug>.trigger")" --unassign --comment "<S>/<slug>.defer.md"
 ```
 
 **`--comment` posts the why before the card's write**, which it sends

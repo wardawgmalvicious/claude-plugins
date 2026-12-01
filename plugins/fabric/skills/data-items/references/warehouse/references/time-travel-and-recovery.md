@@ -8,7 +8,14 @@ the SQL analytics endpoint variant, named snapshots, and item recovery.
 
 Time travel extended to the **SQL analytics endpoint** in June 2026 (preview) — same `OPTION (FOR TIMESTAMP AS OF '...')` read-only `SELECT` syntax, UTC, `yyyy-MM-ddTHH:mm:ss[.fff]` (max 3 fractional digits). Distinct from the Warehouse behavior above:
 
-- **Gated on New metadata sync.** Only enabled for SQLEPs **created with [New metadata sync (preview)](https://learn.microsoft.com/fabric/data-engineering/sql-analytics-endpoint-metadata-sync#new-metadata-sync-preview)** turned on (Workspace settings → Warehouse). Endpoints on legacy metadata sync don't get time travel.
+- **Gated on New metadata sync.** Only enabled for SQLEPs **created with
+  [New metadata sync](https://learn.microsoft.com/fabric/data-engineering/sql-analytics-endpoint-metadata-sync#new-metadata-sync)**
+  turned on (Workspace settings → Data Warehouse). Endpoints on legacy
+  metadata sync don't get time travel. Whether a legacy endpoint
+  upgraded to V2 gets it is unstated: Learn's
+  [time travel](https://learn.microsoft.com/fabric/data-warehouse/time-travel#limitations)
+  page still says "created with", though the metadata sync page now
+  upgrades existing endpoints (both read 2026-11-21).
 - **Retention is NOT the Warehouse 1–120 day window.** For a Lakehouse SQL analytics endpoint the time-travel window is governed **per table by Delta VACUUM retention** (`delta.logRetentionDuration`, default 30 days; VACUUM keeps unreferenced files 7 days by default) — controlled through Lakehouse table maintenance, not warehouse `data-retention`. Aggressive VACUUM shortens how far back you can travel even if a version still shows in table history.
 - **Read-only only** — no DML time-travel variants (SQLEP has no DML anyway).
 - Same CLS / RLS / DDM enforcement, single-hint-per-`SELECT`, current-schema, and view limitations as Warehouse.

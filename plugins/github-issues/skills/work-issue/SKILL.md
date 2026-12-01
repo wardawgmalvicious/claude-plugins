@@ -36,13 +36,10 @@ section it runs. **Read [preflight.md](references/preflight.md) before
 step 1's first command, and each other part only at the step that
 names it**: a part read early is re-read by every later call, as the
 whole procedure, read at the start, was (2026-11-05). The parts run
-scripts of two other skills: `triage-inbox`'s, by
-`${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/`, spelled there from
-`preflight.md`'s `<skills>`, and `land-branch`'s, by
-`${CLAUDE_SKILL_DIR}/../land-branch/scripts/` where a plugin carries
-them beside this skill, else `~/.claude/land-branch-scripts/`, the copy
-a setup deploys where `land-branch` sits in a plugin of its own,
-spelled there as `preflight.md`'s `<land-branch>`.
+scripts of two other skills, `triage-inbox`'s and `land-branch`'s, from
+the copies this plugin carries at its root, by
+`${CLAUDE_PLUGIN_ROOT}/scripts/`, spelled there as `preflight.md`'s
+`<scripts>`.
 
 ## 1. Read the card, the issue and the landing, from the main checkout
 
@@ -59,7 +56,7 @@ stop.
 the card and the issue", and stop where it says. The card's read is:
 
 ```bash
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n>
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n>
 ```
 
 **A parent lists its open sub-issues to pick from**, by the same
@@ -119,7 +116,7 @@ On a yes, Write the comment to `<scratchpad>/<n>.close.md`, then, from
 the main checkout:
 
 ```bash
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n> --close "<scratchpad>/<n>.close.md"
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --close "<scratchpad>/<n>.close.md"
 ```
 
 **It clears what a bare close leaves**: it posts the comment, then,
@@ -142,7 +139,7 @@ shared file": an in-flight branch sharing a file with this issue is put
 to the user, to proceed, take the next ready issue or wait, unclaimed.
 
 ```bash
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n> --status "In flight" --assign
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --status "In flight" --assign
 ```
 
 **The claim comes first, from the main checkout.** It exits 1 unless the
@@ -278,7 +275,8 @@ critical finding, then, **with a warning or a suggestion standing, the
 fixes `review-code`'s `references/choosing-fixes.md` recommends, made
 with no question**, each committed in this worktree, the rest left for
 the report and for step 9 where its § 5's evidence bar allows; without
-`review-code`, prep's `/code-review` fallback, each finding critical. It ends
+`review-code`, prep's `/code-review` fallback, an Important or unmarked
+finding critical. It ends
 at the user's gate, one `AskUserQuestion`: hand off to a live lead or
 land, or park, its yes the user's word on the fixes. **A skill
 the range edited is retested first**, on the gate's yes, by a headless

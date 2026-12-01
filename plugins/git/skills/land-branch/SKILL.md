@@ -170,9 +170,9 @@ critical finding stops here**: list them and ask whether to fix them first.
 **Lower ones go to its `references/choosing-fixes.md` before the push**,
 which fixes the set it recommends unasked, then push; each as fixed or left,
 and an `unchecked` count, go in step 6's report. **Without it, run the bundled
-`/code-review`** on the range: it runs in the background, so push only once
-its findings arrive and the user says whether to fix them first.
-**Code neither reviews is unreviewed, not clean**: step 6 names it.
+`/code-review`** on the range: push once its findings are in and the user
+rules on fixes, ending the turn for a background run, not for findings in it
+(observed 2026-11-21, 2.1.328). **Unreviewed code is not clean**: step 6 names it.
 
 ```bash
 git push -u origin <branch>

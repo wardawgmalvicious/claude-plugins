@@ -70,14 +70,28 @@ script fails says why:
 | --- | --- | --- | --- |
 | `jq` | `winget install jqlang.jq` | `brew install jq` | `sudo apt install jq`, or your package manager's |
 | `uv` | `winget install astral-sh.uv` | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
-| `gh` | `winget install GitHub.cli` | `brew install gh` | [cli/cli's install page](https://github.com/cli/cli#installation) |
+| `gh` | `winget install --id GitHub.cli --exact --scope user` | `brew install gh` | [cli/cli's install page](https://github.com/cli/cli#installation) |
+
+**On Windows, `gh`'s line installs it for you alone**, from winget's
+zip, which needs no admin; without `--scope user` winget picks a
+machine-wide installer, which does (2026-11-30). **Where that install
+is there but off your `PATH`**, its link deleted by an upgrade, the
+message names `winget uninstall --id GitHub.cli --exact`, then the
+install line, since an install alone answers that it is already
+installed and changes nothing. Your `gh` sign-ins survive the uninstall.
 
 The hook never blocks a session, and every failure, a download blocked
 by a proxy included, ends at that message. It needs `bash`, `curl` or
 `wget`, and `sha256sum` or `shasum`, plus `tar` to unpack `uv` on Linux
 and macOS and `unzip` on Windows: Git for Windows ships all of them. On
-Windows without Git for Windows the hook cannot start, and Claude Code
-shows a `hook error` notice each session.
+Windows without Git for Windows the hook cannot start, since Claude Code
+runs it in PowerShell, where `sh` is not found: **the plugin then
+provides nothing**, fetching no tool and naming none missing, and Claude
+Code shows a `hook error` notice each session. A PowerShell copy of the
+hook could name what is missing, but not put a fetched tool on `PATH`:
+a hook run in PowerShell cannot write `CLAUDE_ENV_FILE`, and without
+Git Bash Claude Code registers no Bash tool for its `PATH` to reach
+(hooks docs, read 2026-11-30).
 
 ## Turning the downloads off
 

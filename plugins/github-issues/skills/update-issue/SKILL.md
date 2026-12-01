@@ -47,7 +47,7 @@ none, since it posts no comment.
 For each issue:
 
 ```bash
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n>
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n>
 gh issue view <n>              # the title, labels, assignees and body
 gh issue view <n> --comments   # the comments alone; nothing when there are none
 gh issue view <n> --json state,stateReason,labels,blocking,blockedBy,parent,subIssuesSummary
@@ -115,7 +115,7 @@ blocker while it is open, whatever its card's Status, so each stays
 blocked behind a deferred card. Offer each the same deferral.
 
 ```bash
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n> --status Deferred --reopen-when "$(cat "<scratchpad>/update-issue.trigger")" --unassign --comment "<scratchpad>/update-issue.md"
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --status Deferred --reopen-when "$(cat "<scratchpad>/update-issue.trigger")" --unassign --comment "<scratchpad>/update-issue.md"
 ```
 
 `work-issue` step 7 and `lead-sessions` run the same command mid-work,
@@ -130,7 +130,7 @@ here" for a tenant's state or the user's plans. The user's typed word
 reopens it either way; the comment says which.
 
 ```bash
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n> --status Open --comment "<scratchpad>/update-issue.md"
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --status Open --comment "<scratchpad>/update-issue.md"
 ```
 
 **The old Reopen-when stays on the card**: `set-card.py` writes the field
@@ -143,7 +143,7 @@ export GH_TOKEN="$(command gh auth token --user "$(git config user.name)")"
 [ -n "$GH_TOKEN" ] && [ -n "$(git config user.name)" ] || { echo "no token for user.name: nothing written"; exit 1; }
 gh issue comment <n> --body-file "<scratchpad>/update-issue.md"
 gh issue reopen <n>
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n>
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n>
 ```
 
 The board's Item reopened workflow sets Open (`provision-board`'s
@@ -169,7 +169,7 @@ new issue, `file-issue`'s.
   these same steps.
 
 ```bash
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n> --close "<scratchpad>/update-issue.md" --reason "not planned"   # a duplicate: --duplicate-of <m> instead
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --close "<scratchpad>/update-issue.md" --reason "not planned"   # a duplicate: --duplicate-of <m> instead
 ```
 
 **One command comments, clears and closes**: `set-card.py --close`
@@ -197,8 +197,8 @@ the advice on how a session works the issue, are set to a board option
 or cleared by `blank`, as a tracking parent's are (2026-11-17).
 
 ```bash
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n> --priority P1 --add-label "needs:user" --comment "<scratchpad>/update-issue.md"   # or --remove-label; --priority or a label flag may go without the other, never without --comment
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n> --work-model sonnet --work-effort blank   # haiku, sonnet, opus or fable; low, medium, high, xhigh or max; blank clears either
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --priority P1 --add-label "needs:user" --comment "<scratchpad>/update-issue.md"   # or --remove-label; --priority or a label flag may go without the other, never without --comment
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --work-model sonnet --work-effort blank   # haiku, sonnet, opus or fable; low, medium, high, xhigh or max; blank clears either
 ```
 
 **A Work model or Work effort change alone posts no comment**, the

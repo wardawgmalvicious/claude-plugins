@@ -1,7 +1,9 @@
 # Surfaces and organization sync
 
-What each surface loads from one plugin folder, and what an organization
-sync demands of the repository. Read 2026-10-22 from claude.com's
+What each surface loads from one plugin folder, what an organization
+sync demands of the repository, and the detail of two of `SKILL.md`
+step 1's routes, managed settings and the skills directory, each section
+under its own read date. Read 2026-10-22 from claude.com's
 `plugins/platform-support`, `plugins/org-sync`, `plugins/admin` and
 `plugins/org-rollout`. Nothing here was run in chat or Cowork.
 
@@ -23,7 +25,89 @@ rejects the whole plugin.
 | MCP server referencing `${user_config.*}` | ignored when the URL holds the reference | ignored when a referenced option has no default; never prompts | loads and prompts |
 | Executables in a top-level `bin/` | refused | refused | loads |
 | LSP servers, output styles, themes | ignored | ignored | loads |
+| Workflows, `workflows/*.js` | no page says | no page says | loads, run as `/<plugin>:<meta.name>` |
 | `settings`, a root `settings.json` or the manifest key | ignored | ignored | its `agent` key alone, deprecated (Claude Code `CHANGELOG.md`, read 2026-11-14); `SKILL.md` step 3 |
+
+**The hooks row's Chat cell is claude.com's, and may be stale on
+macOS**: Claude Desktop v7.37095.0 (2026-11-24) "changed how plugin
+hooks run on macOS in Cowork and Chat" and lets some hooks block what
+they did not before (Claude Desktop release notes, read 2026-11-30),
+which implies Chat runs hooks there, while `plugins/platform-support`
+still read "Ignored" for Chat that day. The cell stays until the page
+changes; whether Chat runs hooks on Windows or the web is unknown, and
+nothing here was run in Chat.
+
+**The workflows row is code.claude.com's**, its `workflows` and
+`plugins/manifest-reference` pages (read 2026-11-30): claude.com's
+table has no workflows row, so what chat and Cowork do with one is
+unknown, and a page that names it wins.
+
+## Managed marketplaces
+
+**A marketplace in managed `extraKnownMarketplaces` will auto-update by
+default**, in a release on or after 2026-11-30: an entry opts out with
+`"autoUpdate": false` (Claude Code `CHANGELOG.md`, 2.1.331, read
+2026-11-30). No release through 2.1.332 named it as shipped, and
+code.claude.com's `plugins/loading` § "Which marketplaces and plugins
+auto-update" still listed no managed default that day, giving the default
+as off for any marketplace it does not name, so re-check both before
+telling an admin what the default is. A `ref` pinned to a full commit SHA
+holds a managed marketplace still either way (`SKILL.md` step 1).
+
+**A marketplace managed settings declare replaces a user's of the same
+name** and sets its plugins' options and secrets aside, which
+`claude plugin restore-set-aside <plugin>@<marketplace>` restores, or
+`--discard` deletes, from v2.1.321; the replacement waits while the
+declared source or `installed_plugins.json` cannot be read
+(plugins/cli-reference, plugins/troubleshooting, read 2026-11-21).
+
+## Skills-directory plugins
+
+**A folder holding `.claude-plugin/plugin.json` under
+`~/.claude/skills/` or a project's `.claude/skills/` is a plugin**,
+`<name>@skills-dir` by its manifest's `name`, enabled by the manifest's
+`defaultEnabled` unless a settings file sets that id. It loads in place,
+never copied, at session start or `/reload-plugins`. So nothing installs
+it, and no dependency install runs, an inference: that install runs only
+into a copied version directory (plugins/loading, read 2026-11-30).
+`claude plugin init <name>` scaffolds one at `~/.claude/skills/<name>/`,
+loaded from the next session, and has no flag for another place;
+`claude plugin list --json` gives its `version` as the manifest's, or
+`unknown` when it declares none, and its `scope` as `user` or `project`
+(plugins/cli-reference, read 2026-11-30).
+
+A project's copy is how a repository shares a plugin with no
+`enabledPlugins` entry and no install, and it loads only (plugins/loading,
+read 2026-11-30):
+
+- **After the folder's trust check**, the one project allow rules
+  take: trusting a parent folder or running with `-p` isn't enough.
+- **With fewer components.** Its MCP servers take a project
+  `.mcp.json`'s per-server approval; one declared as an MCP bundle, a
+  `.mcpb` or `.dxt` file, or from a file outside the plugin is skipped;
+  its background monitors do not load.
+- **From the session's primary working directory's `.claude/skills/`**,
+  with no parent search, so a session started in a subdirectory misses
+  a plugin at the repository root: start at the root, or `/cd` there
+  from v2.1.246. From the desktop app in a worktree, the main checkout's
+  copy loads, not the worktree's.
+
+None of these limits applies to a copy under `~/.claude/skills/`. Both
+copies are skipped, with no plugin and no error in `/plugin` or
+`claude plugin list`, while managed settings hold any
+`strictPluginOnlyCustomization` lock, a `strictKnownMarketplaces`
+allowlist without `{ "source": "skills-dir" }`, or a
+`blockedMarketplaces` list naming that source; a `SKILL.md` at the
+folder's root still loads as a plain skill unless skills are locked.
+`/status` lists `Enterprise managed settings` on its `Setting sources`
+line where that can be the cause, and a marketplace the organization
+allows, or `--plugin-dir` for one session where that flag is still on,
+loads the whole plugin (plugins/loading, read 2026-11-30).
+
+Of two plugins sharing a manifest name, an installed marketplace plugin
+or a `--plugin-dir` one wins over a skills-directory one, and the
+`~/.claude/skills/` copy over the project's, the loser named in a
+`/plugin` row (plugins/loading, read 2026-11-30).
 
 ## Where installs live
 
@@ -72,6 +156,17 @@ later, registered under a name starting `claudeai-`), by auto-update,
 on by default for such a marketplace and off for one added by source
 (plugins/install, read 2026-11-06).
 
+**A signed-in terminal session can still get no synced plugin.** Claude
+Code neither downloads nor loads one, even after `/login`, in a session
+where (plugins/loading, read 2026-11-30):
+
+- `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` or an `apiKeyHelper`
+  script supplies the credential in place of the claude.ai sign-in;
+- feature flags are not fetched from Anthropic, as with
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` set;
+- it runs in bare mode or under `--safe-mode`;
+- it starts with a `--setting-sources` list that leaves out `user`.
+
 ## Availability and its limits
 
 Each plugin's **Default access**, labelled **Distribution**, **Audience**
@@ -83,6 +178,12 @@ or **Group access…** elsewhere in the admin pages:
 | **Available to install** | it under **Discover** | yes |
 | **Installed by default** | it installed | can turn it off |
 | **Required** | it installed and always on | no |
+
+**Claude Code keeps a Required plugin on too**: it loads even where the
+member disabled it earlier, `claude plugin disable` refuses with `Plugin
+"<name>@synced" is required by your organization and can't be disabled
+here. Contact your admin to change it.`, and `claude plugin list` marks
+it `required by your org` (plugins/loading, read 2026-11-30).
 
 - **A marketplace has its own Default access**, in its page's
   **Default settings** section: the level of every plugin from it that

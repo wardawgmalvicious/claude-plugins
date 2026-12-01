@@ -4,7 +4,7 @@ model: inherit  # inert anyway: a paths: skill has no cold slash route
 effort: xhigh
 disable-model-invocation: false
 description: "Ships a Claude Code plugin so it installs and runs where its users are. A plugin gets no build step, so a .mcp.json pointing at a gitignored dist/ installs cleanly and its server never starts; chat, Cowork and Claude Code each load a different part of a plugin, and a top-level bin/ makes chat, Cowork and org sync refuse it; version means something different for a local-path marketplace, one added by source and one synced to a claude.ai organization; a synced marketplace is labelled with its repository's owner/repo and nothing renames it, and Delete source removes every plugin for every member. Ends with an install test in a throwaway CLAUDE_CONFIG_DIR (claude plugin validate, install --config, claude mcp list) and claude plugin eval for the plugin's own skills. Not for a mod, which plugin-authoring makes."
-when_to_use: "Use when writing or changing a plugin.json or marketplace.json, turning an MCP server or a set of skills into a plugin, making one depend on another plugin, releasing or versioning one, syncing a marketplace to a claude.ai organization, or when a plugin's server never connects or shows no tools, an update changes nothing, a plugin stays disabled over a dependency, or chat ignores part of a plugin."
+when_to_use: "Use when writing or changing a plugin.json or marketplace.json, turning an MCP server or skills into a plugin, making one depend on another, releasing or versioning one, syncing a marketplace to a claude.ai org, or when a plugin's server never connects or shows no tools, an update changes nothing, a plugin stays disabled over a dependency, chat ignores part of a plugin, an --add-dir folder loads no plugin or marketplace, or managed settings replace a user's marketplace, its plugin options or secrets gone."
 paths:
   - "**/.claude-plugin/*.json"
 ---
@@ -56,13 +56,14 @@ every route at once.
 | Local-path marketplace, `marketplace add ./path` | whoever reads the path: the author, or a team on a shared directory | nothing: current files load each session | the next session or `/reload-plugins`; no dependency install |
 | Marketplace added by source: GitHub, git URL | anyone who can clone it with credentials already on their machine | `plugin.json`, then the entry, else the commit SHA | `claude plugin update`; auto-update is off until a user or admin turns it on; none past a `ref` pinned to a commit (below) |
 | claude.ai organization sync | members in chat, in Cowork, and in Claude Code sessions signed in to that account | not read: claude.ai records its own | a push to the default branch with **Sync automatically** on, or **Re-sync**; tags are not read |
-| Claude Code managed settings | every machine that receives them | as added by source | auto-update, when managed settings turn it on; none past a `ref` pinned to a commit (below) |
+| Claude Code managed settings | every machine that receives them, in place of a user's marketplace of the same name, its plugins' options and secrets set aside for `claude plugin restore-set-aside` (`references/surfaces-and-org-sync.md`) | as added by source | auto-update, by default once the announced release ships (Claude Code `CHANGELOG.md` 2.1.331, read 2026-11-30; `references/surfaces-and-org-sync.md`), unless the entry sets `"autoUpdate": false`; none past a `ref` pinned to a commit (below) |
 | A repo's committed settings: `extraKnownMarketplaces` and `enabledPlugins` in its `.claude/settings.json` | each contributor who trusts the folder and installs the plugin in that clone (below) | as for the marketplace's route | as for the marketplace's route |
+| A plugin folder, `.claude-plugin/plugin.json` inside, in a project's `.claude/skills/` or `~/.claude/skills/`: `<name>@skills-dir` | the project's: each contributor who trusts the folder, in a session started at its root, with fewer components; `~/`'s: its user; managed settings can skip either with no error (plugins/loading, read 2026-11-30; `references/surfaces-and-org-sync.md`) | nothing: the folder loads in place, never copied; `claude plugin list` shows the manifest's, else `unknown` (plugins/cli-reference, read 2026-11-30) | the next session or `/reload-plugins`; nothing to install |
 
 **A local-path test proves the least.** The plugin loads in place from
 the source directory, with no copy and no dependency install, so it sees
-whatever the author's build left there. Every other route copies the
-plugin into the cache and sees only what was committed.
+whatever the author's build left there. Every other route bar the
+skills directory copies it into the cache and sees only what was committed.
 
 **A repo's committed `enabledPlugins` installs nothing.** Each
 contributor runs, once per clone, or at `--scope user` for every
@@ -73,12 +74,21 @@ claude plugin install <name>@<marketplace> --scope project
 ```
 
 Until then the plugin does not load at session start; with its
-marketplace registered, `/plugin`'s **Errors** tab shows `not cached` or
-`Plugin "<name>" is enabled in project settings but isn't installed here`,
-and with neither message, the marketplace is missing: add it first.
+marketplace on the machine when the session starts, `/plugin`'s
+**Errors** tab shows a line ending in `isn't installed here`, and
+before v2.1.323 `not cached` could appear too (plugins/loading,
+plugins/troubleshooting, read 2026-11-21). With no such line the
+marketplace is not on the machine yet: add it before the install, from
+the source the repo's `extraKnownMarketplaces` names.
 The repo's
 `extraKnownMarketplaces` registers nothing in a folder the contributor
-has not trusted, without a message. Two kinds of plugin skip the
+has not trusted, without a message. **A folder added by `--add-dir`
+waits on its own saved trust**, from v2.1.319: until then its
+`extraKnownMarketplaces` entries are skipped, and in an interactive
+terminal session its `enabledPlugins` entries set to `true`. Answering
+`--add-dir`'s prompt saves no trust, and a folder inside a pull request
+worktree can be skipped even once trusted, so add the main checkout's
+copy (plugins/loading, read 2026-11-21). Two kinds of plugin skip the
 install: one in a seed directory (plugins/org § "Seed containers and
 CI"), and a relative-path one: listed in a marketplace added from a
 local path, it loads at session start; in a git marketplace,
@@ -87,13 +97,12 @@ local path, it loads at session start; in a git marketplace,
 plugins/org, read 2026-11-14).
 
 **A `ref` set to the full lowercase SHA of a commit on a branch or tag
-holds a marketplace there**: a
-`github` or `git` source then moves on neither a refresh nor an
-auto-update, so an admin can pin a reviewed commit. Update Claude Code
-on every machine first, since a client before v2.1.324 cannot load a
-marketplace pinned so. A reserved name such as
-`claude-plugins-official` refuses a SHA, and a plugin entry with its
-own remote source still updates: pin that entry too, by its `sha`
+holds a marketplace there**: a `github` or `git` source then moves on
+neither a refresh nor an auto-update, so an admin can pin a reviewed
+commit. Update Claude Code on every machine first, since a client before
+v2.1.324 cannot load a marketplace pinned so. A reserved name such as
+`claude-plugins-official` refuses a SHA, and a plugin entry with its own
+remote source still updates: pin that entry too, by its `sha`
 (plugins/marketplace-reference, read 2026-11-14).
 
 ## 2. Ship what runs
@@ -140,6 +149,11 @@ Pick one way out:
 3. **Install from a `SessionStart` hook into `${CLAUDE_PLUGIN_DATA}`**,
    for what the install cannot provide: lifecycle scripts, Python, Yarn
    or pnpm, git dependencies. The `plugins/components` page has the hook.
+   On Windows without Git Bash a shell-form hook runs in PowerShell,
+   with no Bash tool: require Git for Windows, or set `"shell":
+   "powershell"` on a PowerShell script and call what it fetched by
+   path, as no PowerShell hook gets `CLAUDE_ENV_FILE`; a failing
+   `PreToolUse` one can block unless `onFailure` is set (hooks, read 2026-11-30).
 
 Then, whatever the way:
 
@@ -164,8 +178,19 @@ Then, whatever the way:
   that component (plugins/loading, read 2026-11-15). Since 2.1.325,
   loading skips and `claude plugin validate` reports some unsafe paths
   and links in the plugin's folder
-  (Claude Code `CHANGELOG.md` 2.1.325, read 2026-11-15).
+  (Claude Code `CHANGELOG.md` 2.1.325, read 2026-11-15). A path that can
+  open a different file by operating system, a Windows author's case,
+  reads `differ only by letter case or Unicode form` or
+  `Windows can open this path as another file`: change the name or path
+  as the message says (plugins/troubleshooting, read 2026-11-21), which
+  gives the two no version.
 - **Git LFS files arrive as pointer files.** No clone fetches LFS.
+- **Name the hosts the plugin reaches in `plugin.json`'s `network`**,
+  `{ "hosts": ["api.example.com"] }` in `sandbox.network.allowedDomains`
+  syntax, as way 3's download host: it allows and blocks nothing, and
+  `claude plugin validate --json` lists them as `hosts`, from v2.1.328;
+  an unknown top-level key is stripped and the plugin loads, no version
+  given (plugins/manifest-reference, plugins/cli-reference, read 2026-11-21).
 
 **A plugin can depend on another**: a `dependencies` array in
 `plugin.json`, or in the marketplace entry for a plugin with none
@@ -187,11 +212,23 @@ Then, whatever the way:
   marketplace or a claude.ai plugin of its name (plugins/dependencies,
   read 2026-11-18). Tell those users to turn the dependency on there too.
 - **Adding a dependency to an installed plugin disables it** at the
-  next load, `Dependency "<dep>" is not installed`, until each user
-  installs the dependency; a fresh install brings it,
-  `(+ 1 dependency: <dep>)` (plugins/troubleshooting, read 2026-11-18)
-  (observed 2026-11-18, 2.1.327). Uninstalling the dependent leaves it
-  for `claude plugin prune` (plugins/install, read 2026-11-18).
+  next load, `Dependency "<dep>" is not installed`, until the
+  dependency installs (plugins/troubleshooting, read 2026-11-18). A
+  fresh install brought it, `(+ 1 dependency: <dep>)`, on a route not
+  recorded (observed 2026-11-18, 2.1.327). These install it too:
+  `/reload-plugins`, re-running `claude plugin install` on the
+  dependent, `claude plugin marketplace add`, and from v2.1.319 an
+  auto-update of the dependent's marketplace and `claude plugin update`
+  or `/plugin`'s **Update now** (plugins/dependencies, read
+  2026-11-21). The update installs none while
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set, ending the `still
+  unresolved: <names>` list with `Dependencies are not installed while
+  non-essential traffic is turned off.`: install each by hand
+  (plugins/troubleshooting, read 2026-11-21). A reload's
+  `installed but not applied` takes `/reload-plugins --force`
+  (plugins/cli-reference, read 2026-11-21). Uninstalling the dependent
+  leaves it for `claude plugin prune` (plugins/install, read
+  2026-11-18).
 - **A tool a dependency's `SessionStart` hook fetches**, way 3 above,
   reaches the Bash tool by a `PATH` line in `CLAUDE_ENV_FILE`. On
   Windows the PowerShell tool gets no value holding `/` or `\`, and no
@@ -219,10 +256,11 @@ Claude Code and partial in chat. The rules that bite:
   directory` while syncing the rest. Keep executables in the plugin's
   scripts folder and call `${CLAUDE_PLUGIN_ROOT}/scripts/<name>`.
 - **Agents and hooks** load in Cowork and Claude Code, not chat; LSP
-  servers, output styles and themes load in Claude Code only.
+  servers, output styles and themes load in Claude Code only. Chat may
+  run hooks on macOS now: the reference's note, read 2026-11-30.
 - **A dependency that works by a hook does nothing in chat**, so a
   dependent's skill there finds only the sandbox's tools (an inference
-  from the line above).
+  from the line above, so it moves with that note).
 - **A plugin's `settings`**, a root `settings.json` or the manifest's
   `settings` key, loads in Claude Code only, and only its `agent` key
   still works: 2.1.323 deprecated it, warning at startup, in `claude
@@ -310,11 +348,24 @@ What follows from the choice:
   plugin version that fits
   (Claude Code `CHANGELOG.md` 2.1.323, read 2026-11-15). So a release
   that raises the floor leaves an older client on the newest version
-  still in its range, an inference. No plugin page documents the key or
-  the range's form (plugins/manifest-reference, read 2026-11-15): leave
-  the form unstated rather than guess it; a page that covers it wins.
-- An org-synced member gets claude.ai's version whatever the file says,
-  and a local-path user gets the current files.
+  still in its range, an inference. The value is a semver range under
+  `claude-code`, as `"engines": { "claude-code": ">=2.1.400" }`, and
+  needs v2.1.323 or later; a marketplace entry takes the key too.
+  **v2.0.15 to v2.1.75 reject it**: a `plugin.json` holding it fails,
+  `Unrecognized key`, and one entry holding it fails the whole
+  `marketplace.json`, so omit it while those clients matter
+  (plugins/manifest-reference, plugins/marketplace-reference, read
+  2026-11-21). `claude plugin validate` errors on a value that is no
+  range, `Must be a version range such as ">=2.1.0"`, and on a
+  marketplace entry warns on an `engines` that is no object; the value
+  is then ignored at load
+  (plugins/marketplace-reference, plugins/troubleshooting, read
+  2026-11-21).
+- **A later release's `defaultEnabled` skips each user with an
+  `enabledPlugins` entry**: an enabled marketplace install writes one, a
+  `@synced` or `@skills-dir` copy only on a toggle, so a flip reaches
+  those copies' users. A marketplace entry's value overrides the
+  manifest's (plugins/manifest-reference, plugins/loading, read 2026-11-30).
 
 ## 5. Before an organization sync
 
@@ -340,7 +391,7 @@ be undone. Check with the user, before they open **Sync from GitHub**:
   tab's `⋯` menu offers no rename, and `marketplace.json` has no field
   for it: its `name` is the install id, not this label (user-observed on
   a Team plan, 2026-10-22 and 2026-11-02; no claude.com page covers it,
-  `org-sync` and `admin` read in full on 2026-11-07; Enterprise is
+  `org-sync` and `admin` read in full on 2026-11-30; Enterprise is
   unseen). Name the repository with the label in
   mind; whether renaming it later relabels the marketplace, or breaks
   the sync, is untested.
@@ -375,7 +426,9 @@ CLAUDE_CONFIG_DIR=<scratch>/config claude plugin details <plugin>@<marketplace>
 ```
 
 - **Validate each plugin directory too.** A marketplace run opens no
-  skill, hook or MCP file of a plugin kept in another directory.
+  skill, agent or command file of a plugin kept in another directory,
+  nor the MCP server files it bundles (plugins/cli-reference, read
+  2026-11-21).
 - **`validate`, `plugin list` and `details` do not check `.lsp.json`.**
   `claude plugin validate` doesn't read it, and an invalid entry skips
   the whole file at load. A copy of a plugin whose `.lsp.json` had
@@ -404,9 +457,6 @@ install needs the copied route**: add the pushed branch as
 `<owner>/<repo>#<branch>` instead, so the install runs in the cache.
 That variant follows from the loading reference and was not run here.
 
-It is the plugin counterpart of the fresh-session `claude mcp list`
-check in `claude-config-scoping.md`.
-
 ## 7. Test the plugin's own skills
 
 Step 6 proves the plugin installs and its server connects, not that its
@@ -431,7 +481,9 @@ skills change what Claude does. `claude plugin eval`, Claude Code
   pass `--trust-plugin` only for a plugin the user would run.
 - **A case granted Bash or PowerShell fails on native Windows**, which
   has no sandbox backend: each run is refused and scores 0, so run those
-  suites under WSL2.
+  suites under WSL2. A managed machine's `sandbox` setting can refuse
+  them too (plugin-evals, read 2026-11-21); the reference says where
+  the full error is.
 - **Gitignore each suite's `results/`**: `evals/results/` in the
   plugin's own `.gitignore`, or `/<plugins dir>/*/evals/results/`, such
   as `/plugins/*/evals/results/`, in a marketplace's root one, where a

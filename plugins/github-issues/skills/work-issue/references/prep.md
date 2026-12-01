@@ -41,11 +41,19 @@ it flags.
 `git` plugin from a catalog without it, invoke the bundled
 `/code-review` on the same range and its paths instead, as
 `commit-changes` does (Claude Code's skills docs, read 2026-11-16). In
-an interactive session it runs in the background, so end the turn and
-go on only once its findings arrive; under `-p` it returns them inline
+a terminal session it runs in the background, so end the turn and go on
+only once its findings arrive; under `-p` it returns them inline
 (code-review-local docs, § "Run in the foreground", read 2026-11-17).
-**Treat each finding as a critical one**: there is no
-`choosing-fixes.md` to sort the rest. With neither, the gate says no
+Where the call returns them in the turn, as the desktop app's
+model-invoked run did (observed 2026-11-21, 2.1.328), go on with them.
+**It marks each finding Important, Pre-existing or Nit** (Claude Code
+changelog 2.1.328, read 2026-11-21), and there is no `choosing-fixes.md`
+to sort further: **an Important finding is a critical one**, fixed
+here, and a Pre-existing or Nit one is left for the report and the
+gate. **A finding carrying none of the three is a critical one**, as
+the changelog marks them "on most models" only; the desktop app's
+review gave each a severity (observed 2026-11-21, 2.1.328). With
+neither, the gate says no
 review ran, and the range is unreviewed, never clean. **This is the
 fallback every review in this procedure takes**, at the landing and a
 lead's alike.

@@ -23,10 +23,11 @@ Priority, no work advice, no labels and no denylist check (2026-10-28).
 `triage-inbox`, `author-skill`'s filing reference, `capture-learning`
 and `file-audit-findings` hand their drafts here.
 
-Three scripts do the work. `triage-inbox`'s `handoff-status.py` finds
-the board. `provision-board`'s `brief-bodies.py` writes each body and
-counts the identity denylist's terms in it, and its `file-issues.sh`
-files each one and sets its card, never twice.
+Three scripts do the work, this plugin's copies of `triage-inbox`'s and
+`provision-board`'s. `handoff-status.py` finds the board.
+`brief-bodies.py` writes each body and counts the identity denylist's
+terms in it, and `file-issues.sh` files each one and sets its card,
+never twice.
 
 ## 1. Find the board and the account
 
@@ -37,7 +38,7 @@ needs the main checkout (step 2). A walkthrough for a draft names no
 checkout to run from (2026-11-05).
 
 ```bash
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/handoff-status.py" . --no-inbox --json > "<scratchpad>/file-issue.status.json"
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/handoff-status.py" . --no-inbox --json > "<scratchpad>/file-issue.status.json"
 jq -b '.repos[0].board' "<scratchpad>/file-issue.status.json"
 git config user.name   # the login below must equal this
 gh api user -q .login
@@ -199,7 +200,7 @@ work-effort: <from the table below>
 gh issue list --state all --search "<token> <token>" --json number,title,state,stateReason -L 50
 gh issue view <n>              # the title, labels, assignees and body
 gh issue view <n> --comments   # the comments alone; nothing when there are none
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n>
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n>
 ```
 
 Search by a token or two of the subject's own words, never a phrase.
@@ -296,7 +297,7 @@ refuses a nested one.
 ## 5. Check every body before anything is written
 
 ```bash
-uv run --no-project python "${CLAUDE_SKILL_DIR}/../provision-board/scripts/brief-bodies.py" . <scratchpad>/file-issue/issues --blob https://github.com/<owner/name>/blob/<default-branch>/ --require-work --brief <scratchpad>/file-issue/drafts/<stem>.md
+uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/scripts/brief-bodies.py" . <scratchpad>/file-issue/issues --blob https://github.com/<owner/name>/blob/<default-branch>/ --require-work --brief <scratchpad>/file-issue/drafts/<stem>.md
 ```
 
 One `--brief` per new issue, sub-issue and board row, the brief file's
@@ -332,7 +333,7 @@ That output is never filed.
 **New issues, sub-issues and board rows**, once step 5 exited 0:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/../provision-board/scripts/file-issues.sh" --owner <owner> --project <number> --repo <owner/name> --manifest <scratchpad>/file-issue/issues/manifest.json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/file-issues.sh" --owner <owner> --project <number> --repo <owner/name> --manifest <scratchpad>/file-issue/issues/manifest.json
 ```
 
 Its `filed:` lines hold the numbers, `found:` one already filed and
@@ -359,9 +360,9 @@ a failed comment leaves the issue as it was:
 
 ```bash
 gh issue comment <n> --body-file "<scratchpad>/file-issue/<n>.comment.md"   # a fold, or, moving card fields the table showed:
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n> --comment "<scratchpad>/file-issue/<n>.comment.md" --priority P1   # each field shown: --status Deferred --reopen-when "$(cat "<scratchpad>/file-issue/<n>.trigger")" --unassign, --status Open, --add-label or --remove-label
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --comment "<scratchpad>/file-issue/<n>.comment.md" --priority P1   # each field shown: --status Deferred --reopen-when "$(cat "<scratchpad>/file-issue/<n>.trigger")" --unassign, --status Open, --add-label or --remove-label
 gh issue edit <n> --body-file "<scratchpad>/file-issue/<n>.body.md"         # then its body
-uv run --no-project "${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py" . <n> --close "<scratchpad>/file-issue/<n>.comment.md" --reason "not planned"   # a close; a duplicate: --duplicate-of <m> instead of --reason
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --close "<scratchpad>/file-issue/<n>.comment.md" --reason "not planned"   # a close; a duplicate: --duplicate-of <m> instead of --reason
 ```
 
 The verbs' reference gives what each comment says, why a fold's first

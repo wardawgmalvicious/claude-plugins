@@ -52,7 +52,9 @@
 # in PowerShell, where `sh` is not found: a `hook error` notice each
 # session, and nothing fetched.
 #
-# Test seam: TOOLCHAIN_LOCK names another lock file.
+# Test seams: TOOLCHAIN_LOCK names another lock file; OSTYPE, which bash
+# takes from the environment where set, stands in for another platform; and
+# LOCALAPPDATA, for winget's folder.
 
 if [ -z "${BASH_VERSION:-}" ]; then
     command -v bash >/dev/null 2>&1 && exec bash "$0" "$@"
@@ -99,11 +101,14 @@ DATA=$(to_posix "$DATA")
 DATA=${DATA%/}
 BIN=$DATA/bin
 
+# gh's Windows line asks for winget's per-user install, its portable zip,
+# which needs no admin: by default winget picks the machine-wide MSI, which
+# does, and fails without it (winget show, both 2.106.0, 2026-11-30).
 install_line() {
     case "$1-$OS" in
         jq-windows) echo 'winget install jqlang.jq' ;;
         uv-windows) echo 'winget install astral-sh.uv' ;;
-        gh-windows) echo 'winget install GitHub.cli' ;;
+        gh-windows) echo 'winget install --id GitHub.cli --exact --scope user' ;;
         *-macos) echo "brew install $1" ;;
         jq-linux) echo 'sudo apt install jq, or your package manager'"'"'s jq' ;;
         uv-linux) echo 'curl -LsSf https://astral.sh/uv/install.sh | sh' ;;
@@ -271,6 +276,31 @@ gh_signed_in() {
     gh auth token >/dev/null 2>&1
 }
 
+# gh_unlinked: winget's per-user gh is installed, but its link is gone.
+# That install keeps gh.exe in its package folder and puts it on PATH by a
+# link in WinGet\Links, which an upgrade can delete while reporting success
+# (observed 2026-11-02). `winget install` then answers already
+# installed and changes nothing, and `install --force` makes no link; an
+# uninstall, then the install, puts it back, and gh's sign-ins survive in
+# its own store (observed 2026-11-30). A gh.exe still on PATH is no
+# lost link, but a gh that will not run. The link still there means this
+# process's PATH predates the one winget wrote, as after a first portable
+# install: a restart mends that, a reinstall never would. A hash lookup and
+# file tests, all builtins, so the healthy path, which never calls it, pays
+# nothing.
+gh_unlinked() {
+    local wg
+    [[ $OS == windows && -n ${LOCALAPPDATA:-} ]] || return 1
+    type -P gh.exe >/dev/null 2>&1 && return 1
+    wg=${LOCALAPPDATA//\\//}/Microsoft/WinGet
+    [[ -f $wg/Packages/GitHub.cli_Microsoft.Winget.Source_8wekyb3d8bbwe/bin/gh.exe ]] || return 1
+    if [[ -L $wg/Links/gh.exe || -e $wg/Links/gh.exe ]]; then
+        GH_FIX="gh is installed and winget's link to it is in place, but this session's PATH predates winget adding its Links folder: restart Claude Code, and the terminal or app it was started from"
+    else
+        GH_FIX="gh is installed, but winget's link that puts it on PATH is gone, and an install alone answers already installed: put it back with winget uninstall --id GitHub.cli --exact, then $(install_line gh)"
+    fi
+}
+
 opted_out() {
     case "${CLAUDE_PLUGIN_OPTION_FETCH:-true}" in
         false | False | FALSE | 0 | no) return 0 ;;
@@ -310,13 +340,25 @@ for TOOL in jq uv; do
 done
 
 if ! type -P gh >/dev/null 2>&1; then
-    add "gh is not on PATH: install it with $(install_line gh), then run gh auth login"
+    if gh_unlinked; then
+        add "$GH_FIX"
+    else
+        add "gh is not on PATH: install it with $(install_line gh), then run gh auth login"
+    fi
 else
     gh_signed_in
     case $? in
         0) ;;
         124) add "gh did not answer gh auth token within 10 seconds, so whether it is signed in was not checked" ;;
-        126 | 127) add "gh is on PATH but would not run: reinstall it with $(install_line gh)" ;;
+        # 127 is also a gh wrapper script, ahead of gh.exe on PATH, that
+        # finds no gh.exe.
+        126 | 127)
+            if gh_unlinked; then
+                add "$GH_FIX"
+            else
+                add "gh is on PATH but would not run: reinstall it with $(install_line gh)"
+            fi
+            ;;
         *) add "gh is not signed in: run gh auth login" ;;
     esac
 fi

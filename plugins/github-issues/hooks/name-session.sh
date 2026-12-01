@@ -11,6 +11,8 @@
 # matches a rule. First match wins:
 #
 #   1. starts with a skill or command  /my-skill notes.md          -> my-skill: notes
+#      or a plugin's, less its plugin  /my-plugin:my-skill 12      -> my-skill: 12
+#      or this plugin's, by bare name  /its-skill 7                -> its-skill: 7
 #   2. names a handoff brief           docs/handoffs/execute/x.md  -> brief: x
 #      or a skill brief                docs/handoffs/skills/x.md   -> brief: x
 #   3. names an issue                  work on #7, issue #7        -> issue: #7
@@ -184,10 +186,24 @@ NAME=
 # is_command <name>: a skill or custom command this session can see, or a
 # plugin's (plugin:name). A prompt that merely starts with a slash, such as
 # a path, is not one.
+#
+# Run as a plugin's hook, it knows that plugin's own skills by their bare
+# names too: typed without its plugin, a skill runs as
+# /github-issues:lead-sessions, but the hook gets the text as typed, and
+# once the group became a plugin no folder under the config's skills/
+# held it, so every lead and work-issue session went unnamed
+# (2026-11-30). Both layouts count: the skill folders at the plugin's root,
+# as this checkout's marketplace lists them ("skills": ["."]), and under
+# skills/, a plugin's default. Other plugins' skills, by bare name, still
+# name nothing: finding them means reading every enabled plugin's
+# marketplace, too dear for a hook on every first prompt.
 is_command() {
+    local plugin=${CLAUDE_PLUGIN_ROOT:-}
+    plugin=${plugin//\\//}
     [[ $1 == *:* ]] ||
         [[ -f $CONFIG_DIR/skills/$1/SKILL.md || -f $CONFIG_DIR/commands/$1.md ]] ||
-        [[ -n $CWD && (-f $CWD/.claude/skills/$1/SKILL.md || -f $CWD/.claude/commands/$1.md) ]]
+        [[ -n $CWD && (-f $CWD/.claude/skills/$1/SKILL.md || -f $CWD/.claude/commands/$1.md) ]] ||
+        [[ -n $plugin && (-f $plugin/$1/SKILL.md || -f $plugin/skills/$1/SKILL.md) ]]
 }
 
 # first_slug <regex> <group>: the first match's slug in REPLY, passing over
@@ -230,10 +246,14 @@ git_branch() {
 # 1. A skill or command. Its first argument joins the name when it names
 #    something, as a path or @-mention, or is the whole first line; prose
 #    does not, so "/learn the thing about X" is just "learn". A path keeps
-#    its last segment, less a .md extension.
+#    its last segment, less a .md extension. A plugin's skill is named
+#    without its plugin, so a skill keeps one name however it is typed: a
+#    lead is found by a name starting `lead-sessions`, by lead-edit-guard
+#    and land-branch's landing-clear.sh alike, and typed as
+#    /github-issues:lead-sessions it would start with neither.
 RE_COMMAND='^/([A-Za-z0-9][A-Za-z0-9:_.-]*)(( |\\t)+(([^ "\\]|\\\\)+))?'
 if [[ $PROMPT =~ $RE_COMMAND ]] && is_command "${BASH_REMATCH[1]}"; then
-    NAME=${BASH_REMATCH[1]}
+    NAME=${BASH_REMATCH[1]##*:}
     arg=${BASH_REMATCH[4]}
     after=${PROMPT:${#BASH_REMATCH[0]}:2}
     if [[ -n $arg && ($arg == *[/@.\\]* || $after == '"'* || $after == '\n'* || $after == '\r'*) ]]; then
