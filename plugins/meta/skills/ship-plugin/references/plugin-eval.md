@@ -53,6 +53,7 @@ set:
 | `max_turns` | `10` | turn cap, up to 200; hitting it is a run error |
 | `timeout_seconds` | `300` | wall clock per run, up to 3600 |
 | `allowed_tools` | `[]` | read-only tools the case may use, such as `[Read, Glob, Grep, Skill]` |
+| `disallowed_tools` | none | exact built-in tool names to remove from this case, such as `[Agent, TaskStop]`; omitting `Agent` from `allowed_tools` leaves it callable; Claude Code 2.1.299 or later (plugin-evals, read 2026-11-30) |
 | `plugins` | the nearest enclosing plugin | set `["../.."]` when the run finds no plugin |
 | `env` | `{}` | keys must match `EVAL_[A-Z0-9_]*` |
 
@@ -140,6 +141,7 @@ such as `"mcp__plugin_<plugin>_<server>__*"`.
 | `--tag <tag...>` | all | keep cases with any of the tags |
 | `--max-cost-usd <usd>` | no ceiling | a list-price ceiling checked before each run; runs already started finish, so spend can pass it; exit 2 |
 | `--allow-tools <tools...>` | none | grants beyond the read-only set, for every case |
+| `--disallow-tools <tools...>` | none | remove these built-in tools from every case, by exact name; Claude Code 2.1.299 or later (plugin-evals, read 2026-11-30) |
 | `--scaffold` | off | run each case's `scaffold_script` |
 | `--trust-plugin` | off | skip the trust prompt, for a plugin the user would run |
 | `--mocks <mode>` | `record` | `off` ignores every mock and starts the plugin's real servers |
@@ -153,11 +155,21 @@ The rows from `-j` to `--keep-temp` are from plugin-evals, read
 2026-11-07. `claude plugin eval --help` lists every option, among them
 `--eval-dir`, `--no-scaffold`, `--report` and `--verbose`.
 
-- **Put the target first**: `--tag`, `--allow-tools` and `--json` read a
-  following target as their own value.
+- **Put the target first**: `--tag`, `--allow-tools`, `--disallow-tools`
+  and `--json` read a following target as their own value.
+- **`case.yaml` and `prompt.md` combine `disallowed_tools`**, the one
+  field where `prompt.md` does not override (plugin-evals, read
+  2026-11-30).
 - **Granting Bash or PowerShell needs a sandbox backend.** Native Windows
   has none, so each run is refused and scores 0: run shell-granting
-  suites under WSL2.
+  suites under WSL2. **On a managed machine a `sandbox` key in managed
+  settings can refuse them too.** The error begins `A shell tool (Bash
+  or PowerShell) was granted but this machine cannot confine it`, and
+  where a managed key is the cause it ends `this machine's managed
+  settings:` and the key, as `sandbox.enabled is false`. The progress
+  line cuts that off: read it from the summary table's `NOTES` column,
+  or the run's `error` field under `--json` (plugin-evals, read
+  2026-11-21).
 - **Iterate cheaply** with `--case <name> --runs 1 --ablation none`, and
   confirm a change at the default three runs. The two modes' absolute
   scores can differ, since `--ablation none` scores every grader: set a

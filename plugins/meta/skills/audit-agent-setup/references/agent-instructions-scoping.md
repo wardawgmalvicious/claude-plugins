@@ -76,15 +76,21 @@ a rule or a nested file, and the README keeps the rest.
 - **After `/compact`** root is re-read at once, while nested files and
   `paths:` rules return only at the next matching Read, Write or Edit.
 - **A new agent file is not reliably live mid-session.** The docs say
-  one is picked up within seconds where `~/.claude/agents/` or
-  `.claude/agents/` existed at launch, and the first in a new directory
-  needs a restart (sub-agents docs, read 2026-11-05). On 2.1.318 one
-  still answered `Agent type '<name>' not found` 96 s after its write,
-  and one handed to a `claude -p` session did 31 s after, while two
-  others ran at about 50 s (2026-11-05). The session's notice, `New
-  agent types are now available`, lags the file and can follow its
-  removal, so it is no gate: on `not found`, run the agent from the repo
-  root as a child process, `claude -p "<task>" --agent <name>`.
+  Claude Code watches `~/.claude/agents/` and `.claude/agents/` and
+  picks up an added or edited file within a few seconds, with no
+  restart, bar one in a folder added by `--add-dir` or `/add-dir` and a
+  session started with `--disable-slash-commands` (sub-agents docs,
+  read 2026-11-24), and 2.1.326 fixed a first agent made mid-session
+  "not being found right away". On 2.1.330 a file written to
+  `.claude/agents/` still answered `Agent type '<name>' not found` at
+  about 20, 45 and 80 s in `claude -p` sessions, whether the folder
+  existed at launch or not, and at 30, 60 and 95 s in a desktop session
+  after `EnterWorktree`, a folder that session may not have watched, while
+  a session started with the file in place
+  listed it at once (2026-11-24). The session's notice, `New agent types
+  are now available`, lags the file and can follow its removal, so it is
+  no gate: on `not found`, run the agent from the repo root as a child
+  process, `claude -p "<task>" --agent <name>`, which loads it at launch.
 - **A `.claude/rules/` file with no `paths:` loads at launch**, like root.
   A user-scope rule and a same-named project rule both load; neither
   overrides the other unless its text says so.

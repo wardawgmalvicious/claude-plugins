@@ -43,15 +43,16 @@ armed or not, and this skill never runs one: SKILL.md § 3.5.
 ## Subagents
 
 User scope deploys `security-reviewer`, whose edits a hook confines to
-its own memory folder, and `command-runner`, which runs a decided
-operation on Haiku and reports its exact output, its Writes held to the
-session's scratchpad by a hook in its own frontmatter.
+its own memory folder, and the github-issues plugin carries
+`github-issues:command-runner`, which runs a decided operation on Haiku
+and reports its exact output, its Writes held to the session's
+scratchpad by a hook in the plugin's `hooks.json`.
 
 | Signal | May justify | Reuse or note |
 | --- | --- | --- |
 | auth, secrets handling, IaC, pipelines | a security review | `security-reviewer`; never a project copy |
 | review of changes in general | a code review | the `review-code` skill |
-| mechanical operations run on the main thread: a sync, a run, a poll, a check | delegating them off the main model | `command-runner`; never a project copy |
+| mechanical operations run on the main thread: a sync, a run, a poll, a check | delegating them off the main model | `github-issues:command-runner`; never a project copy |
 | a review only this repo needs, against its own checklist | `.claude/agents/<name>.md`, read-only tools | a project agent outranks a user one of the same name; the first file in a new `agents` folder needs a restart |
 
 ## Skills
