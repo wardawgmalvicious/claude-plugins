@@ -21,6 +21,29 @@ ones that bite), plus the OPENROWSET read/ingest surface.
   column: wrap it in `CASE WHEN REGEXP_LIKE(...) THEN ... END`. Learn
   [regular expressions](https://learn.microsoft.com/fabric/data-warehouse/regular-expressions)
   (ms.date 2026-10-05, read 2026-11-14)
+- **User-defined functions** in Warehouse and the SQL analytics endpoint
+  (`CREATE [OR ALTER] FUNCTION`): **scalar UDFs are GA** (Fabric Updates
+  Blog, 2026-11-23; CREATE FUNCTION carries no preview label, though
+  What's New still lists them preview, 2026-11-30); **inline
+  table-valued functions** are **preview**, and **external UDFs**
+  (`CREATE FUNCTION <name> AS EXTERNAL FUNCTION <function_set>.<function>`,
+  which call a Fabric User Data Function remotely) are **preview** in
+  Warehouse only, per Learn
+  [Use user data functions](https://learn.microsoft.com/fabric/data-warehouse/fabric-user-data-functions)
+  (read 2026-11-30). The engine inlines an
+  eligible scalar UDF by Expression Block or Scalar UDF inlining,
+  choosing from the definition; `sys.sql_modules.inline_eligibility_mask`
+  is `0` neither, `1` Scalar UDF inlining, `2` Expression Block
+  inlining, `3` either. A non-inlineable one needs `WITH INLINE = AUTO`
+  to be created and is callable standalone only: in a `SELECT ... FROM`
+  query on a user table it fails with "Scalar UDF execution is currently
+  unavailable in this context." Nesting is up to four levels when a UDF
+  body references a table, view or inline TVF, else 32, and a query
+  relying on Scalar UDF inlining can fail past 10 UDF calls. Warehouse
+  alone, not the SQL analytics endpoint, may call a scalar UDF from
+  `INSERT`, `UPDATE` and `DELETE`. Learn
+  [CREATE FUNCTION](https://learn.microsoft.com/sql/t-sql/statements/create-function-sql-data-warehouse?view=fabric)
+  (read 2026-11-30)
 - Cross-database queries via 3-part naming (same workspace AND same region only)
 - Session-scoped #temp tables (prefer distributed with `WITH (DISTRIBUTION = ROUND_ROBIN)`)
 
