@@ -14,7 +14,7 @@ each run handed to the `command-runner` agent as the paragraphs after
 the commands say. The head, before the review:
 
 ```bash
-claude agents --json | bash "<land-branch>/landing-clear.sh" '<session-id>' worktree-<slug>; echo "exit=$?"   # 0 or 3: go on; anything else: stop; a lead waits out 1
+claude agents --json | bash "<scripts>/landing-clear.sh" '<session-id>' worktree-<slug>; echo "exit=$?"   # 0 or 3: go on; anything else: stop; a lead waits out 1
 git -C .claude/worktrees/<slug> rebase <default>                # auto mode may refuse it as [Git Destructive]: the user's word lets it run
 (cd .claude/worktrees/<slug> && pre-commit run --from-ref <default> --to-ref HEAD)     # no hook runs on a rebase or a fast-forward; keep the subshell
 ```
@@ -29,12 +29,13 @@ git diff --stat <default>...worktree-<slug>                     # no prep: a lan
 Either target ends `intent: #<n>`, or `intent: <path>` for a brief
 file, as [§ "Preparing to land"](prep.md#preparing-to-land) passes it.
 Where `review-code` is not installed, that section's `/code-review`
-fallback reviews the range instead, each finding a critical one.
+fallback reviews the range instead, weighing its findings as that
+section says.
 
 The tail, after it:
 
 ```bash
-claude agents --json | bash "<land-branch>/landing-clear.sh" '<session-id>' worktree-<slug>; rc=$?; { [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && git merge --ff-only worktree-<slug>; echo "exit=$?"   # checked again: a session may have started since the first line
+claude agents --json | bash "<scripts>/landing-clear.sh" '<session-id>' worktree-<slug>; rc=$?; { [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && git merge --ff-only worktree-<slug>; echo "exit=$?"   # checked again: a session may have started since the first line
 git log --oneline <before>..HEAD                                # the landed commits, post-rebase SHAs
 <deploy>                                                        # the repo's deploy line, only where the range changed what it deploys: the bullets below
 <deploy-check>                                                  # the repo's check of the deployed payload, only after <deploy>: the bullets below
@@ -210,13 +211,13 @@ origin/<default>`. It places every session but this one, and anything but
 ```bash
 set -o pipefail; claude agents --json \
   | jq -b -n --raw-output0 --arg me '<session-id>' 'def mine: .sessionId == $me or (.pid | tostring) == $me; (input? // []) | if any(.[]; mine) then .[] | select(mine | not) | .name else error("no row is this session") end' \
-  | xargs -0 -r bash "<land-branch>/placed-elsewhere.sh"; echo "exit=$?"
+  | xargs -0 -r bash "<scripts>/placed-elsewhere.sh"; echo "exit=$?"
 ```
 
-**Both scripts run from `<land-branch>`**, as
-[preflight.md](preflight.md) resolves it, never from `land-branch`'s own
-skill folder in another plugin, which an installed plugin cannot reach
-(2026-11-17). `land-branch`'s
+**Both scripts run from `<scripts>`**, as
+[preflight.md](preflight.md) names it, the copies this plugin carries,
+never from `land-branch`'s own skill folder in another plugin, which an
+installed plugin cannot reach (2026-11-17). `land-branch`'s
 `placed-elsewhere.sh` places each by git's top level for its `cwd`: a
 session in any directory of the
 main checkout shares its HEAD, and one in a linked worktree has its own

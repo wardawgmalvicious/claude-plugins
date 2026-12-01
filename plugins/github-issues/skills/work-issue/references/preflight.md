@@ -6,23 +6,18 @@ claims one per headless worker and lands every branch, its workers' and
 those the first hands it. Each skill's `SKILL.md` says when to run a
 section; where a section differs for one of them, it says so. `<n>` is
 the issue's number, `<slug>` its worktree's name, a brief file's stem
-for a file, `<S>` the session's scratchpad, `<skills>` the folder
-holding the calling skill's own folder, its base directory's parent,
-and `<default>` the repo's default branch, which the preflight reads.
+for a file, `<S>` the session's scratchpad, `<scripts>` the folder of
+scripts at the plugin's root, and `<default>` the repo's default branch,
+which the preflight reads.
 **`main` in these parts names that branch**: a repo whose default is
 `dev` reads each as `dev`. The main checkout is the repo's first
 working tree, and holds `<default>`: the preflight stops on any other
 branch there. These files are Read, so
-nothing in them is substituted: a sibling skill's script is spelled from `<skills>`, so that
-`<skills>/triage-inbox/scripts/set-card.py` is the path a `SKILL.md`
-spells `${CLAUDE_SKILL_DIR}/../triage-inbox/scripts/set-card.py`,
-quoted in a command as `SKILL.md` quotes it. `<land-branch>` is
-`land-branch`'s scripts folder, the first of these that `test -d`
-finds: `<skills>/land-branch/scripts`, where a plugin carries it
-beside the calling skill, or `$HOME/.claude/land-branch-scripts`, the
-copy a setup deploys where `land-branch` sits in a plugin of its own,
-quoted in a command as `<skills>` is: a Windows base directory holds
-backslashes, and a profile path may hold a space.
+nothing in them is substituted: the scripts the plugin carries, its
+copies of `triage-inbox`'s and `land-branch`'s, are spelled from
+`<scripts>`, so that `<scripts>/set-card.py` is the path a `SKILL.md`
+spells `${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py`, quoted in a command
+as `SKILL.md` quotes it, since a profile path may hold a space.
 
 **The procedure is split by phase, each part read at the step that runs
 it and never before**: a file read early is re-read by every later call
@@ -186,7 +181,7 @@ and a held one (2026-11-05).
 ## Reading the card and the issue
 
 ```bash
-uv run --no-project "<skills>/triage-inbox/scripts/set-card.py" . <n>
+uv run --no-project "<scripts>/set-card.py" . <n>
 gh issue view <n>              # the title, labels, assignees and body
 gh issue view <n> --comments   # the comments alone; nothing when there are none
 ```
@@ -270,7 +265,7 @@ work grows it (`skill-authoring.md`, pin economics).
 already groups each issue by its card, labels and links:
 
 ```bash
-uv run --no-project "<skills>/triage-inbox/scripts/handoff-status.py" . --no-inbox --json > "<S>/queue.json"
+uv run --no-project "<scripts>/handoff-status.py" . --no-inbox --json > "<S>/queue.json"
 jq -b -r '.repos[0].briefs // [] | .[] | select(.group == "ready" and .in_flight == null and (.path | startswith("#"))) | [.path, "P" + .priority, .written, .parent // "-", .title] | @tsv' "<S>/queue.json"
 ```
 

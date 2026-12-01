@@ -19,6 +19,16 @@ claude plugin install github-issues@<marketplace>
 It brings the `toolchain` plugin with it, for `jq` and `uv`, and to
 check that `gh` is installed and signed in.
 
+**On Windows it needs Git for Windows.** Each of its hooks starts as
+`sh`, and where Claude Code finds no Git Bash it runs a hook in
+PowerShell instead, where `sh` is not found. Every hook then fails under
+a `hook error` notice: the three `PreToolUse` hooks below let their
+calls through unchecked, as their entries set `"onFailure": "continue"`,
+and the session hooks do nothing. Install Git for Windows, or set
+`CLAUDE_CODE_GIT_BASH_PATH` where it is installed but not found, then
+start a new session (hooks docs, "Failed hooks on Windows without Git
+Bash", read 2026-11-30).
+
 ## What the repository needs
 
 - **A board carrying the contract the skills read**: its Status,
@@ -90,8 +100,9 @@ would run twice.
 - [hooks/name-session.sh](hooks/name-session.sh), on `UserPromptSubmit`
   and on `SessionStart` after `/clear`, names a session once, from its
   first prompt, so the `/resume` picker and other sessions show what it
-  is for: `/github-issues:work-issue 12` names it
-  `github-issues:work-issue: 12`, a prompt naming an issue as
+  is for: `/github-issues:work-issue 12` names it `work-issue: 12`,
+  without the plugin, so a skill keeps one name however it is typed, a
+  prompt naming an issue as
   `issue #7` names it `issue: #7`, and a session in a worktree takes
   the worktree's name. Each name ends in the first prompt's local date
   and time. A session already named, by `--name` or `/rename`, keeps
@@ -128,3 +139,21 @@ ahead under a `hook error` notice. Whether Claude Code runs a hook on
 that tool is not yet seen in a desktop session. As with the session
 hooks, a copy under your config folder's `hooks/` leaves the work to
 that one.
+
+## The lead's edit guard
+
+A `PreToolUse` hook on `Edit` and `Write`,
+[hooks/lead-edit-guard.sh](hooks/lead-edit-guard.sh), keeps other
+sessions' edits out of a repository's main checkout while a
+`lead-sessions` session lands branches from it. For a target in a main
+checkout it reads `claude agents --json`: another live session there
+named `lead-sessions`, or `lead-sessions: <argument>`, refuses the edit
+and sends Claude to make it in a worktree and hand the branch over by
+`work-issue`'s `references/lead-hand-off.md` in the plugin's folder.
+Any other session there only adds a note naming it. A target in a
+linked worktree, or in no repository, passes at once. An allowed check
+holds for a minute, so a lead started within it is missed. It needs
+`bash` and `jq`, from your `PATH` or the copy `toolchain` fetched, and
+the `claude` command; without them it lets the edit through under a
+`hook error` notice. As with the hooks above, a copy under your config
+folder's `hooks/` leaves the work to that one.

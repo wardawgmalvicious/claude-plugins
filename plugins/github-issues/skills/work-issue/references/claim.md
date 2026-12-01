@@ -38,7 +38,7 @@ one claimed a minute ago has changed nothing yet. The view is read
 afresh, since In flight is what changes between steps:
 
 ```bash
-uv run --no-project "<skills>/triage-inbox/scripts/handoff-status.py" . --no-inbox --json > "<S>/queue.json"
+uv run --no-project "<scripts>/handoff-status.py" . --no-inbox --json > "<S>/queue.json"
 jq -b -r '.repos[0].briefs // [] | .[] | select(.in_flight != null) | [.path, .in_flight, .title] | @tsv' "<S>/queue.json"   # the board's In flight, and brief files by worktree
 git log origin/<default>..<default> --format=%B | grep -E '^Closes #[0-9]+$'   # landed, waiting for the push: not in flight
 git config --get-regexp '^branch\..*\.description$'                             # branch.worktree-<slug>.description #<m>

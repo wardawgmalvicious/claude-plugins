@@ -72,7 +72,7 @@ gh pr view <branch> -R <owner>/<repo> --json number,url,headRefOid
 
 Where `review-code` is not installed, [§ "Preparing to
 land"](prep.md#preparing-to-land)'s `/code-review` fallback reviews the
-range instead, each finding a critical one.
+range instead, weighing its findings as that section says.
 
 - **`land-branch` owns the account and the body**: load it by the Skill
   tool, `git:land-branch` where the `git` plugin serves it, its args

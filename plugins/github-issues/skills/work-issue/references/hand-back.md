@@ -68,6 +68,14 @@ names the branch `<prefix>/<branch_name>-<6 hex>`** (reported
 2026-11-20), the prefix a desktop setting, **Branch prefix** (desktop
 docs, read 2026-11-20), so the landing renames it.
 
+**An offer, `initiation` `offer`, cannot start a child in a worktree**:
+it shows the user a card to start a new session or work here, and
+carries a title but no `prompt`, its brief following in a later call
+that names its `proposal_id` (as a desktop session read the tool,
+2026-11-30), so no block can ride in it. The hook refuses an offer
+with no `prompt` unless it sets `use_worktree` `false`: ask the user in
+text instead, and start by `user_asked` on their yes.
+
 **The block rides in the prompt, whole**: a child may be refused a Read
 outside its worktree, and a message sent after the start waits for its
 turn to end (desktop docs § "Work across sessions"), as two
@@ -224,10 +232,17 @@ parent reviewed ranges that moved under it.
 ## Measured, and not
 
 **Measured**: the rules read for a branch that does not exist, above;
-the hook's cases, in its suite.
+the hook's cases, in its suite; that a `PreToolUse` hook fires on
+`start_session`, the hook having refused a desktop session's two offers
+(a client repo, 2026-11-30); and the base of a worktree the app
+makes from its own controls, Branch `main`: the local branch as it
+stood, 8 commits ahead of `origin/main`, cut before the fetch the app
+then ran (app 6.28899.6, 2026-11-29), which the block's `<ref>`, local
+`<default>` on a fast-forward, matches; whether a `source_branch` start
+cuts the same way is below.
 
 **Not measured, each needing a desktop session**: a hand-back end to
-end; whether a `PreToolUse` hook fires on `start_session`; whether
-`source_branch` sets the base as given; whether a root may land on a
+end; whether `source_branch` sets the base as given; whether an
+offer's `proposal_id` call reaches the hook, and with which fields; whether a root may land on a
 turn a child's note started; `startedBy` on the session list; and the block's `git rebase` and
 `git config` under a desktop worktree's guard.

@@ -240,10 +240,34 @@ each landed through a lead, read from their transcripts:
   call held about 94k tokens of context, and each `review-code` fork
   cost $0.67 to $1.14.
 
+**Measured again on 2026-11-21**, five children that `lead-sessions`'
+audit mode started from an Opus 5.5 session, each passed `model: opus`
+and no `effort`, every one landed through that lead, read from each
+main-thread call's `message.model` and `effort` in their transcripts:
+
+- **Both calls, none refused**: each child called `audit-source-drift`,
+  then `file-audit-findings`, in its first turn, and none compacted. The
+  three with findings asked by `AskUserQuestion` only after both, then
+  called `file-issue`.
+- **Model and level as on 2026-11-14**: every call ran on Opus 5.5, at
+  `xhigh` until `commit-changes`, then at `high` to the turn's end, 9 to
+  11 calls a child. **The level proves no pin**: each child's 3 calls
+  before its first Skill call, and every call of its later turns, read
+  `xhigh` too, the level it inherited from the lead.
+- **A ledger conflict** bounced the claude-plugins child's branch once,
+  and its rebase onto `main` cleared it.
+- **Cost**, by `measure-session-cost.py` at list prices: $3.29
+  (code-review with build-mcp-server), $3.79 (skill-creator), $5.74
+  (github), $7.38 (claude-connectors), $7.83 (claude-plugins), $28.03
+  in all; the first two equal Claude Code's own `cost-state` total,
+  the other three sessions were still open. Each `review-code` fork
+  cost $0.54 to $1.19.
+
 **Unmeasured still**: whether an `AskUserQuestion` answer keeps the
-permit and the pin, since each child asked only after both calls; and
-whether the skills' `effort: xhigh` pin or the session's `xhigh` set
-the level, since the two were equal; what a sixth start from a session
-Claude started does, and whether a child waiting on a lead counts
-toward its 5 at once; and whether `start_session` takes `model: opus`
-from a parent on Fable, which no start has passed yet.
+permit and the pin, since each child asked only after both calls, both
+runs; and whether the skills' `effort: xhigh` pin or the session's
+`xhigh` set the level, since the two were equal both runs; what a sixth
+start from a session Claude started does, and whether a child waiting
+on a lead counts toward its 5 at once; and whether `start_session`
+takes `model: opus` from a parent on Fable, which no start has passed
+yet, 2026-11-21's lead running on Opus 5.5.
