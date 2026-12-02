@@ -140,8 +140,26 @@
     Claude GitHub App is
     installed, or the secret set, is not read.
 
+    CLAUDE SHIP IS WARNED OF, NEVER FAILED. Under any policy, the Claude
+    GitHub App on any active ruleset's bypass list, or on a classic rule's
+    pull request bypass list, warns as itself, whatever the mode, since PR
+    Steward leaves its merges to those rules. Under any policy but
+    releases, where the default branch holds a Claude Approvals policy
+    file (.claude/approvals.yml, or approvals.yaml where no .yml sits
+    beside it, in any directory), a required Claude Approvals
+    check or PR Steward's .claude/skills/steward/SKILL.md, four more warn:
+    a policy file naming no claude/code_review, which stops automatic Code
+    Reviews; a required check under a policy file's top-level mode:
+    observe, which gates nothing; a pull_request rule requiring approvals
+    that survive a push; and more than one required approval beside a
+    required check. Policy files are found in one recursive listing of the
+    default branch and read as text, never as YAML. Whether Ship is turned
+    on is an organization setting no GitHub read shows; under org-internal
+    and org-published, a missing steward file is context for the skill to
+    offer.
+
     WHAT IT DOES NOT AUDIT: classic branch protection (reported, not
-    read), push rulesets' rules, an environment's reviewers, variables
+    read, bar the Claude GitHub App on its bypass list), push rulesets' rules, an environment's reviewers, variables
     and branch patterns, secrets, Dependabot and
     code scanning, composite actions' own uses: lines, a uses: in YAML
     flow style, and organization-level defaults, which it reads only as
@@ -1126,6 +1144,19 @@ $notRead = "the active rules on $defaultBranch did not read"
 $ruleTypes = @($branchRules | ForEach-Object { $_['type'] } | Sort-Object -Unique)
 $branchRulesetIds = @($branchRules | ForEach-Object { $_['ruleset_id'] } | Sort-Object -Unique)
 
+# The Claude GitHub App, which PR Steward, Code Review, Claude Approvals and
+# the Claude Code Action act as on github.com. Its id is the app's own, read
+# by gh api apps/claude (2026-12-01); the REST docs call a ruleset's actor_id
+# only "the ID of the actor", so an Integration bypass naming it by an
+# installation's id would go unmatched: unconfirmed on a ruleset bypassing it.
+# PR Steward leaves its merges, auto-merge and force pushes to the branch's
+# rules, so its setup keeps the app off every bypass list, and off a classic
+# rule's pull request bypass list (code.claude.com pr-steward-setup and
+# pr-steward-security, read 2026-12-01). Graded as itself, under any policy:
+# "fine while one person maintains it" does not hold for it.
+$claudeAppId = 1236702
+$claudeBypassWhy = ('PR Steward acts as the Claude GitHub App and leaves its merges, auto-merge and ' +
+    'force pushes to these rules, so its setup keeps the app off every bypass list')
 # Every active ruleset's bypass list, whatever it targets: while only the
 # default branch's were read, a branch-name ruleset that a deploy key
 # bypassed always went unreported (an organization's repo, 2026-10-26).
@@ -1156,6 +1187,14 @@ foreach ($ruleset in @($rulesets | Where-Object { $_['enforcement'] -eq 'active'
         # A DeployKey actor may carry no id.
         $actorId = Get-Key $actor 'actor_id'
         $who = if ($null -ne $actorId) { "$($actor['actor_type']) $actorId" } else { "$($actor['actor_type'])" }
+        if ($actor['actor_type'] -eq 'Integration' -and $actorId -eq $claudeAppId) {
+            # Only always and exempt pass the guard rules, as the switch below says.
+            $claudeGuardWhy = if ($actor['bypass_mode'] -in 'always', 'exempt') { $guardWhy } else { '' }
+            Warn "ruleset '$name': the Claude GitHub App ($who) bypasses, mode $($actor['bypass_mode'])" `
+                -Why "$claudeBypassWhy; through this one it can merge into $scope past its review and checks$claudeGuardWhy" `
+                -Fix "$settingsUrl/rules -- remove the Claude GitHub App from the ruleset's bypass list"
+            continue
+        }
         switch ($actor['bypass_mode']) {
             'always' {
                 Warn "ruleset '$name': $who bypasses always" `
@@ -1208,6 +1247,16 @@ if ($isAdmin) {
         Info ("classic branch protection is on for ${defaultBranch}: not audited, and enforced beside any ruleset; " +
             "to move it, $settingsUrl/rules -- Import branch protection rules, which previews the rulesets " +
             'and offers to keep or delete the originals')
+        # The one classic setting read: its pull request bypass list, for the
+        # Claude GitHub App alone, by its slug, as the REST schema lists apps.
+        $classicBypassApps = @(Get-List (Get-Key (Get-Key $classic 'required_pull_request_reviews') `
+                    'bypass_pull_request_allowances') 'apps' | ForEach-Object { Get-Key $_ 'slug' })
+        if ('claude' -cin $classicBypassApps) {
+            Warn "classic protection on ${defaultBranch}: the Claude GitHub App may bypass required pull requests" `
+                -Why $claudeBypassWhy `
+                -Fix ("$settingsUrl/branches -- the rule's Allow specified actors to bypass required pull " +
+                    'requests: remove the Claude GitHub App')
+        }
     }
 } else {
     Info 'classic branch protection not read: it needs admin rights'
@@ -1487,6 +1536,129 @@ if ($rulesUnread) {
                     -Fix "require one of the names GitHub recorded: $($seen -join ', ')"
             }
         }
+    }
+}
+#endregion
+
+#region Claude Ship
+# Claude Approvals and PR Steward, two of Claude Ship's agents, read files on
+# the default branch and lean on its rules (code.claude.com approvals,
+# approvals-github-rules, pr-steward-setup and pr-steward-pull-requests, read
+# 2026-12-01). Judged where the default branch shows Ship in use: a policy
+# file, .claude/approvals.yml or .yaml at the root or in any directory, a required
+# Claude Approvals check, or PR Steward's instructions file. Whether Ship is
+# turned on is an organization setting no GitHub read shows. A policy file is
+# read as text, never as YAML, so a key is matched on its own line. No work
+# lands in a releases repo, so it reads nothing there.
+if ($Policy -ne 'releases') {
+    Step 'Claude Ship'
+    $approvalsCheck = 'Claude Approvals'
+    $stewardPath = '.claude/skills/steward/SKILL.md'
+    $policyFiles = @()
+    $hasStewardFile = $false
+    $treeAnswer = Invoke-GhApi -Endpoint "repos/$Repo/git/trees/${headSha}?recursive=1"
+    if ($treeAnswer.ExitCode -eq 0) {
+        $treeJson = $treeAnswer.Text | ConvertFrom-Json -AsHashtable
+        $blobPaths = @(Get-List $treeJson 'tree' | Where-Object { (Get-Key $_ 'type') -eq 'blob' } |
+                ForEach-Object { $_['path'] })
+        # approvals.yaml counts where no approvals.yml sits beside it
+        # (code.claude.com approvals-policy, read 2026-12-01).
+        $policyFiles = @($blobPaths | Where-Object {
+                $_ -cmatch '(^|/)\.claude/approvals\.yml$' -or
+                ($_ -cmatch '(^|/)\.claude/approvals\.yaml$' -and ($_ -creplace '\.yaml$', '.yml') -cnotin $blobPaths)
+            })
+        $hasStewardFile = $stewardPath -cin $blobPaths
+        # GitHub cuts a recursive listing past its limit, so what it left out
+        # may hold a policy file.
+        if (Get-Key $treeJson 'truncated') {
+            Info "the file listing of $defaultBranch came back truncated: a policy file past its end is not read"
+        }
+    } else {
+        Warn "could not list the files on ${defaultBranch}: $($treeAnswer.Failure)"
+    }
+    $approvalsRequired = $approvalsCheck -cin $required
+    # A listing that failed is no proof of no policy file.
+    if ($treeAnswer.ExitCode -ne 0 -and -not $approvalsRequired) {
+        Info "Claude Ship not judged: the files on $defaultBranch did not list"
+    } elseif ($policyFiles.Count -eq 0 -and -not $hasStewardFile -and -not $approvalsRequired) {
+        # Unread rules may hide a required check: say so, never that there is none.
+        if ($rulesUnread) {
+            Info ("no Claude Approvals policy file or $stewardPath on ${defaultBranch}, and whether the " +
+                "$approvalsCheck check is required was not judged: $notRead")
+        } else {
+            Info ("no Claude Approvals policy file, required $approvalsCheck check or $stewardPath on " +
+                "${defaultBranch}: its rules not judged for Claude Ship")
+        }
+    } else {
+        $observing = @()
+        foreach ($policyFile in $policyFiles) {
+            $policyText = Get-RepoFileText $policyFile
+            if ($null -eq $policyText) {
+                Info "${policyFile}: not read, as the contents API returned no text for it"
+                continue
+            }
+            Info "Claude Approvals policy file: $policyFile"
+            $policyLines = @($policyText -split "`r?`n" | Where-Object { $_ -notmatch '^\s*#' })
+            if (@($policyLines | Where-Object { $_ -match 'claude/code_review' }).Count -eq 0) {
+                Warn "$policyFile names no claude/code_review" `
+                    -Why ('where every file a pull request changes lies under a policy file, automatic Code ' +
+                        'Reviews normally stop unless a rule for those files names claude/code_review, in ' +
+                        'observe mode too; read as text, so a rule a file above passes down is not seen') `
+                    -Fix ("list it under a rule's advisory, as the docs' example policy does: " +
+                        'advisory: [claude/code_review]; the built-in /claude-approvals skill edits a policy file')
+            }
+            # Top level alone: a rule's own mode is indented under rules:.
+            if (@($policyLines | Where-Object { $_ -match '^mode:\s*["'']?observe\b' }).Count -gt 0) {
+                $observing += $policyFile
+            }
+        }
+        if ($rulesUnread) {
+            Info "whether the $approvalsCheck check is required was not judged: $notRead"
+        } elseif ($approvalsRequired -and $observing.Count -gt 0) {
+            Warn "the required $approvalsCheck check runs under mode: observe in $($observing -join ', ')" `
+                -Why ('a policy in observe mode decides nothing: its check mostly ends neutral, which ' +
+                    'GitHub counts as passing, so requiring it gates nothing under that file yet') `
+                -Fix ('drop mode: observe once the check reads right on recent pull requests, by ' +
+                    '/claude-approvals, or require the check only once the policy enforces')
+        } elseif ($approvalsRequired) {
+            Ok "the $approvalsCheck check is required on $defaultBranch"
+        } elseif ($policyFiles.Count -gt 0) {
+            Info "the $approvalsCheck check is not required on ${defaultBranch}, so it blocks no merge"
+        }
+
+        # The strictest pull_request rule binds, as for the code owner check
+        # above, which already warns where approvals survive a push.
+        $approvalCounts = @($pullParameters | ForEach-Object { [int](Get-Key $_ 'required_approving_review_count') })
+        $mostApprovals = ($approvalCounts + 0 | Measure-Object -Maximum).Maximum
+        $lastPushRequired = @($pullParameters | Where-Object { Get-Key $_ 'require_last_push_approval' }).Count -gt 0
+        $ownerWarned = $ownerReview -and -not $staleDismissed
+        if ($rulesUnread) {
+            Info "required approvals not judged: $notRead"
+        } elseif ($mostApprovals -ge 1 -and -not $staleDismissed -and -not $lastPushRequired -and -not $ownerWarned) {
+            Warn "a pull_request rule requires $mostApprovals approval(s), and an approval survives a new push" `
+                -Why ("Claude posts its approving review on one commit, and GitHub can go on counting it " +
+                    "after a push; PR Steward's setup asks for a new approval after one") `
+                -Fix ("$rulesetFix; dismiss stale pull request approvals when new commits are pushed, " +
+                    'or require approval of the most recent reviewable push')
+        }
+        if (-not $rulesUnread -and $approvalsRequired -and $mostApprovals -gt 1) {
+            Warn "a pull_request rule requires $mostApprovals approvals beside the required $approvalsCheck check" `
+                -Why ("GitHub counts Claude's approving review as one, and never an author filling a seat, so " +
+                    "a pull request can stay blocked after the $approvalsCheck check passes") `
+                -Fix "$rulesetFix; require at most one approval, and ask for more people in the policy's seats"
+        }
+        if ($null -ne $classic) {
+            Info 'classic protection on the branch: its required approvals are not read for these checks'
+        }
+    }
+    # PR Steward can watch a repo holding neither file, so the offer stands
+    # apart from the checks above. A personal repo is offered none: the user
+    # links no personal repo to Claude Ship (2026-12-01).
+    if ($hasStewardFile) {
+        Info ("$stewardPath on ${defaultBranch}: PR Steward and /steward follow it, and anyone who " +
+            "can merge to $defaultBranch can write it")
+    } elseif ($treeAnswer.ExitCode -eq 0 -and $Policy -in @('org-internal', 'org-published')) {
+        Info "no ${stewardPath}: where PR Steward watches the repo, the skill's step 8 offers one"
     }
 }
 #endregion

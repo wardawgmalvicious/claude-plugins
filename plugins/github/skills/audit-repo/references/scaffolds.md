@@ -609,6 +609,61 @@ is on the default branch, whose line becomes:
 
 Then a first `@claude` comment on an issue shows it answering.
 
+## A PR Steward instructions file
+
+**Missing when** step 4's `Claude Ship` section reads
+`no .claude/skills/steward/SKILL.md: where PR Steward watches the repo`,
+which it prints under `org-internal` and `org-published` alone, since
+the user links no personal repo to Claude Ship (2026-12-01) and no work
+lands in a releases repo. Offer it only where PR Steward watches the
+repo, or the user runs `/steward` or `/ship` there: no GitHub read shows
+whether Claude Ship is on, which is an organization setting, so ask.
+
+`.claude/skills/steward/SKILL.md` is the file PR Steward reads for its
+own house rules, beside the root `CLAUDE.md`, `.claude/CLAUDE.md`,
+`.claude/rules/` and `AGENTS.md` it also reads, all from the default
+branch, and `/steward` and `/ship` read the copy in the checkout
+(code.claude.com
+`pr-steward-pull-requests` § "Save PR Steward instructions for everyone
+in a repository" and `ship-command` § "Save instructions for watches in
+a repository", read 2026-12-01). With no file, PR Steward regenerates
+lockfiles and generated files, merges the base in on a conflict, and
+picks an approach without asking (§ "Default instructions for PR
+Steward"); the template keeps history unrewritten and leaves a choice
+of approach and a human reviewer's comment to the author.
+
+**Pick the template by the repo**: `steward-skill.md`, or
+`steward-skill-fabric.md` where the repo is Fabric Git-synced, any
+folder holding a `.platform` file. In such a repo PR Steward's defaults
+reach the item definitions the portal serializes from a workspace's live
+state, so the Fabric template keeps it off them and leaves their
+conflicts to the author, as `fabric-git-serialization.md` says a portal
+commit is not an authored change.
+
+**Say two things before the yes**:
+
+- anyone who can merge to the default branch can write this file, and a
+  `/steward` or `/ship` watch follows the checkout's copy on the user's
+  machine with the user's credentials (`ship-command` § "Code that a
+  watch runs on your computer");
+- the file changes what PR Steward does, never what it may do: its
+  merges, auto-merge and force pushes are left to the branch's rules,
+  which step 4's bypass and approval findings judge
+  (`pr-steward-security` § "Limits on approvals and merges").
+
+On a yes, copy the template to `.claude/skills/steward/SKILL.md`, keep
+the docs' frontmatter as it stands, `name: steward`,
+`user-invocable: false` and `disable-model-invocation: true`, and adapt
+the lines to the repo's own checks and generated files with the user.
+It takes effect once it reaches the default branch; the docs' check is
+a test pull request that gets the `claude-pr-steward-watching` label
+and a reviewer's comment PR Steward leaves alone.
+
+**A Claude Approvals policy is no scaffold here**: offer the built-in
+`/claude-approvals` skill, which writes one, observe mode first. Turning
+PR Steward or Approvals on is the user's, agreed with the
+organization's IT, never this skill's.
+
 ## Branch rulesets
 
 **Missing when** step 4 names a ruleset scaffold: a `[FAIL]`, `[WARN]`
