@@ -121,7 +121,11 @@
     {
       "name": "azure-core",
       "source": "./plugins/azure-core",
-      "category": "development"
+      "category": "development",
+      "skills": [
+        "./skills/access",
+        "./skills/log-analytics"
+      ]
     }
   ]
 }
