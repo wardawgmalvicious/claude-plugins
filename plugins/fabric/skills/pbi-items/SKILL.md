@@ -81,7 +81,7 @@ result back as JSON and deletes it
 ([audit.md](references/tmdl/references/audit.md) §2):
 
 ```bash
-uv run ${CLAUDE_SKILL_DIR}/scripts/run-model-audit.py run <workspace> <model> --out <file>
+uv run "${CLAUDE_SKILL_DIR}/scripts/run-model-audit.py" run <workspace> <model> --out <file>
 ```
 
 It signs in as the Azure CLI's account, so set `AZURE_CONFIG_DIR` to the

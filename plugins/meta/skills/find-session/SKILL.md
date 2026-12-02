@@ -4,7 +4,7 @@ model: inherit
 effort: high  # runs a bundled script and reports it; tiers in editing-skills.md
 disable-model-invocation: false
 argument-hint: "[words from the session]"
-allowed-tools: Bash(uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/find-session.py *)
+allowed-tools: Bash(uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/find-session.py" *)
 description: "Finds a past Claude Code session by what was said in it — words from a prompt the user typed, a compaction summary or the session's name — across every repo on this machine, and gives the claude --resume command that reopens it. Runs the script bundled with the skill over the transcripts on disk, ranks one prompt holding every term above terms scattered through a long session, and reports how far back the transcripts reach, since an older session is gone. Naming the current session is /rename; running and background sessions are claude agents."
 when_to_use: "Use when the user recalls an earlier session, conversation or chat by what was in it and wants it back — 'there was a session where I was exploring…', 'find the conversation where we decided X', 'which session did I do Y in', 'reopen the one about Z' — or needs a past session's id to resume it."
 ---
@@ -22,7 +22,7 @@ every repo on this machine.
 ## 1. Search
 
 ```bash
-uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/find-session.py <term> <term> ...
+uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/find-session.py" <term> <term> ...
 ```
 
 - **Every term must appear in the session**, as a substring, ignoring

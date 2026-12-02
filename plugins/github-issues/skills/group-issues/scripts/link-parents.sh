@@ -171,6 +171,15 @@ field() { jqb -r "$2" <<<"${INFO[$1]}"; }
 # may sit under another repo's issue of the same number.
 URL=https://github.com/$REPO/issues
 same_repo() { [[ ${1,,} == "${URL,,}/$2" ]]; }
+# parent_key <url>: KEY is the parent's number here, "foreign" for another
+# repo's issue, empty for none; LABEL is how a line names it. Another repo's
+# parent matches no number here, so it always differs.
+parent_key() {
+    KEY=${1##*/} LABEL=${1:+#${1##*/}}
+    if [[ -n $KEY ]] && ! same_repo "$1" "$KEY"; then
+        KEY=foreign LABEL=$1
+    fi
+}
 
 MAX_SUB_ISSUES=100
 # MOVES: each child planned as a move, by the parent it leaves.
@@ -207,14 +216,17 @@ for pair in "${PAIRS[@]}"; do
         SEEN[$child]=$parent
         read_issue "$child"
         has=$(field "$child" '.parent.number // empty')
-        if [[ $has == "$parent" ]]; then
+        # By URL first: another repo's issue of the parent's number would
+        # otherwise read "found", and the child never be linked.
+        hasurl=$(field "$child" '.parent.url // empty')
+        if [[ -n $has ]] && ! same_repo "$hasurl" "$has"; then
+            echo "parent differs: #$child is under $hasurl; asked #$parent"
+            BAD=$((BAD + 1))
+        elif [[ $has == "$parent" ]]; then
             echo "found: #$child is under #$parent"
             FOUND=$((FOUND + 1))
         elif [[ -n $has && $has != "$MOVE_FROM" ]]; then
             echo "parent differs: #$child is under #$has; asked #$parent"
-            BAD=$((BAD + 1))
-        elif [[ -n $has ]] && ! same_repo "$(field "$child" '.parent.url // empty')" "$has"; then
-            echo "parent differs: #$child is under $(field "$child" '.parent.url // empty'); asked #$parent"
             BAD=$((BAD + 1))
         elif [[ $(field "$child" .state) != OPEN ]]; then
             echo "closed: #$child"
@@ -263,11 +275,8 @@ for link in "${LINKS[@]}"; do
         FAILED=$((FAILED + 1))
         continue
     fi
-    now=${nowurl##*/} label=#${nowurl##*/}
-    # Another repo's parent matches no number here, so it always differs.
-    if [[ -n $now ]] && ! same_repo "$nowurl" "$now"; then
-        now=foreign label=$nowurl
-    fi
+    parent_key "$nowurl"
+    now=$KEY label=$LABEL
     # A planned move may still leave its parent; anything else changed.
     if [[ -n $now && $now != "$parent" && $now != "${MOVES[$child]:-}" ]]; then
         echo "parent differs: #$child is now under $label; asked #$parent"
@@ -286,11 +295,13 @@ done
 # after it is still counted.
 for link in "${EDITED[@]}"; do
     parent=${link%%:*} child=${link#*:}
-    if ! got=$(gh issue view "$child" --repo "$REPO" --json parent -q '.parent.number // empty'); then
+    if ! goturl=$(gh issue view "$child" --repo "$REPO" --json parent -q '.parent.url // empty'); then
         echo "failed: #$child could not be read back; asked #$parent"
         FAILED=$((FAILED + 1))
         continue
     fi
+    parent_key "$goturl"
+    got=$KEY label=$LABEL
     if [[ $got == "$parent" && -n ${WAS[$child]:-} ]]; then
         echo "moved: #$child from #${WAS[$child]} to #$parent"
         MOVED=$((MOVED + 1))
@@ -298,7 +309,7 @@ for link in "${EDITED[@]}"; do
         echo "linked: #$child under #$parent"
         LINKED=$((LINKED + 1))
     else
-        echo "failed: #$child reads under ${got:+#}${got:-no parent}; asked #$parent"
+        echo "failed: #$child reads under ${label:-no parent}; asked #$parent"
         FAILED=$((FAILED + 1))
     fi
 done

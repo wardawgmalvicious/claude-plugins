@@ -95,8 +95,8 @@ git rev-parse --show-toplevel                           # which repo this sessio
 From a clone of the repo:
 
 ```powershell
-& ${CLAUDE_SKILL_DIR}/../audit-repo/scripts/repo-settings.ps1 -Check -Login <owner>    # exit 0: the snapshot on disk matches the live repo, skip -Export
-& ${CLAUDE_SKILL_DIR}/../audit-repo/scripts/repo-settings.ps1 -Export -Login <owner>
+& "${CLAUDE_SKILL_DIR}/../audit-repo/scripts/repo-settings.ps1" -Check -Login <owner>    # exit 0: the snapshot on disk matches the live repo, skip -Export
+& "${CLAUDE_SKILL_DIR}/../audit-repo/scripts/repo-settings.ps1" -Export -Login <owner>
 ```
 
 The script ships in the `audit-repo` skill's folder, beside this one
@@ -197,7 +197,7 @@ git remote add origin https://github.com/<owner>/<name>.git
 ```
 
 ```powershell
-& ${CLAUDE_SKILL_DIR}/../audit-repo/scripts/repo-settings.ps1 -Apply -Path <the snapshot step 2 wrote> -Login <owner>
+& "${CLAUDE_SKILL_DIR}/../audit-repo/scripts/repo-settings.ps1" -Apply -Path <the snapshot step 2 wrote> -Login <owner>
 ```
 
 - Run it from the fresh clone once `origin` is back, or from the clone

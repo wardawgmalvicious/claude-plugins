@@ -2,7 +2,7 @@
 name: report-backlog
 description: "Gives a rundown of the work pending in this repo, grouped by where each item can be done and naming the command that does it. Reads the handoff queue and board (handoff-status.py), worktrees and the live sessions holding them, unpushed and uncommitted work, and the repo's inbox note count. In the repo it is authored in it also reads the skills needing a test (its stale-skill check), claude/ payload copies its deploy line has not yet copied, and when each audit-source-drift source last ran; a repo without them says so in one line. Joins them: a brief named for a stale skill is one test-skill run, a retest under a brief in flight waits, an issue deferred to a source's next audit joins that source's line. Ends with at most three picks. One optional category, board, test, source or mine, narrows the report. Runs none of the commands it names: retests are a lead-sessions test line, and due audits a lead-sessions audit line. On request, checks whether each deferred brief's reopen-when holds."
 when_to_use: "Use when asked what is pending, open, left, queued or next in a repo with a handoff queue or board, for a rundown, status or backlog, what to work on, which briefs are ready, which skills need testing, or what is assigned to them or awaits their review. Not to run a brief (lead-sessions), test a skill (test-skill) or drain the inbox (triage-inbox)."
-allowed-tools: Bash(uv run --no-project ${CLAUDE_PLUGIN_ROOT}/scripts/handoff-status.py *) Bash(git status *) Bash(git log *) Bash(git ls-remote --symref origin HEAD) Bash(git worktree list *) Bash(diff -rq *) Bash(cmp *) Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/placed-elsewhere.sh *) Bash(git config user.name) Bash(gh api user -q .login) Bash(gh pr list --search "review-requested:@me" --json number,title,url) Read Glob Grep ListAgents
+allowed-tools: Bash(uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/handoff-status.py" *) Bash(git status *) Bash(git log *) Bash(git ls-remote --symref origin HEAD) Bash(git worktree list *) Bash(diff -rq *) Bash(cmp *) Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/placed-elsewhere.sh" *) Bash(git config user.name) Bash(gh api user -q .login) Bash(gh pr list --search "review-requested:@me" --json number,title,url) Read Glob Grep ListAgents
 argument-hint: "[board | test | source | audit | mine]"
 model: haiku  # one read-only turn, typed at a session's start, where a Haiku cache write costs an Opus cache hit (editing-skills.md); held only once test-skill's cold arm passes on it
 effort: medium  # the user's call, 2026-11-03: at low, Haiku's full report dropped two ready briefs in one cold arm and quit early on a budget it invented in the next; below the repo ladder's high, held only once test-skill's cold arm passes at medium
@@ -82,7 +82,7 @@ alone drops only the precheck: the drift sources print as they would
 without it.
 
 Run each command from the repo root, spelled exactly as here, the path
-unquoted, since `allowed-tools` matches the command text; the stale
+quoted, since `allowed-tools` matches the command text; the stale
 skills' is the `--stale` line the Grep found, spelled as there, less
 its comment, with ` --json` after it, which that repo's own settings
 allow. The first below
@@ -90,7 +90,7 @@ reaches the copy of `triage-inbox`'s script this plugin carries, so it
 runs wherever the plugin is installed:
 
 ```bash
-uv run --no-project ${CLAUDE_PLUGIN_ROOT}/scripts/handoff-status.py . --json
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/handoff-status.py" . --json
 git status --short
 git ls-remote --symref origin HEAD
 git log --oneline origin/<default>..<default>
@@ -127,7 +127,7 @@ git worktree list --porcelain
 Then call `ListAgents`, and for **every** row not this session, however
 clean the tree looks, run `land-branch`'s script from the copy this
 plugin carries,
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/placed-elsewhere.sh <name>`,
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/placed-elsewhere.sh" <name>`,
 with the name whole: everything the row prints before its `[id]`,
 timestamp included, as `test-skill: prune-installs 2026-11-02 T19:01:53`
 and never `test-skill: prune-installs`. A bare name answers "in doubt,

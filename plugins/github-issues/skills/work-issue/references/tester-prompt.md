@@ -273,7 +273,10 @@ parent reads `<name>.resumed.json` as it read the first. **Its
 `total_cost_usd` is the child's whole cost**, the first run's
 included, as a resumed `claude -p` run's counts the whole session
 (observed 2026-10-12, and again 2026-11-21 on 2.1.330): never
-add the two runs' figures. One issue's resume, with this text and no
+add the two runs' figures. Its `--max-budget-usd` counts only its own
+spend, the restored totals left out (cli-reference
+§ `--max-budget-usd`, read 2026-12-02), so `<left>` counts the first
+run's once. One issue's resume, with this text and no
 `-n`, passed in 6 turns, its JSON reading $2.62 to the first run's
 $2.34 (2026-11-03). **A child stopped by its budget or turn cap is not
 resumed**, nor one whose `<left>` is not above 0: it stops, as

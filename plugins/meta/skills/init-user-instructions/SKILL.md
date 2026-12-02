@@ -4,7 +4,7 @@ model: inherit
 effort: xhigh  # judgment: routing every line and wording what each addition displaces
 disable-model-invocation: true  # typed only: it rewrites every session's instructions on the user's word, with no run on record (2026-10-30)
 argument-hint: "[full|audit|<focus>]"
-allowed-tools: Read Grep Glob Bash(git rev-parse *) Bash(git log *) Bash(git diff *) Bash(uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/user-instructions.py *)
+allowed-tools: Read Grep Glob Bash(git rev-parse *) Bash(git log *) Bash(git diff *) Bash(uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/user-instructions.py" *)
 description: "Audits and rewrites ~/.claude/CLAUDE.md, Claude Code's user-scope instructions, from its source claude/CLAUDE.md in the repo the user's config is authored in, as init-account-instructions writes claude.ai's Account block; with no user-scope file yet, drafts a short first one, written on a yes. A bundled script checks the line count against the lint cap, ~/ pointers that resolve nowhere, skills named but not deployed at user scope, tools claimed on PATH or not installed, dated rules by age, counts that want a derivation command and drift from each deployed copy, then reads this machine's transcripts: corrections repeated across sessions, each rule's error text after its date, and whether the Account block loads, masked and reported as counts. Routes every line to the home that loads it, interviews, and proposes a table and a diff, adding a line only for a standing behavior the user states and only by displacing another. A repo's CLAUDE.md is scope-instructions'; one session's learning is capture-learning's."
 when_to_use: "Use when asked to audit, tighten, trim, rebuild, rewrite or create the global or user-scope CLAUDE.md, ~/.claude/CLAUDE.md or claude/CLAUDE.md; when it sits at the cap and a new rule needs room; to find global rules that are stale, unused, misplaced or contradicted by past sessions; or to mine past Claude Code sessions for standing corrections. Modes: none (since the last audit), full, audit (findings only), or a focus. Not for claude.ai preferences (init-account-instructions)."
 ---
@@ -93,7 +93,7 @@ compound Bash command, which load no rule:
 ## 2. The deterministic checks
 
 ```bash
-uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/user-instructions.py check
+uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/user-instructions.py" check
 ```
 
 From the config source; elsewhere it reads the deployed copy alone
@@ -134,7 +134,7 @@ the report.
 ## 3. Session evidence
 
 ```bash
-uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/user-instructions.py sessions --since <run>
+uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/user-instructions.py" sessions --since <run>
 ```
 
 Add one `--signature '<date>|<text>'` per rule whose tell is error text:
@@ -241,7 +241,7 @@ scratchpad file and count the identity guard's terms in it, which prints
 line numbers and never a term:
 
 ```bash
-uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/user-instructions.py names <file>
+uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/user-instructions.py" names <file>
 ```
 
 Exit 1 is a hit to reword before the user sees the row; 2 is no
