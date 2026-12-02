@@ -52,25 +52,49 @@ this one in leaves it installed: `claude plugin prune` removes it then.
 
 - **The Bash tool**: the hook appends the folder to `PATH` through
   `CLAUDE_ENV_FILE`, for every Bash command in the session.
-- **Not the PowerShell tool on Windows**: Claude Code passes it no
-  variable holding a `/` or `\`, so the session message names the
-  `winget` line for a copy that works everywhere.
+- **Not the PowerShell tool**, on any OS: the line holds an unescaped
+  `$PATH`, so Claude Code passes PowerShell none of the file's
+  variables, and on Windows none holding a `/` or `\` either (hooks
+  docs, read 2026-12-01). The session message names the install line
+  for a copy that works everywhere.
 - **Not other plugins' hooks, nor hooks in your settings**, which do
   not see that `PATH` (observed on Claude Code 2.1.327, 2026-11-18). A
   dependent's hook looks in the folder itself, as the next section says.
+- **Not an MCP server**, its command or its `headersHelper`, which run
+  with the environment Claude Code started with: in probes, a
+  `--mcp-config` server's helper ran twice before a hook that put a
+  folder on `PATH` this way and twice after, and a stdio server's
+  command once before and once after, and none of them found the
+  folder, where the Bash tool did (Claude Code 2.1.333, 2026-12-01; the
+  stdio probe on Windows). A `.mcp.json` server, unprobed, runs the
+  same way by the MCP docs, so a repo whose server runs `uv` needs it
+  on your own `PATH`: list `uv` among its prerequisites, with the
+  install line below. The session message says so where the project's
+  `.mcp.json` runs the tool, as the next section says.
 
 ## When something is missing
 
-The hook stays silent while every tool is present. Otherwise it shows
-one message at session start, saying what it fetched or what is missing
-and how to install it, and tells Claude the same, so a skill whose
-script fails says why:
+The hook stays silent while every tool is present, on your `PATH` or
+fetched before, unless the project's MCP servers need one (below).
+Otherwise it shows one message at session start, saying what it fetched
+or what is missing and how to install it, and tells Claude the same, so
+a skill whose script fails says why:
 
 | Tool | Windows | macOS | Linux |
 | --- | --- | --- | --- |
 | `jq` | `winget install jqlang.jq` | `brew install jq` | `sudo apt install jq`, or your package manager's |
 | `uv` | `winget install astral-sh.uv` | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | `gh` | `winget install --id GitHub.cli --exact --scope user` | `brew install gh` | [cli/cli's install page](https://github.com/cli/cli#installation) |
+
+**A fetch's message says only the Bash tool finds the copy**, on every
+OS: MCP servers, other hooks and the PowerShell tool do not, so it names
+the install line above for a copy that works everywhere. **A later
+session reusing the copy speaks only where the project's `.mcp.json`
+runs the tool**, as a server's command or argument or in its
+`headersHelper`, and nothing on Claude Code's own `PATH` answers for it:
+that server will not connect in any session until you install the
+tool, so the message names the file each session. Servers at user scope
+or from a plugin are not read.
 
 **On Windows, `gh`'s line installs it for you alone**, from winget's
 zip, which needs no admin; without `--scope user` winget picks a
