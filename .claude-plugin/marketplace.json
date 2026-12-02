@@ -74,6 +74,7 @@
       "category": "productivity",
       "skills": [
         "./skills/init-account-instructions",
+        "./skills/init-coordinator-instructions",
         "./skills/init-project-instructions"
       ]
     },
