@@ -4,7 +4,7 @@ model: inherit
 effort: xhigh
 disable-model-invocation: false
 argument-hint: "[file]"
-allowed-tools: Read Grep Glob Bash(uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/render-diagrams.py *)
+allowed-tools: Read Grep Glob Bash(uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/render-diagrams.py" *)
 description: "Draws a repo's architecture as one Mermaid diagram in ARCHITECTURE.md, and keeps it true. The diagram is processes and boundaries: what crosses between a project's halves, such as a frontend and its backend, and what it starts or reaches outside itself, each edge labelled with what carries it, found by greps across both sides. Declines where a table serves: no crossing, fan-in or fan-out means no diagram. Renders each diagram with mermaid-cli by a bundled script and Reads the PNG before calling it done, since a diagram can parse and still draw too tall to read. Ends the file with the code the diagram is drawn from, and points the repo's CLAUDE.md or AGENTS.md at it, since nothing else loads it. Run again, it audits: rereads that code, lists where the file disagrees, and corrects it in place on a yes, never regenerating. Written for Claude Code first, a person second. Not for a flowchart of one procedure, a data model or a sequence diagram."
 when_to_use: "Use when asked to draw, diagram, map or visualize a repo's or an app's architecture, for 'a visual of what's going on in this project', to write an ARCHITECTURE.md, or to check, audit or refresh one that exists: 'is ARCHITECTURE.md still true', 'the architecture diagram is out of date', 'redraw the architecture after this change'. Not to fix or restyle one Mermaid fence in another document."
 ---
@@ -138,7 +138,7 @@ pixels (observed 2026-11-21, mermaid-cli 12.2.0). Write the draft to
 folder outside the repo, then:
 
 ```bash
-uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/render-diagrams.py <scratchpad>/ARCHITECTURE.md --out <scratchpad>/render
+uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/render-diagrams.py" <scratchpad>/ARCHITECTURE.md --out <scratchpad>/render
 ```
 
 Run it alone, as written, since the pre-approval matches this command

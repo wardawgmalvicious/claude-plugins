@@ -4,7 +4,7 @@ model: inherit
 effort: xhigh
 disable-model-invocation: false
 argument-hint: "[file-or-folder]"
-allowed-tools: Read Grep Glob Bash(git rev-parse *) Bash(git ls-files *) Bash(git shortlog *) Bash(git log *) Bash(uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/folder-sessions.py *)
+allowed-tools: Read Grep Glob Bash(git rev-parse *) Bash(git ls-files *) Bash(git shortlog *) Bash(git log *) Bash(uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/folder-sessions.py" *)
 description: "Sorts a repo's agent instructions into the homes that load them when they are needed. Weighs each section of a root CLAUDE.md or AGENTS.md, each folder README's must-know lines and each file another coding tool reads against root, a paths: rule, a nested CLAUDE.md or AGENTS.md, a skill, a hook, a README or nowhere, by the event that loads each home and whether that event comes before the mistake. Reads every instruction file itself, in its own context, so the scoping rule loads where the proposal is written. Measures the repo's own session transcripts per folder with a bundled script: who worked there, whether they opened its README first, which nested files and rules loaded, how often they compacted. Finds an AGENTS.md a CLAUDE.md silences and a fact two tools' files hold apart. Proposes every move in one table and edits only on approval. Where /init and /doctor refresh and trim a root file, this moves what does not belong there."
 when_to_use: "Use when asked where a piece of guidance should live, whether a repo or folder needs a nested CLAUDE.md or AGENTS.md, to split, slim or reorganize a CLAUDE.md, to move instructions into .claude/rules/, to audit instruction files across Claude and other tools, or why a folder's README or an AGENTS.md is never read. A learning about how Claude Code loads these files is capture-learning's, into its user-scope rule."
 ---
@@ -124,7 +124,7 @@ rule, a hook and a git hook moved three rows).
 ## 3. Measure the sessions
 
 ```bash
-uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/folder-sessions.py
+uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/folder-sessions.py"
 ```
 
 Run it from the repo, or from one of its worktrees. Per folder it prints
@@ -274,7 +274,7 @@ The user approves rows, not the table: some may go and some stay.
   ```bash
   ( for v in $(compgen -e | grep -E '^(CLAUDE|MCP_CONNECTION_NONBLOCKING)'); do unset "$v"; done
     claude -p "Read <a file in that folder>, then reply done" -n "probe: scope-instructions" --model haiku --tools Read --strict-mcp-config )
-  uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/folder-sessions.py --probes --folder <that folder> --min 1
+  uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/folder-sessions.py" --probes --folder <that folder> --min 1
   ```
 
   The new file listed under `loaded` is the proof. Its absence, with the

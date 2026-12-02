@@ -4,7 +4,7 @@ model: inherit  # a haiku pin would rewrite a long session at $1/MTok past a 100
 effort: high  # runs a bundled script and reads its report; tiers in editing-skills.md
 disable-model-invocation: true  # typed only: the user's call of 2026-11-05
 argument-hint: "[session id | --repo <folder> --last <n>]"
-allowed-tools: Bash(uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/measure-session-cost.py *)
+allowed-tools: Bash(uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/measure-session-cost.py" *)
 description: "Reports what a Claude Code session cost at API list prices, by phase, by model and by subagent, from its transcripts on disk, through a bundled script holding a dated price table. Prices each call's context, read from or written to the prompt cache, and its output; splits the session at each compaction and each idle gap over an hour; names every call that rewrote its context to the cache and why, whether the start, a compaction, an expired cache or a model switch; gives the context at the first call, before any work, and the tools called with the size of what they returned. Takes a session id or its start, the current session, or a repo's newest sessions, in every account's config directory. A model, speed or usage shape the table lacks is reported unpriced, never guessed. Reads only. Finding a session by what was said in it is find-session's. Typed only: measure-session-cost [id | --repo <folder> --last <n>]."
 ---
 
@@ -34,7 +34,7 @@ page covers it.
 ## 1. Run
 
 ```bash
-uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/measure-session-cost.py [<id> | --repo <folder> --last <n>] [--json]
+uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/measure-session-cost.py" [<id> | --repo <folder> --last <n>] [--json]
 ```
 
 - **No argument** measures the current session, so far.

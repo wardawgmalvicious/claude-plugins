@@ -4,7 +4,7 @@ model: inherit
 effort: xhigh
 disable-model-invocation: true
 argument-hint: "[hooks|permissions|skills|agents|plugins|mcp]"
-allowed-tools: Read Grep Glob Bash(git rev-parse *) Bash(git ls-files *) Bash(git check-ignore *) Bash(git remote *) Bash(uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/plugin-inventory.py *)
+allowed-tools: Read Grep Glob Bash(git rev-parse *) Bash(git ls-files *) Bash(git check-ignore *) Bash(git remote *) Bash(uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/plugin-inventory.py" *)
 description: "Audits a repo's Claude Code setup on this machine and reports what to fix and what to add: hooks, permission rules, skills, subagents, plugins and MCP servers. Edits, writes and connects nothing. Runs the checks a generic recommender cannot: plugins declared off and the payload's reason for it, .mcp.json placeholders, literal header values and tracking, servers at the wrong scope, tenant pins that MCP servers ignore, and CLAUDE.md rules nothing enforces. Reuses the deployed agents and skills and microsoft-learn-mcp before proposing anything new, names scope-instructions, /doctor and /fewer-permission-prompts where one owns the question, and places each item in the repo, the repo the user's own config is authored in (through capture-learning from another repo) or nowhere. Typed only: audit-agent-setup [category]."
 ---
 
@@ -134,7 +134,7 @@ lint configs.
 - Plugins, by the bundled script, never by hand:
 
   ```bash
-  uv run --no-project ${CLAUDE_SKILL_DIR}/scripts/plugin-inventory.py
+  uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/plugin-inventory.py"
   ```
 
   It reads `enabledPlugins` from the user, project and local settings,
