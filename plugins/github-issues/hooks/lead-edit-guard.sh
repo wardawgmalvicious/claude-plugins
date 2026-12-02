@@ -47,7 +47,7 @@
 #
 # Cost: `claude agents --json` took 302 ms (5 runs, 2026-10-31), so an allowed
 # check holds for 60 s, for a session's last checkout, in a stamp file under
-# the temp folder, never cleaned: PreToolUse input carries `scratchpad_dir`
+# the user's temp folder (below, at "The stamp"), never cleaned: PreToolUse input carries `scratchpad_dir`
 # only where the session has a scratchpad, an interactive one but not a plain
 # `claude -p`, entrypoint `sdk-cli` (2.1.330, 2026-11-21). Not once per
 # session: the session above would have checked hours before the lead
@@ -162,10 +162,27 @@ json_value session_id || {
 SID=$REPLY
 
 # The stamp: the check's time, the checkout, then the rows last reported.
+# Windows sets TEMP, a folder of the user's own; Linux and macOS usually set
+# neither it nor TMP, and /tmp is every user's. So there the stamps sit in a
+# folder of this user's own, mode 700, and none is kept where that folder is
+# a link or another user's: one made first by someone else could aim the
+# stamp's write at any file, or plant a stamp that skips the check.
 STAMP=
-STAMP_DIR=${TEMP:-${TMP:-}}
+STAMP_DIR=${TEMP:-${TMP:-${TMPDIR:-/tmp}}}
+STAMP_DIR=${STAMP_DIR//\\//}
+case $OSTYPE in
+    msys* | cygwin*) STAMP_DIR=$STAMP_DIR/claude/lead-edit-guard ;;
+    *)
+        STAMP_DIR=${STAMP_DIR%/}/claude-$UID
+        [[ -e $STAMP_DIR || -L $STAMP_DIR ]] || mkdir -m 700 "$STAMP_DIR" 2>/dev/null
+        if [[ -d $STAMP_DIR && ! -L $STAMP_DIR && -O $STAMP_DIR ]] && chmod 700 "$STAMP_DIR" 2>/dev/null; then
+            STAMP_DIR=$STAMP_DIR/lead-edit-guard
+        else
+            STAMP_DIR=
+        fi
+        ;;
+esac
 if [[ -n $STAMP_DIR && $SID =~ ^[A-Za-z0-9_-]+$ ]]; then
-    STAMP_DIR=${STAMP_DIR//\\//}/claude/lead-edit-guard
     STAMP=$STAMP_DIR/$SID
 fi
 printf -v NOW '%(%s)T' -1
@@ -294,7 +311,10 @@ fi
 
 LIST=
 if ((${#OTHERS[@]})); then
-    IFS=$'\n' read -r -d '' -a SORTED < <(printf '%s\n' "${OTHERS[@]}" | sort; printf '\0')
+    # A here-string, never < <(...): sh starts this hook, and bash's POSIX
+    # mode has no process substitution before 5.1, a parse error refusing
+    # every edit.
+    mapfile -t SORTED <<<"$(printf '%s\n' "${OTHERS[@]}" | sort)"
     printf -v LIST '%s; ' "${SORTED[@]}"
     LIST=${LIST%; }
 fi

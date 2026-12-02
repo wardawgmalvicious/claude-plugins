@@ -19,7 +19,7 @@ takes them from its worker's reply, `cut -c 8-` dropping the `DEFER: `
 prefix:
 
 ```bash
-J="<S>/<slug>.json"
+J="<S>/<slug>.json"   # after a bounce, the resume's, "<S>/<slug>.resumed.json"
 jq -b -r '.result' "$J" | grep -E '^(STATUS|NOTES): ' > "<S>/<slug>.defer.md"
 jq -b -r '.result' "$J" | grep -E '^DEFER: .*[^[:space:]]' | grep -v -i -E '^DEFER:[[:space:]]*none[[:space:]]*[.]?[[:space:]]*$' | tail -n 1 | cut -c 8- > "<S>/<slug>.trigger"
 ```

@@ -171,8 +171,10 @@ turn's files named for the turn, such as `$S/audit-<id>.file.json`:
 answer, its file written again with the answer added. `<left>` is the
 budget less the latest turn's `total_cost_usd`, which counts every turn
 before it: a resumed turn's reads the whole session, as its
-`modelUsage` does (observed 2026-11-21, 2.1.330). A worker whose
-`<left>` is not
+`modelUsage` does (observed 2026-11-21, 2.1.330). The resumed run's
+`--max-budget-usd` counts only its own spend, the restored totals
+left out (cli-reference § `--max-budget-usd`, read 2026-12-02), so
+`<left>` counts the spend once. A worker whose `<left>` is not
 above 0 is not resumed: it stops. By the turn's `STATUS:` line:
 
 - **`audited`**: the report is in the worker's conversation. With

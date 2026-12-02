@@ -12,7 +12,7 @@ repo's brief directory. Everything dated was measured in this repo on
 otherwise writes CRLF (jq 1.7 or later).
 
 ```bash
-J="$S/<stem>.json"
+J="$S/<stem>.json"                                                               # the run being gated: a bounce's resume is "$S/<stem>.resumed.json"
 jq -b -r '[.subtype, .is_error, (.permission_denials | length), .num_turns, .total_cost_usd, .session_id] | @tsv' "$J"
 jq -b -r '.result' "$J"                                                          # the worker's reply, STATUS/COMMITS/OWED/NOTES at its end
 jq -b -c '.permission_denials[] | {tool_name, command: .tool_input.command}' "$J" # empty when nothing was denied
@@ -29,8 +29,12 @@ jq -b -r '.errors[]?, (.startup_failure_reason // empty)' "$J"                  
 `total_cost_usd` and `modelUsage` include every run before it (again
 2026-11-21, 2.1.330), while its `num_turns` is its own (`test-skill`'s
 guide to reading a failure, 2026-10-12, both halves). So a
-worker resumed after a bounce reports its latest JSON's
-`total_cost_usd` as its cost, never a sum of its runs'.
+worker resumed after a bounce reports as its cost the
+`total_cost_usd` of its latest JSON that is not empty, never a sum of
+its runs': the resume's, else the launch's where the resume printed
+nothing, as a run killed before its end would, its one object printed
+only then. The launch's is then a floor, the killed resume's spend
+recorded nowhere, and the report says so.
 
 **A denial does not make an error.** The worker denied
 `rm -rf "$PROBE_UNSET/probe-nonexistent-dir"` returned `subtype:
@@ -97,7 +101,10 @@ claude --resume <session_id>
 Interactive, from the main checkout: the session returns to its
 worktree (worktrees page; a `-p` resume by id did so on 2026-10-12,
 `TOPLEVEL` the worktree, `BRANCH` its branch). Print with it the
-worker's `result`, the denials and the errors. Leave the worktree and
+worker's `result`, the denials and the errors. **A resume keeps its
+session's id**, which only `--fork-session` replaces (cli-reference
+§ `--fork-session`, read 2026-12-02), so a bounce's resume that printed
+nothing takes `<session_id>` from the launch's JSON. Leave the worktree and
 branch; the queue view reads the worktree as `parked` until someone
 resumes or removes it.
 
@@ -239,15 +246,28 @@ git config "branch.$B.landReviewed"    # <base>..<tip>, reviewed while its <tip>
 ```
 
 **The wait** runs under `run_in_background`, which re-invokes this
-session when it ends; a `-p` coordinator passes `timeout` 1800000 or
+session when it ends; a `-p` coordinator passes `timeout` 2100000 or
 more. `landing-clear.sh` exits 1 on a row it holds, so only 1 is waited
 out; 3 lands at once, with a `SendMessage` to each `notice` row naming
 the range and its files; and 2, what it could not tell, `no row is this
 session` among it, or any other code stops at once:
 
 ```bash
-for i in $(seq 180); do out=$(<clear> 2>&1); rc=$?; [ "$rc" -ne 1 ] && break; sleep 10; done; printf '%s\n' "$out"; echo "exit=$rc"   # 0: land; 3: land, and message each notice row; 1: still held at 30 minutes
+SECONDS=0; last=; while :; do out=$(<clear> 2>&1); rc=$?; [ "$rc:$out" = "$last" ] || printf '%s\n' "--- ${SECONDS}s exit=$rc" "$out"; last="$rc:$out"; [ "$rc" -ne 1 ] && break; [ "$SECONDS" -ge 1800 ] && break; sleep 10; done; echo "exit=$rc"   # 0: land; 3: land, and message each notice row; 1: still held at 30 minutes; the last block is the latest read
 ```
+
+**It ends by the clock, not by a count of passes**, at its first read
+30 minutes in or later, so the `timeout` above leaves five minutes for
+that read and the `sleep` before it. A count could not: each pass's
+`sleep 10` adds the read's own time, so 180 passes slept the whole
+1800000 they were given, and a wait held throughout would be killed
+before its last read. **Each read that differs from the last is
+printed as it comes**, so a wait killed anyway still shows which
+sessions held the landing, where a print after the loop died with it.
+Against a stubbed `<clear>`, its deadline and sleep shortened, a
+repeated hold printed once, a changed one again, and exits 0, 1, 2 and
+3 each ended as the comment and the paragraph above the fence say
+(observed 2026-12-02, bash 5.3).
 
 **The fast-forward carries its own landing check**, since a session can
 enter the main checkout between the wait and the merge. It opens the
@@ -272,16 +292,33 @@ A `work-issue` session's reply goes by `SendMessage` to the `from` of
 its `land-ready` message, or, with that gone from this session's
 context, to the row `claude agents --json` lists with `$W` as its
 `cwd`. A worker of this session's is resumed by the `session_id` in its
-result, in the background, its new result written where step 3's was
-and gated again:
+result, in the background, its new result written to files of its own
+and gated again, `J` the resume's JSON:
 
 ```bash
-claude --resume <session_id> -p "$(cat "$S/<stem>.bounce")" --permission-mode auto --permission-prompts none --output-format json < /dev/null > "$S/<stem>.json" 2> "$S/<stem>.err"; echo "exit=$?"
+claude --resume <session_id> -p "$(cat "$S/<stem>.bounce")" -n "brief: <stem>" --permission-mode auto --permission-prompts none --output-format json < /dev/null > "$S/<stem>.resumed.json" 2> "$S/<stem>.resumed.err"; echo "exit=$?"
 ```
+
+**The launch's result stays as step 3 wrote it**: a resume that prints
+nothing would otherwise leave no `session_id` and no cost on disk to
+stop or report from, as [reading the result](#reading-the-result) and
+[the stop](#the-stop) take them from the latest JSON that is not empty.
+One name serves, since a second bounce of the same branch stops the
+worker rather than resuming it, as `SKILL.md` step 6 says.
+
+**The resume carries the launch's limits**, none of which a resume
+keeps: its `-n` name, `issue: #<n>` for an issue, and the `--model`
+and `--effort` the launch passed. Where the launch passed
+`--max-budget-usd <n>`, pass `--max-budget-usd <left>`, `<n>` less the
+latest JSON's `total_cost_usd`: the resumed run's cap counts only its
+own spend, the restored totals left out (cli-reference
+§ `--max-budget-usd`, read 2026-12-02). A worker whose `<left>` is not
+above 0 is not resumed: it stops, and the report says why.
 
 A `-p` resume by id re-entered its worktree on 2026-10-12, as
 [the stop](#the-stop) says, and one dropped its run's `-n` name
-(`fast-forward-landing.md` § "This repo's landing").
+(`fast-forward-landing.md` § "This repo's landing"), so it is given
+again.
 
 **The sweep** takes a landed branch's worktree once no session sits in
 it, whoever's it was. The placement line, run in a subshell from inside
@@ -418,7 +455,7 @@ For a board issue, `<stem>` above is the worktree's slug, its branch
 brief file's at the branch tip:
 
 ```bash
-B=worktree-<slug>; J="$S/<slug>.json"
+B=worktree-<slug>; J="$S/<slug>.json"                                    # after a bounce, "$S/<slug>.resumed.json"
 git log --format=%B HEAD.."$B" | grep -c -E '^Closes #<n>[[:space:]]*$'   # 1 or more: finished
 jq -b -r '.result' "$J" | grep -E '^DEFER: .*[^[:space:]]' | grep -v -i -E '^DEFER:[[:space:]]*none[[:space:]]*[.]?[[:space:]]*$' | tail -n 1     # a line: deferred, its trigger after "DEFER: "
 ```
