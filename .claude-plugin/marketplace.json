@@ -117,6 +117,15 @@
       "name": "bicep-lsp",
       "source": "./plugins/bicep-lsp",
       "category": "development"
+    },
+    {
+      "name": "azure-core",
+      "source": "./plugins/azure-core",
+      "category": "development",
+      "skills": [
+        "./skills/access",
+        "./skills/log-analytics"
+      ]
     }
   ]
 }
