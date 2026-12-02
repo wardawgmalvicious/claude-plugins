@@ -42,8 +42,9 @@
 # COST. The handler is unfiltered on Edit|Write, so every edit starts `sh`.
 # The item check is a bash regex on the raw input before any jq, so an edit
 # outside an item folder spends one spawn and nothing more. An `if` per item
-# suffix and tool would have spawned nothing for those edits, at 50 handlers
-# kept in step with the table below by hand; one table here was chosen.
+# suffix and tool would have spawned nothing for those edits, at two handlers
+# per suffix kept in step with the table below by hand; one table here was
+# chosen.
 #
 # FAILS OPEN. Input jq cannot read, or no jq on PATH or in the toolchain
 # plugin's data folder, exits 1: the edit proceeds under a `hook error`
@@ -81,7 +82,8 @@ INPUT=$(cat)
 owner_of() {
     case "$1" in
         DataPipeline | Dataflow | Notebook | Lakehouse | SparkJobDefinition | \
-            Environment | Warehouse | SQLEndpoint | WarehouseSnapshot | SQLDatabase)
+            Environment | Warehouse | SQLEndpoint | WarehouseSnapshot | SQLDatabase | \
+            UserDataFunction)
             echo data-items ;;
         SemanticModel | Report) echo pbi-items ;;
         Eventhouse | KQLDatabase | Eventstream | EventSchemaSet | Reflex | \
@@ -93,7 +95,7 @@ owner_of() {
         *) return 1 ;;
     esac
 }
-SUFFIXES='DataPipeline|Dataflow|Notebook|Lakehouse|SparkJobDefinition|Environment|Warehouse|SQLEndpoint|WarehouseSnapshot|SQLDatabase|SemanticModel|Report|Eventhouse|KQLDatabase|Eventstream|EventSchemaSet|Reflex|KQLDashboard|KQLQueryset|Ontology|GraphModel|GraphQuerySet|DataAgent|OperationsAgent|VariableLibrary'
+SUFFIXES='DataPipeline|Dataflow|Notebook|Lakehouse|SparkJobDefinition|Environment|Warehouse|SQLEndpoint|WarehouseSnapshot|SQLDatabase|UserDataFunction|SemanticModel|Report|Eventhouse|KQLDatabase|Eventstream|EventSchemaSet|Reflex|KQLDashboard|KQLQueryset|Ontology|GraphModel|GraphQuerySet|DataAgent|OperationsAgent|VariableLibrary'
 
 # Cheap prefilter on the raw payload: no item suffix followed by a separator
 # anywhere, no item edit. Case kept, so Foo.warehouse/ is no item.

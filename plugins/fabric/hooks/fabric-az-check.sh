@@ -39,6 +39,16 @@
 # the same for Claude, so a skill whose az call fails can say why. After a
 # compaction only the context is repeated, as toolchain.sh does.
 #
+# IN A CLOUD SESSION, CLAUDE ALONE IS TOLD. Where CLAUDE_CODE_REMOTE is
+# `true`, a container with no signed-in az is the expected case, and the
+# install line would send the user to install az where no tenant login
+# belongs. So it prints no systemMessage there, and tells Claude instead
+# that live Fabric work runs on the user's machine, locally or as a
+# project thread run there by Remote Control (the user's call,
+# 2026-12-01). A signed-in az in a container stays quiet, as anywhere.
+# Whether a plugin's SessionStart hook runs in a claude.ai project thread
+# at all is unmeasured.
+#
 # NEVER BLOCKS. SessionStart cannot block, and every path exits 0.
 #
 # RUNS UNDER BASH, WHATEVER `sh` IS. hooks.json starts it as `sh`, dash on
@@ -115,6 +125,12 @@ json_str() {
     s=${s//$'\t'/\\t}
     printf '"%s"' "$s"
 }
+
+if [[ ${CLAUDE_CODE_REMOTE:-} == true ]]; then
+    CONTEXT="fabric plugin, at session start: this is a cloud session, with no signed-in az. The fabric skills send their Fabric and Graph requests through az rest, so live Fabric work runs on the user's machine, locally or as a project thread run there by Remote Control: where a skill needs az, say so rather than install or sign in az here."
+    printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%s}}\n' "$(json_str "$CONTEXT")"
+    exit 0
+fi
 
 CONTEXT="fabric plugin, at session start: $LINE. The fabric skills send their Fabric and Graph requests through az rest; where one fails, name this rather than retry it."
 printf '{'

@@ -136,6 +136,11 @@ None is in the enum and no Learn page shows its JSON, and a guessed
 string breaks the definition silently. Lakehouse maintenance doesn't yet
 support lakehouses with schemas enabled (Learn, 2026-10-06).
 
+**The Functions activity runs a user data function**, and the `type` a
+portal wrote for one is not the enum's `AzureFunction`: its JSON is
+[user-data-functions.md](../user-data-functions/user-data-functions.md)
+§ 5's.
+
 The Fabric-specific enum entries and their required `typeProperties`:
 
 | `type` | Required `typeProperties` | Notes |
