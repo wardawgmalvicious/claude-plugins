@@ -1,6 +1,6 @@
 ---
 name: test-chat-skill
-description: "Tests a claude.ai skill in chat by driving claude.ai in Chrome through Claude in Chrome, the chat counterpart of a Claude Code skill test. Reads the target repo's tests/chat-skills/<skill>/checks.md, drafting it from the skill's SKILL.md on the user's yes when there is none. Checks the signed-in org by the account button's full label and the live copy by its / menu description against SKILL.md's, asking the user what Settings and Plugins show. Runs each case twice, a plain prompt that tests triggering by the chat's Used in this session panel and a forced / pick that tests behaviour; uploads fixtures from the repo, waits on the page's own finished status and grades each reply by its structure, not its wording: passed, failed or not run. Uses incognito chats, and a memory-off chat for a case that runs code. Has the user add a plugin on a yes and remove it after, answers no to any offer that acts outside claude.ai, and lists the normal chats for the user to delete. A test in Claude Code is claude plugin eval's."
+description: "Tests a claude.ai skill in chat by driving claude.ai in Chrome through Claude in Chrome, the chat counterpart of a Claude Code skill test. Reads the target repo's tests/chat-skills/{skill}/checks.md, drafting it from the skill's SKILL.md on the user's yes when there is none. Checks the signed-in org by the account button's full label and the live copy by its / menu description against SKILL.md's, asking the user what Settings and Plugins show. Runs each case twice, a plain prompt that tests triggering by the chat's Used in this session panel and a forced / pick that tests behaviour; uploads fixtures from the repo, waits on the page's own finished status and grades each reply by its structure, not its wording: passed, failed or not run. Uses incognito chats, and a memory-off chat for a case that runs code. Has the user add a plugin on a yes and remove it after, answers no to any offer that acts outside claude.ai, and lists the normal chats for the user to delete. A test in Claude Code is claude plugin eval's."
 when_to_use: "Use when the user asks to test, check or try a skill or plugin skill in claude.ai's chat, run its chat checks, see whether it triggers in chat, or draft chat test cases for it."
 argument-hint: "<skill> [case-id ...]"
 disable-model-invocation: true  # typed only: it spends chat usage, sends chats and has the user add a plugin to their account
@@ -63,8 +63,8 @@ uploaded", even in the scratchpad, until the user granted the folder
 foldered like a credential, `.env`, a `.pem` or `.key`, `.ssh`, is
 refused (`/en/chrome`, read 2026-11-17).
 
-**Load the browser tools in one ToolSearch**, after the
-`claude-in-chrome` skill: `tabs_context_mcp`, `tabs_create_mcp`,
+**Load the browser tools in one ToolSearch**, after Claude Code's
+Chrome skill, `claude-in-chrome`: `tabs_context_mcp`, `tabs_create_mcp`,
 `navigate`, `find`, `read_page`, `get_page_text`, `computer`,
 `file_upload`, `tabs_close_mcp`, and `browser_batch` where the session
 lists it, which batches a run's clicks into one round trip; the desktop

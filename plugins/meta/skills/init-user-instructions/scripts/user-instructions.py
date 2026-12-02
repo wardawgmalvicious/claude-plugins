@@ -1100,8 +1100,11 @@ def sessions(args: argparse.Namespace, find_session: ModuleType) -> int:
 
     config_dirs = find_session.config_dirs()
     asking = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    # <id>.orphaned-<timestamp>-<suffix>.jsonl is a copy Claude Code set aside,
+    # which would count its session twice
     paths = [path for _, config_dir in config_dirs
-             for path in sorted((config_dir / "projects").glob("*/*.jsonl")) if path.stem != asking]
+             for path in sorted((config_dir / "projects").glob("*/*.jsonl"))
+             if path.stem != asking and "." not in path.stem]
     if not paths:
         print("no transcripts under "
               + ", ".join(str(config_dir / "projects") for _, config_dir in config_dirs),

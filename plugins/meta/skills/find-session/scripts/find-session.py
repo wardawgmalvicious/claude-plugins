@@ -281,25 +281,37 @@ def main(argv: list[str] | None = None) -> int:
     paths = []
     for i, (account, config) in enumerate(dirs):
         for p in sorted((config / "projects").glob("*/*.jsonl")):
-            if p.stem != asking:
+            # <id>.orphaned-<timestamp>-<suffix>.jsonl is a copy Claude Code set
+            # aside: it would list its session twice, and no --resume opens it
+            if p.stem != asking and "." not in p.stem:
                 paths.append(p)
                 if i:
                     elsewhere[p] = account
+    mtimes: dict[Path, float] = {}
+    for p in paths:
+        try:
+            mtimes[p] = p.stat().st_mtime
+        except OSError:  # removed by the retention sweep since the glob
+            pass
+    paths = list(mtimes)
     if not paths:
         where = ", ".join(str(d / "projects") for _, d in dirs)
         print(f"no transcripts under {where}", file=sys.stderr)
         return 1
-    oldest = min(p.stat().st_mtime for p in paths)
+    oldest = min(mtimes.values())
     if args.days is not None:
         cutoff = time.time() - args.days * 86400
-        paths = [p for p in paths if p.stat().st_mtime >= cutoff]
+        paths = [p for p in paths if mtimes[p] >= cutoff]
 
     terms = [t.lower() for t in args.terms]
     roots = temp_roots()
     read = 0
     matches: list[Session] = []
     for path in paths:
-        s = parse(path, args.replies)
+        try:
+            s = parse(path, args.replies)
+        except OSError:  # removed by the retention sweep mid-run, or locked
+            continue
         s.account = elsewhere.get(path, "")
         read += sum(k == "prompt" for k, _ in s.texts)
         if not args.probes and is_probe(s, roots):
