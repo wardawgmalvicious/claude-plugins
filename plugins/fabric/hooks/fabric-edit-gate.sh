@@ -46,9 +46,10 @@
 # per suffix kept in step with the table below by hand; one table here was
 # chosen.
 #
-# FAILS OPEN. Input jq cannot read, or no jq on PATH or in the toolchain
-# plugin's data folder, exits 1: the edit proceeds under a `hook error`
-# notice saying it was not checked. A Bash write to an
+# FAILS OPEN. Input jq cannot read, no jq on PATH or in the toolchain
+# plugin's data folder, or no folder of the user's own for the markers,
+# exits 1: the edit proceeds under a `hook error` notice saying it was not
+# checked. A Bash write to an
 # item file runs no Edit|Write hook (a probe saw a `cat` read a model that
 # way, 2026-11-13).
 #
@@ -163,13 +164,31 @@ fi
 
 # One refusal per skill per context. CLAUDE_PLUGIN_DATA is set for an
 # installed or --plugin-dir plugin (2026-11-13); TMPDIR may be unset in Git Bash,
-# so the last fallback is the user's temp folder. Once this context has been
-# refused, every answer is allow, so the transcript, tens of MB in a long
-# session, is not searched again.
-STATE="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-${TEMP:-/tmp}}}"
-STATE="$(to_unix "$STATE")/fabric-edit-gate"
-MARK="$STATE/${SESSION_ID:-nosession}${AGENT_ID:+-$AGENT_ID}.$OWNER"
-[[ -d $MARK ]] && exit 0
+# so the next fallback is the user's temp folder. Off Windows that folder,
+# /tmp above all, can be every user's, so there the markers sit in a folder
+# of this user's own, mode 700, and none is read or made where that folder is
+# a link or another user's: one made first by someone else could plant a
+# marker that skips the gate, or aim the marker's mkdir anywhere. Once
+# this context has been refused, every answer is allow, so the transcript,
+# tens of MB in a long session, is not searched again.
+STATE=${CLAUDE_PLUGIN_DATA:-}
+if [[ -z $STATE ]]; then
+    STATE=${TMPDIR:-${TEMP:-/tmp}}
+    case $OSTYPE in
+        msys* | cygwin*) ;;
+        *)
+            STATE=${STATE%/}/claude-$UID
+            [[ -e $STATE || -L $STATE ]] || mkdir -m 700 "$STATE" 2>/dev/null
+            [[ -d $STATE && ! -L $STATE && -O $STATE ]] && chmod 700 "$STATE" 2>/dev/null || STATE=
+            ;;
+    esac
+fi
+MARK=
+if [[ -n $STATE ]]; then
+    STATE="$(to_unix "$STATE")/fabric-edit-gate"
+    MARK="$STATE/${SESSION_ID:-nosession}${AGENT_ID:+-$AGENT_ID}.$OWNER"
+    [[ -d $MARK ]] && exit 0
+fi
 
 NAME="([A-Za-z0-9_.-]+:)?$OWNER"
 if [[ -n $LOG && -f $LOG ]] &&
@@ -177,7 +196,10 @@ if [[ -n $LOG && -f $LOG ]] &&
     exit 0
 fi
 
-# Not invoked: refuse, unless a parallel edit made the marker first.
+# Not invoked: refuse, unless a parallel edit made the marker first. With no
+# folder of the user's own to keep the marker in, a refusal could never step
+# aside, so the edit passes unchecked instead.
+[[ -n $MARK ]] || unchecked "it has no folder of this user's own to keep its marker in"
 mkdir -p "$STATE" 2>/dev/null || unchecked "it could not create $STATE"
 mkdir "$MARK" 2>/dev/null || exit 0
 
