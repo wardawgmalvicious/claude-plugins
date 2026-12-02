@@ -86,7 +86,7 @@ owner_of() {
             Environment | Warehouse | SQLEndpoint | WarehouseSnapshot | SQLDatabase | \
             UserDataFunction)
             echo data-items ;;
-        SemanticModel | Report) echo pbi-items ;;
+        SemanticModel | Report | OrgApp | OrgAppAudience) echo pbi-items ;;
         Eventhouse | KQLDatabase | Eventstream | EventSchemaSet | Reflex | \
             KQLDashboard | KQLQueryset)
             echo rti-items ;;
@@ -96,7 +96,7 @@ owner_of() {
         *) return 1 ;;
     esac
 }
-SUFFIXES='DataPipeline|Dataflow|Notebook|Lakehouse|SparkJobDefinition|Environment|Warehouse|SQLEndpoint|WarehouseSnapshot|SQLDatabase|UserDataFunction|SemanticModel|Report|Eventhouse|KQLDatabase|Eventstream|EventSchemaSet|Reflex|KQLDashboard|KQLQueryset|Ontology|GraphModel|GraphQuerySet|DataAgent|OperationsAgent|VariableLibrary'
+SUFFIXES='DataPipeline|Dataflow|Notebook|Lakehouse|SparkJobDefinition|Environment|Warehouse|SQLEndpoint|WarehouseSnapshot|SQLDatabase|UserDataFunction|SemanticModel|Report|OrgApp|OrgAppAudience|Eventhouse|KQLDatabase|Eventstream|EventSchemaSet|Reflex|KQLDashboard|KQLQueryset|Ontology|GraphModel|GraphQuerySet|DataAgent|OperationsAgent|VariableLibrary'
 
 # Cheap prefilter on the raw payload: no item suffix followed by a separator
 # anywhere, no item edit. Case kept, so Foo.warehouse/ is no item.

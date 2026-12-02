@@ -15,7 +15,7 @@ The `rest-api` skill is already loaded: authentication and token audiences, item
 | Suffix or item type | Skill |
 | --- | --- |
 | `.DataPipeline`, `.Dataflow`, `.Notebook`, `.Lakehouse`, `.SparkJobDefinition`, `.Environment`, `.Warehouse`, `.SQLEndpoint`, `.WarehouseSnapshot`, `.SQLDatabase`, `.UserDataFunction` | `data-items` |
-| `.SemanticModel`, `.Report`, a `.pbip` project, TMDL, PBIR | `pbi-items` |
+| `.SemanticModel`, `.Report`, `.OrgApp`, `.OrgAppAudience`, a `.pbip` project, TMDL, PBIR | `pbi-items` |
 | `.Eventhouse`, `.KQLDatabase`, `.Eventstream`, `.EventSchemaSet`, `.Reflex`, `.KQLDashboard`, `.KQLQueryset` | `rti-items` |
 | `.Ontology`, `.GraphModel`, `.GraphQuerySet`, `.DataAgent`, `.OperationsAgent` | `iq-items` |
 | `.VariableLibrary` | `variable-library` |
