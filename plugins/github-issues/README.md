@@ -9,6 +9,8 @@ the claim to the branch landed.
 | `file-issue` | `/github-issues:file-issue`, or ask to file an issue | drafts each item as a brief, searches open and closed issues for its subject, and files it with its card's fields, labels and links on one yes |
 | `update-issue` | `/github-issues:update-issue <n> defer`, typed only | defers, reopens, drops or reprioritizes a card without working it, commenting the why first |
 | `work-issue` | `/github-issues:work-issue [<n>]`, typed only | claims the card, works the issue in a worktree, commits with `Closes #<n>`, reviews the range, then lands it as the repo's instructions say |
+| `report-backlog` | `/github-issues:report-backlog [<category>]`, typed only | reads the board, worktrees and live sessions and lists what is pending, grouped by where each item can be done, with the command for each and at most three picks; runs nothing |
+| `lead-sessions` | `/github-issues:lead-sessions [#<n>]`, typed only | stays in the main checkout and lands every branch handed to it; given an issue, runs it, its blockers or a parent's sub-issues as up to four headless `claude -p` workers, one launch table's yes first |
 
 To install it:
 
@@ -63,6 +65,20 @@ merge closes the issue: a reviewer's, or `work-issue`'s own on your yes
 where `main` requires no approving review. On a fast-forward landing it
 never pushes: the push that carries `Closes #<n>` to the default branch
 is yours, and closes the issue.
+
+**Some parts run only where the repository has what they read.**
+`lead-sessions test` and `audit`, and `report-backlog`'s stale-skill,
+undeployed-payload and drift-source sections, read a skill-testing and
+drift-audit setup few repositories carry: a stale-skill check, a
+deploy line and a drift precheck in its root `CLAUDE.md`, an audit
+ledger at `docs/audits/ledger.md`, and the `test-skill` and
+`audit-source-drift` skills in its `.claude/skills/`. Where one is
+missing, `lead-sessions` says so and launches nothing for that mode,
+and `report-backlog` names the source it skipped in one line. A
+`lead-sessions` report also ends with an export offer, the plugins
+whose shipped files its landings changed, only where a repository
+that exports its skills to a marketplace gives an export check in its
+root `CLAUDE.md`; the lead offers the export and never runs it.
 
 ## The command-runner agent
 

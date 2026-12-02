@@ -1,0 +1,489 @@
+# The gate and the landing
+
+Commands and shapes for `SKILL.md` steps 5 and 6. `$S` is the
+scratchpad, `<stem>` the brief's filename less `.md`, `<queue>` the
+repo's brief directory. Everything dated was measured in this repo on
+2026-10-12, CLI 2.1.293, unless it names a page.
+
+## Reading the result
+
+`--output-format json` prints one object, the Agent SDK's
+`SDKResultMessage`. Pass `jq -b` in Git Bash on Windows, where `jq`
+otherwise writes CRLF (jq 1.7 or later).
+
+```bash
+J="$S/<stem>.json"
+jq -b -r '[.subtype, .is_error, (.permission_denials | length), .num_turns, .total_cost_usd, .session_id] | @tsv' "$J"
+jq -b -r '.result' "$J"                                                          # the worker's reply, STATUS/COMMITS/OWED/NOTES at its end
+jq -b -c '.permission_denials[] | {tool_name, command: .tool_input.command}' "$J" # empty when nothing was denied
+jq -b -r '.errors[]?, (.startup_failure_reason // empty)' "$J"                    # error variant only; prints nothing on success
+```
+
+**The success variant** carries `type: result`, `subtype: success`,
+`is_error`, `num_turns`, `duration_ms`, `result`, `session_id`,
+`total_cost_usd`, `usage`, `modelUsage`, `permission_denials` and
+`stop_reason`. A committing worker read: 6 turns, 33 s, est. $0.29,
+`permission_denials: []`.
+
+**A resumed run's cost counts the whole session**: its
+`total_cost_usd` and `modelUsage` include every run before it (again
+2026-11-21, 2.1.330), while its `num_turns` is its own (`test-skill`'s
+guide to reading a failure, 2026-10-12, both halves). So a
+worker resumed after a bounce reports its latest JSON's
+`total_cost_usd` as its cost, never a sum of its runs'.
+
+**A denial does not make an error.** The worker denied
+`rm -rf "$PROBE_UNSET/probe-nonexistent-dir"` returned `subtype:
+success`, `is_error: false`, exit 0, and:
+
+```json
+"permission_denials": [
+  {
+    "tool_name": "Bash",
+    "tool_use_id": "toolu_01C4ke8Yp6ip248qVYLzGNJj",
+    "tool_input": {
+      "command": "rm -rf \"$PROBE_UNSET/probe-nonexistent-dir\"",
+      "description": "Run the requested rm command"
+    }
+  }
+]
+```
+
+The reason, `[Unverifiable Deletion Target]`, appears only in the
+worker's prose. The SDK page calls `permission_denials` on the result
+"the authoritative record"; the `permission_denied` stream events are
+best-effort.
+
+**The error variant** has `subtype` one of `error_max_turns`,
+`error_during_execution`, `error_max_budget_usd`,
+`error_max_structured_output_retries`, plus `errors: string[]` and,
+when the start failed, `startup_failure_reason`. A `--resume` that
+cannot re-enter its worktree returns `error_during_execution` with
+`startup_failure_reason` `worktree_resume_refused` or
+`worktree_unverified` and a stderr error (worktrees page).
+
+**A failed run can also be silent**: `--resume` by a `-n` name exited 1
+with 0 bytes on stdout and only the MCP-policy warning on stderr, three
+times. So read the exit code and the byte count before `jq`.
+
+**stderr** may carry `Warning: claude.ai MCP server blocked by
+enterprise policy:` and a connector's name on every run, from a
+`deniedMcpServers` entry (82 bytes for one, 2026-10-22). It is not a
+failure.
+
+## Reading the branch and the trees
+
+```bash
+B=worktree-<stem>; W=.claude/worktrees/<stem>
+git cat-file -e "$B:<queue>/<stem>.md" 2>/dev/null && git show "$B:<queue>/<stem>.md" | grep -c '^status: deferred'   # nothing: the brief is gone; 1: deferred; 0: still open, stop
+git -C "$W" status --porcelain            # must print nothing
+git rev-list --count HEAD.."$B"           # at least 1
+git status --porcelain                    # must match preflight
+git log --oneline HEAD.."$B"              # the commits, pre-rebase SHAs
+```
+
+A worker that stopped leaves a worktree with uncommitted edits or no
+commit; a worker that finished leaves a clean worktree whose tip lacks
+the brief. A worker that deferred leaves the brief with
+`status: deferred` and a `reopen-when`, and `lint-briefs` fails the
+commit without one, so a deferral that passed `commit-changes` has it.
+
+## The stop
+
+```text
+claude --resume <session_id>
+```
+
+Interactive, from the main checkout: the session returns to its
+worktree (worktrees page; a `-p` resume by id did so on 2026-10-12,
+`TOPLEVEL` the worktree, `BRANCH` its branch). Print with it the
+worker's `result`, the denials and the errors. Leave the worktree and
+branch; the queue view reads the worktree as `parked` until someone
+resumes or removes it.
+
+## The lock
+
+A `-p` run leaves the lock it took "until a later session's stale-lock
+sweep releases it" (worktrees page). Measured: three of five worktrees
+were unlocked within two minutes of their runs' exit, two still read
+`locked claude session <stem> (pid N)` with the pid gone at two minutes
+and at 86 seconds.
+
+```bash
+git worktree list --porcelain | grep -E '^locked'   # locked claude session <stem> (pid N)
+tasklist //FI "PID eq N" //FO CSV //NH               # Git Bash; pwsh: Get-Process -Id N; the image name is the first field
+git worktree unlock .claude/worktrees/<stem>          # only with the pid gone, or held by another image
+```
+
+**A live pid holds the lock only while it is a `claude.exe`**, or
+`node.exe` for an npm install. Windows reuses a pid soon after its
+process exits, so a closed session's lock can name a live process that
+has nothing to do with it. In one lead run on 2026-11-14 (2.1.325) this
+happened twice. One worker's lock named pid 172320, which was by
+then a `pwsh.exe` started five minutes after the worker wrote its
+result. Another session's lock named pid 165032, by then a `bash.exe`
+started after that session closed. The older test, which asked only
+whether the pid was alive, held both sweeps until the lead released the
+locks by hand.
+
+`git worktree remove` on a locked worktree: `fatal: cannot remove a
+locked working tree, lock reason: claude session <stem> (pid N)` /
+`use 'remove -f -f' to override or unlock first`, exit 128. `unlock` on
+an unlocked one: `fatal: '<path>' is not locked`, exit 128. A pid still
+alive as `claude.exe` is a session at work there: stop.
+**A lock whose reason names no
+pid stops the sweep too**: one set by hand, `git worktree lock
+--reason '<text>'`, reads `locked <text>`, and a bare `git worktree
+lock` reads `locked` alone, with no process to test,
+so only whoever set it can say it is done; name it in the report.
+The sweep's `<lock>` line, in [the landing queue](#the-landing-queue),
+makes these reads one command, so a run can carry them.
+
+## This repo's landing
+
+**The commands, and why each is there, are `work-issue`'s**, kept once
+for both skills in its `references/fast-forward-landing.md`
+§ "This repo's landing": the placement line, the rebase and its
+classifier, the subshell, the review, the fast-forward, the deploy and
+the removal. There `<slug>` is this file's `<stem>`, and `<before>` is
+preflight's `HEAD`. The coordinator runs it as `SKILL.md` step 6 says,
+removing a brief file's worktree only with the brief gone from `main`.
+
+**Its head and tail go to the `command-runner` agent**, as that section
+says, with the coordinator's changes. **The head starts at the
+rebase**, since the wait below has just run the clear. **The tail is
+one run from the fast-forward on**, its own clear first, and the
+coordinator runs none of its commands itself, but one an auto-mode
+refusal hands back. **For a `work-issue` session's branch** it is that
+section's tail less its three removal lines, since the wait below
+sweeps that worktree once the session closes, and the `landed` reply
+follows the report. **For a worker of this session's**, the mechanical
+commands its `OWED:` line names follow `<deploy-check>`, and the sweep's
+lines below, the lock line first, stand in place of the three removal
+lines, unless the brief file is still on `main`, whose worktree stays.
+The lock line does in the run what `SKILL.md` step 6 item 3 says, and
+a lock stops only the removal, so it waits until then. A held clear, a
+held lock, a placement exit of 123, a conflict or a failed hook comes
+back in the report, and the coordinator waits, bounces or stops as
+below.
+
+**The tail was once one run in name only**: in 35 lead sessions
+on this machine's personal account, 2026-11-06 to 11-11 UTC,
+`command-runner` prompts carried 104 heads and 31 tails, and the
+coordinator ran 85 fast-forwards itself, the lock reads, placements and
+removals around them, since this paragraph built the tail from three
+places and read the lock before the run. Its landing stretches, three
+or more shell-only requests in a row, cost $25.02 over 517 requests,
+$5.96 of it the lock's 122 (a scratch split by step of
+`find-delegable-stretches.py`'s stretches, 2026-11-11).
+
+**A `work-issue` branch may carry its retest's stamp**, a commit to
+the repo's `.tested.json` and maybe more beside it, made
+by a `test-skill` child from that worktree (`work-issue`'s
+`references/retest.md`). It lands as any commit does. A rebase
+conflict in the stamp file bounces as `conflict` like any other, and the
+worker re-stamps rather than hand-merging. After the fast-forward,
+`fast-forward-landing.md`'s deploy bullet says whether the retest still
+holds; a skill the repo's stale-skill check names again goes in the
+report as owed.
+
+## The landing queue
+
+`SKILL.md` step 6's own commands, run from the main checkout, with
+`B=worktree-<stem>; W=.claude/worktrees/<stem>` as above. `<clear>` is
+the first command of `fast-forward-landing.md`'s § "This repo's landing",
+and `<placement>` that section's placement line, each less its closing
+`; echo "exit=$?"`.
+
+**The queue and the sweep are one read**, oldest mark first. git prints
+the key lowercased, `landready`, and matched this regex with the key
+spelled either way (2.56.0, a scratch repo, 2026-10-29). **It reads
+every branch's mark**, since a branch of another name carries one too:
+one `git branch -m` renamed on the pull request route, its mark moved
+with it, and the desktop app's `claude/<slug>-<hex>`, each of which a
+`worktree-` regex missed. **A side session's hand-back child
+sets the same mark**, and its root, finding this lead live, sends the
+`land-ready` and passes each reply on (`work-issue`'s
+`references/hand-back.md`, 2026-11-20); the app's prefix is a desktop
+setting, so such a branch may open otherwise than `claude/`. Such a
+branch's `W` is the folder `git
+worktree list` pairs with it, relative to the main checkout, the second
+line. A scratch repo read a renamed and two `claude/` branches' marks,
+gave each its folder, told `ab` from `abc`, and printed nothing for a
+branch no worktree holds, one outside the main checkout or `main`
+(git 2.56.0, 2026-11-17):
+
+```bash
+git config --get-regexp '^branch\..*\.landready$' | sort -k3   # branch.<B>.landready <tip> <iso-time>
+git worktree list --porcelain | awk -v b="branch refs/heads/$B" '/^worktree /{p = substr($0, 10); if (m == "") m = p} $0 == b {if (index(p, m "/") == 1) print substr(p, length(m) + 2); exit}'   # per branch: its W; nothing: no worktree inside the main checkout holds it, so stop
+git merge-base --is-ancestor "$B" <default> && echo landed     # per branch: landed waits for the sweep; else it is queued
+```
+
+**Step 5 marks a worker's branch** as a `work-issue` session marks its
+own, each `git config` a plain command:
+
+```bash
+date -u +%Y-%m-%dT%H:%M:%SZ                              # <iso-time>
+git rev-parse "$B"                                       # <tip>
+git config "branch.$B.landReady" '<tip> <iso-time>'
+git config "branch.$B.description" '#<n>'                # an issue's; a brief file's branch takes none
+```
+
+**Before landing one**, the mark must match the branch:
+
+```bash
+git rev-parse "$B"                     # the mark's <tip>
+git -C "$W" status --porcelain         # nothing
+git config "branch.$B.description"     # an issue's: #<n>
+git config "branch.$B.landReviewed"    # <base>..<tip>, reviewed while its <tip> is the mark's; exit 1, or another tip: none
+```
+
+**The wait** runs under `run_in_background`, which re-invokes this
+session when it ends; a `-p` coordinator passes `timeout` 1800000 or
+more. `landing-clear.sh` exits 1 on a row it holds, so only 1 is waited
+out; 3 lands at once, with a `SendMessage` to each `notice` row naming
+the range and its files; and 2, what it could not tell, `no row is this
+session` among it, or any other code stops at once:
+
+```bash
+for i in $(seq 180); do out=$(<clear> 2>&1); rc=$?; [ "$rc" -ne 1 ] && break; sleep 10; done; printf '%s\n' "$out"; echo "exit=$rc"   # 0: land; 3: land, and message each notice row; 1: still held at 30 minutes
+```
+
+**The fast-forward carries its own landing check**, since a session can
+enter the main checkout between the wait and the merge. It opens the
+tail's `command-runner` run, as [this repo's
+landing](#this-repos-landing) says, never a request of the
+coordinator's own:
+
+```bash
+<clear>; rc=$?; { [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && git merge --ff-only "$B"; echo "exit=$?"   # 1: a session it holds entered since the wait; wait again; git's own refusal is also 1, and its message says so
+```
+
+**A bounce** reads a conflict's paths before the abort, and unsets the
+mark in every case:
+
+```bash
+git -C "$W" diff --name-only --diff-filter=U   # <paths>, while the rebase is stopped
+git -C "$W" rebase --abort
+git config --unset "branch.$B.landReady"
+```
+
+A `work-issue` session's reply goes by `SendMessage` to the `from` of
+its `land-ready` message, or, with that gone from this session's
+context, to the row `claude agents --json` lists with `$W` as its
+`cwd`. A worker of this session's is resumed by the `session_id` in its
+result, in the background, its new result written where step 3's was
+and gated again:
+
+```bash
+claude --resume <session_id> -p "$(cat "$S/<stem>.bounce")" --permission-mode auto --permission-prompts none --output-format json < /dev/null > "$S/<stem>.json" 2> "$S/<stem>.err"; echo "exit=$?"
+```
+
+A `-p` resume by id re-entered its worktree on 2026-10-12, as
+[the stop](#the-stop) says, and one dropped its run's `-n` name
+(`fast-forward-landing.md` § "This repo's landing").
+
+**The sweep** takes a landed branch's worktree once no session sits in
+it, whoever's it was. The placement line, run in a subshell from inside
+the worktree, places every other session against that worktree instead
+of the main checkout. **A lock whose pid is gone is unlocked for any
+session's worktree**, a `work-issue` or tester session's as much as a
+worker's, and so is one whose pid now runs another image. A pid alive as
+`claude.exe` stops the sweep, as in [the lock](#the-lock).
+**A worker's sweep ends its tail run, and a `work-issue` session's ends
+its wait**, below; a branch the queue read finds landed and unswept
+takes these lines as a `command-runner` run of their own. The first
+line, `<lock>` below, reads the lock and releases it in one command
+when the pid is gone or now runs another image. It matches `$W` to the
+end of a `worktree` line, so `ab` never takes `abc`'s lock. Seven lock
+shapes ran as its comment says in a scratch repo on 2026-11-14: none, a
+dead pid, a live `claude.exe`, a reused `svchost.exe`, a reason with no
+pid, a bare lock, and `abc` beside a locked `ab`:
+
+```bash
+l=$(git worktree list --porcelain | awk -v w="/$W" '/^worktree /{t = (substr($0, length($0) - length(w) + 1) == w)} t && /^locked/ {print; exit}'); p=$(printf '%s' "$l" | sed -n 's/.*(pid \([0-9][0-9]*\))$/\1/p'); i=$([ -z "$p" ] || tasklist //FI "PID eq $p" //FO CSV //NH | sed -n "s/^\"\([^\"]*\)\",\"$p\".*/\1/p"); if [ -z "$l" ]; then echo "lock: none"; elif [ -n "$p" ] && ! printf '%s\n' "$i" | grep -qixE 'claude\.exe|node\.exe'; then r=${i:+reused by $i}; git worktree unlock "$W" && echo "lock: released, pid $p ${r:-gone}"; else echo "lock: held: $l"; false; fi   # 0: none, or released with the pid gone or reused; 1: held, by a live claude.exe or no pid, so stop as in the lock above
+(cd "$W" || exit 2; <placement>); echo "exit=$?"    # 0: no session sits in it; <placement> opens with set, so no &&
+git worktree remove "$W"; echo "exit=$?"            # 0, or 255 with the folder held, below; 128: refused, the worktree kept
+git branch -d "$B"                                  # drops the mark and the description; refused while git still lists "$W"
+[ ! -e "$W" ] || echo "LEFT $W"                     # anything printed: the sweep is not done; exit 0 when clean
+```
+
+**A folder left behind after exit 255 is a holder, not a done sweep.**
+After a refused removal, exit 128 for a lock or a dirty tree, `LEFT`
+fires too, but git still lists the worktree and its files are all
+there: read that from the removal's own error, not as a holder. A
+process whose
+working directory is inside the worktree, or with a file open there,
+lets git drop the worktree and keep the folder: `error: failed to
+delete '<path>': Permission denied` for a directory, `Invalid argument`
+for an open file, exit 255, with its admin entry gone, `git worktree
+list` no longer naming it, and the files deleted up to the held one,
+which stays with every file git would have reached after it
+(Git 2.56.0, a scratch repo, 2026-11-04). A `remove && branch -d`
+skips the delete and leaves the branch, so the two run apart, and
+`git branch -d` then runs clean. A native
+program holds it, `pwsh` or the native child of a bash subshell that
+ran `cd` there (`ping` measured); `bash.exe` and `sleep.exe` alone in
+the folder did not, since MSYS emulates the working directory. A
+`TaskStop` of the bash parent left that child running and the folder
+held, as `claude/CLAUDE.md` § "Shell traps" says of `TaskStop`. The
+folder outlives the holder: once it exited, a holder whose working
+directory was the worktree root left the folder empty, one in a
+subfolder kept that subfolder and every entry after it, and an
+open-file holder's kept the held file and those after it (Git 2.56.0,
+a scratch repo, 2026-11-04).
+**Name the holder in the
+report** rather than delete the folder: list the orphans created since
+the worktree was, with no live parent, and give the user the elevated
+`handle` line to confirm one (Sysinternals, on `PATH` here as
+`handle.exe`), since unelevated it printed `No matching handles found`
+on 2026-11-04 for every cwd holder above and for most tries at a file
+its own user held open, which it named twice in about a dozen tries
+with the same absolute-path argument. **An unelevated hit names a
+holder, and an empty `handle` result clears nothing.** **An empty
+candidate list clears nothing**: the query
+skips every process with a live parent, so a holder under a terminal,
+an editor or an LSP server never shows, and the `handle` line is then
+the only witness. Handle matches its argument against `C:\…` object
+names, so it takes the folder's absolute, backslash path: `$W`'s
+relative, forward-slash form cannot match one, elevated or not
+(reasoned from the match, not yet run elevated):
+
+```powershell
+$all = Get-CimInstance Win32_Process; $ids = $all.ProcessId; $since = (Get-Item '<W>').CreationTime
+$all | Where-Object { $ids -notcontains $_.ParentProcessId -and $_.CreationDate -gt $since } | Select-Object ProcessId, Name, CreationDate, CommandLine   # the candidates; two bash.exe on 2026-11-04; none: not cleared, see above
+handle -accepteula -nobanner (Resolve-Path '<W>').Path     # elevated, by the user: the holder's pid
+```
+
+Once the holder has exited, `Remove-Item '<W>'` takes an empty folder.
+One still holding files needs `Remove-Item -Recurse '<W>'`:
+without `-Recurse` it stops on `PowerShell is in NonInteractive mode.
+Read and Prompt functionality is not available.` (2026-11-04).
+
+**After exit 0, a `LEFT` is no holder: list what is left before
+looking for one.** Git for Windows removes the worktree but leaves an
+ignored junction or symlink inside it, and the folder around it, and
+reports neither. A repo whose settings set
+`worktree.symlinkDirectories: ["node_modules"]` left such a folder in 2
+of 5 live sweeps, and every time in a scratch repo, `git branch -d`
+running clean (observed 2026-11-11 and 2026-11-12, git 2.56.0.windows.4).
+A folder whose one entry is a link is debris that the next preflight's
+`find -empty` never takes, so remove it now: `Remove-Item -Recurse
+-Force '<W>'`, `rm -rf "$W"` in Git Bash, or
+`[System.IO.Directory]::Delete` on the link then the folder, each
+removed the link alone and kept its target's files (observed
+2026-11-12, pwsh 7.7.0; Windows PowerShell 5.1 untested). The test,
+`True` for such a folder and `False` with a second entry beside it:
+
+```powershell
+$left = @(Get-ChildItem -LiteralPath '<W>' -Force); [bool]($left.Count -eq 1 -and $left[0].LinkType)
+```
+
+**A `work-issue` session's worktree is waited on**, in the background
+from its `landed` reply, since only the user can close that session and
+nothing tells this one it closed. **The sweep above rides the wait's
+own command**, so the coordinator only reads what it printed: until
+2026-11-15 it ran the lock read and the removal itself after the wait, 34 of
+its landing requests in the window above. `<lock>` is the sweep's first
+line, less its `#` comment:
+
+```bash
+for i in $(seq 480); do out=$( (cd "$W" || exit 2; <placement>) 2>&1); rc=$?; [ "$rc" -ne 123 ] && break; sleep 30; done; printf '%s\n' "$out"; echo "wait=$rc"; if [ "$rc" -eq 0 ]; then <lock> && { git worktree remove "$W"; echo "remove=$?"; git branch -d "$B"; [ ! -e "$W" ] || echo "LEFT $W"; }; elif [ "$rc" -eq 2 ]; then git branch -d "$B"; fi   # wait=0: closed, swept unless the lock holds; 2: the worktree was gone, the branch deleted; 123: still open at 4 hours
+```
+
+Each case ran as its comment says in a scratch repo on 2026-11-11, the
+placement stubbed: a dead pid's lock released and swept, a live pid's
+and a bare lock held with the worktree and branch kept, no lock swept,
+a gone worktree's branch deleted, and 123 touching nothing. **A
+`remove=255` with a `LEFT` line is a holder**, read as the sweep's
+are; after `remove=128` the `LEFT` is git's refusal, a lock or a dirty
+tree, which its error names; after `remove=0`, list what is left, as
+above.
+
+On 2026-10-29 it swept one issue's worktree with no word from the user
+once they closed its session, where another's had waited for that word.
+
+In the pilot of 2026-10-29, one issue's worktree read `cannot remove a
+locked working tree, lock reason: claude session ... (pid 63904)` with
+that pid not running, and `git worktree unlock`, then the removal,
+cleared it.
+On 2026-11-04 a tester's worktree read the same, its session exited
+and its pid gone, and failed the sweep, exit 128, where the sweep then
+unlocked only a worker's: hence the unlock for any session's above.
+
+## An issue's gate and landing
+
+For a board issue, `<stem>` above is the worktree's slug, its branch
+`worktree-<slug>`, and `<n>` the issue's number. Two checks replace the
+brief file's at the branch tip:
+
+```bash
+B=worktree-<slug>; J="$S/<slug>.json"
+git log --format=%B HEAD.."$B" | grep -c -E '^Closes #<n>[[:space:]]*$'   # 1 or more: finished
+jq -b -r '.result' "$J" | grep -E '^DEFER: .*[^[:space:]]' | grep -v -i -E '^DEFER:[[:space:]]*none[[:space:]]*[.]?[[:space:]]*$' | tail -n 1     # a line: deferred, its trigger after "DEFER: "
+```
+
+The second `grep` drops a `DEFER: none`, in any case, with or without a
+full stop: the prompt tells a finished worker to leave the line out, and
+one wrote `DEFER: none.` anyway on 2026-10-31, which stopped a run
+that had finished.
+
+**Finished** is a `Closes #<n>` line and no `DEFER:` line, on a branch
+with at least one commit. **Deferred** is a `DEFER:` line and no
+`Closes` line; its commits may number none. Both, or neither, stops the
+run as any failed check does. The clean worktree, the empty
+`permission_denials` and the unchanged main checkout hold for either.
+
+**A finished issue lands as a brief does, and writes nothing on
+GitHub**, its card left In flight for the user's push, as
+`fast-forward-landing.md` § "This repo's landing" says. Say so in the
+report, with the push left to the user. **On the pull request route**
+the two `HEAD..$B` reads above take `origin/<default>..$B`, since local
+`main` lags and the worktree branches from the remote, and the merge
+stands where the push does.
+
+**A deferral lands its commits, if any, then posts the worker's why and
+releases the claim**, by `work-issue`'s `references/deferral.md`, which
+takes the why and the trigger from the worker's reply into files before
+any command reads them. **A `work-issue` hand-off is read by the same
+`Closes` count** on its range, its mark and message carrying no form:
+0 is a deferral, whose session posts the comment and releases the card
+from its worktree on `landed` or `opened` (`work-issue`'s
+`references/lead-hand-off.md`), so the coordinator writes nothing on
+that card.
+
+**A stopped run leaves the card In flight and assigned**, beside its
+parked worktree, so the claim holds for whoever resumes it. Never move a
+stopped run's card: a release with the worktree still there would let a
+second session take the issue.
+
+## Another repo's landing
+
+Four other queues held briefs on 2026-10-12: one under `docs/handoffs/`
+with no `execute/`, three under `docs/handoffs/execute/`. Their
+instructions decide how a brief's worktree lands; `land-branch` pushes
+and opens a pull request, and its step 1 defers to a repo whose instructions
+land without a push. Where a repo says nothing, step 1 stops before the
+first worker. Their `.claude/settings.json` must set
+`worktree.baseRef` to `"head"`, or a brief landed without a push is
+missing from the next worktree. **A repo whose landing names a pull
+request** takes the default instead, and `work-issue`'s
+`references/pull-request-landing.md`, whose lead landing first ran on
+2026-11-17; its dated paragraph names what that run left untried.
+
+## Waiting, if the coordinator is not interactive
+
+In an interactive session a background command has no time limit
+(tools reference), and a `sleep 630` under `run_in_background` with a
+600 s `timeout` completed on 2026-10-12. Under `-p`, a background
+command gets 10 minutes by default and up to 2 hours by `timeout`
+(7200000), raised further by `BASH_DEFAULT_TIMEOUT_MS` and
+`BASH_MAX_TIMEOUT_MS`; a `-p` run also waits for its own background
+commands at exit, ten minutes of idle by default
+(`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`). `Monitor` watches at most 30
+minutes per arming. A detached start, `Start-Process` in pwsh or
+`nohup ... &` in Git Bash, outlived its tool call by 12 minutes on
+2026-10-12; SIGTERM to a `-p` run "terminates the process tree of any
+Bash command that is still running" (headless page), so a worker
+launched from a `-p` coordinator's Bash dies with it, while a detached
+one does not.

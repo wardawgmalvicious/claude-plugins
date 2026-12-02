@@ -98,6 +98,42 @@ payload until the repo's deploy line, `<deploy>`, runs.
   names. The container holds this repo alone, so one arrives only if it is
   typed in.
 
+## A cloud session in another repo
+
+**A cloud session in a repo other than this one gets none of this
+payload**, by the user's calls of 2026-12-01: nothing under `~/`
+reaches it, while the repo's own `CLAUDE.md`, `.claude/rules/` and
+`.claude/skills/` do (cloud environments docs, § "What carries over from
+your setup", read 2026-12-01).
+
+- **Skills**: a client repo's session gets the organization catalog's
+  plugins by the organization's sync, as a client repo's project thread
+  did on 2026-12-01. A personal repo's gets none, and real work there
+  runs as a project thread on the user's machine by Remote Control,
+  which loads the whole payload (claude-projects docs, § "Run a thread on
+  your own computer", read 2026-12-01). Attaching the config source is
+  not the route: a session with several repositories loads no repo's
+  hooks, permission rules or `.mcp.json` (cloud environments docs, as
+  above), and a project thread loads every repository's `CLAUDE.md`,
+  root rules and `.claude/skills/`, so this repo's own would reach a
+  client's threads (claude-projects docs, § "What threads pick up from
+  your repositories"). Which plugins the work
+  account's payload takes is a question of its own.
+- **Conventions**: a local session re-lands a cloud session's branch,
+  renaming `claude/<slug>` to the repo's convention and re-authoring its
+  commits by `--reset-author` under the folder-scoped identity, as one
+  was on 2026-11-13. No identity goes in an environment, which a client
+  project may share with personal ones, so a cloud commit stays
+  `Claude <noreply@anthropic.com>` until then.
+- **Learnings for other repos**: the session that re-lands a branch reads
+  the cloud session's pull request and last message for any, and routes
+  each by `capture-learning`, since a cloud session has no handoff inbox
+  and no reply channel (observed 2026-11-13). Nothing there asks for
+  them, as no payload reaches it: the user asks when one matters.
+- **The identity denylist** reaches no cloud session in any repo, so
+  `identity-guard` passes there with no list. The gap is accepted: cloud
+  work stays out of a public personal repo, and review is the guard.
+
 ## The environment's setup script
 
 **The user's personal environment for the config source holds this script**,
@@ -105,11 +141,12 @@ saved 2026-11-15 with `SKIP=psscriptanalyzer,pester` as its one variable,
 CI's Linux list, and no hosts or secrets past the defaults. It runs one
 directory above the checkouts (2026-11-01) with the environment's variables
 unset, and a non-zero exit stops the session starting (docs, as above).
-It enters the config source's checkout, not the session's own repo, so a
-session for another repo gets the payload too when the config source is
-attached as a second repository on this environment (2026-11-15). A
-script cannot clone it itself, since it is private and the script gets no
-token. In the script below, `<config-source>` is that checkout's folder
+It enters the config source's checkout, not the session's own repo, so
+attached as a second repository to another repo's session it would carry
+the payload there too (2026-11-15), which is not the route
+([§ "A cloud session in another repo"](#a-cloud-session-in-another-repo)).
+A script cannot clone it itself, since it is private and the script gets
+no token. In the script below, `<config-source>` is that checkout's folder
 and `<machine>` its bootstrap folder; the saved script spells both out:
 
 ```bash
