@@ -11,6 +11,7 @@ the claim to the branch landed.
 | `work-issue` | `/github-issues:work-issue [<n>]`, typed only | claims the card, works the issue in a worktree, commits with `Closes #<n>`, reviews the range, then lands it as the repo's instructions say |
 | `report-backlog` | `/github-issues:report-backlog [<category>]`, typed only | reads the board, worktrees and live sessions and lists what is pending, grouped by where each item can be done, with the command for each and at most three picks; runs nothing |
 | `lead-sessions` | `/github-issues:lead-sessions [#<n>]`, typed only | stays in the main checkout and lands every branch handed to it; given an issue, runs it, its blockers or a parent's sub-issues as up to four headless `claude -p` workers, one launch table's yes first |
+| `group-issues` | `/github-issues:group-issues [<n> ...]`, typed only | groups the board's standalone open issues, or splits a parent's sub-issues, by a shared Reopen-when, then where the work runs, then subject, proposing every move in one table for one yes |
 
 To install it:
 

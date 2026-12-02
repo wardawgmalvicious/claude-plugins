@@ -40,6 +40,7 @@
       "skills": [
         "./skills/audit-repo",
         "./skills/provision-board",
+        "./skills/provision-deploy-identity",
         "./skills/recreate-repo"
       ]
     },
@@ -49,6 +50,7 @@
       "category": "development",
       "skills": [
         "./skills/file-issue",
+        "./skills/group-issues",
         "./skills/lead-sessions",
         "./skills/report-backlog",
         "./skills/update-issue",
@@ -61,11 +63,13 @@
       "category": "productivity",
       "skills": [
         "./skills/audit-agent-setup",
+        "./skills/draw-architecture",
         "./skills/find-session",
         "./skills/init-user-instructions",
         "./skills/measure-session-cost",
         "./skills/scope-instructions",
-        "./skills/ship-plugin"
+        "./skills/ship-plugin",
+        "./skills/test-chat-skill"
       ]
     },
     {
@@ -74,6 +78,7 @@
       "category": "productivity",
       "skills": [
         "./skills/init-account-instructions",
+        "./skills/init-coordinator-instructions",
         "./skills/init-project-instructions"
       ]
     },
