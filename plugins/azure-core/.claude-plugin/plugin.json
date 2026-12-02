@@ -1,0 +1,12 @@
+{
+  "name": "azure-core",
+  "description": "Azure identity and access, and read-only Log Analytics queries: pick the identity and role for a resource or find why one is refused, and query a Log Analytics workspace by az rest with no CLI extension.",
+  "author": {
+    "name": "wardawgmalvicious",
+    "url": "https://github.com/wardawgmalvicious"
+  },
+  "homepage": "https://github.com/wardawgmalvicious/claude-plugins",
+  "repository": "https://github.com/wardawgmalvicious/claude-plugins",
+  "license": "MIT",
+  "keywords": ["claude-code", "azure", "rbac", "managed-identity", "log-analytics", "kql"]
+}

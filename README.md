@@ -31,6 +31,7 @@ fetches the latest.
 | Plugin | What it covers | Platforms | Install |
 | --- | --- | --- | --- |
 | `fabric` | Microsoft Fabric and Power BI items, the REST API and `fab` CLI, deployment, security and governance; an agent and a hook load an item's skill before it is edited | Claude Code | `/plugin install fabric@wardawgmalvicious` |
+| `azure-core` | Azure identity and access: picking the identity and role for a resource, or finding why one is refused; read-only KQL against a Log Analytics workspace by `az rest` | Claude Code | `/plugin install azure-core@wardawgmalvicious` |
 | `git` | Logical commits, code review, landing a branch through a pull request, pruning branches | Claude Code | `/plugin install git@wardawgmalvicious` |
 | `github` | Auditing a repo's settings and community files, a Projects board for issues, recreating a repo after a pushed leak | Claude Code | `/plugin install github@wardawgmalvicious` |
 | `github-issues` | A repository's backlog as issues on a GitHub Projects board: filing an issue as a brief, moving its card, working it from the claim to the branch landed; it needs a board from `github`'s `provision-board` | Claude Code | `/plugin install github-issues@wardawgmalvicious` |
