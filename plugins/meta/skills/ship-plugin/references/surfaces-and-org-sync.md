@@ -116,6 +116,17 @@ or a `--plugin-dir` one wins over a skills-directory one, and the
   at user, project or local scope.
 - **An account install travels to Claude Code** as a synced plugin at the
   next session start; a command-line install stays on that machine.
+- **An Anthropic-hosted cloud session gets the account's plugins and
+  those its server-managed settings install**: synced plugins download
+  as it starts, while a plugin installed on a machine, or a marketplace
+  a repository declares in `extraKnownMarketplaces`, never reaches it.
+  A self-hosted environment is the reverse: no account plugins, and a
+  repository's `enabledPlugins` and `extraKnownMarketplaces` outside a
+  project thread (plugins/loading, plugins/install, plugins/org,
+  cloud-environments, self-hosted-environments-configuration, read
+  2026-12-01). A client repo's project thread loaded the organization's
+  two synced plugins and none of the four its settings enabled
+  (observed 2026-12-01).
 - **Account limits**: 25 marketplaces a user adds, per organization; each
   plugin up to 5,000 files and 200 MB. Claude Code has no account limits.
 - **A marketplace a user adds on claude.ai** may be on GitHub or GitHub

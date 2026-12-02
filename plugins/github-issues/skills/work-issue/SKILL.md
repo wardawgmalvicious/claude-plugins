@@ -194,11 +194,17 @@ deferral left its why. Step 1 read both, by two commands, since
   cannot come now is a deferral (step 7). An answered label comes off
   at step 6, on the finishing commit; on a deferral every `needs:*`
   label stays, answered or not.
-- **Run `pwsh` checks by the PowerShell tool, in the worktree.** The
-  guard refuses `pwsh` and `powershell` from Bash, "runs pwsh in a plain
-  command", but gives a PowerShell-tool command only its
-  working-directory check: Pester, PSScriptAnalyzer and a child
-  `pwsh -NoProfile` ran there (2026-11-04, 2.1.318). **A check that
+- **Run `pwsh` checks by the PowerShell tool, in the worktree**, which
+  takes only the guard's working-directory check (code.claude.com
+  worktrees page, read 2026-12-01). Bash runs a plain `pwsh` there too,
+  but its command-shape check refuses two forms a check often takes:
+  text naming git handed to pwsh, "hands text naming git to a shell",
+  and the letters `git` anywhere, in a path's `.github/` or the word
+  `digit`, beside a `${…}` or `$(…)`, "names git in a form
+  too complex to verify", where `$?` and a bare `$VAR` pass (observed
+  2026-12-01, 2.1.334). So a `…; echo "${PIPESTATUS[0]}"` tail on a
+  check naming such a path is refused, and reads as a refusal of
+  `pwsh`. **A check that
   calls CIM fails in that tool's pwsh**, a type initializer naming
   `Microsoft.Management.Infrastructure`: run it by pwsh's app execution
   alias, `& "$env:LOCALAPPDATA\Microsoft\WindowsApps\pwsh.exe" -NoProfile -File <script>`
@@ -207,8 +213,8 @@ deferral left its why. Step 1 read both, by two commands, since
   refusal's last sentence asks.
 - **Leaving the worktree holds a live lead's every landing**: its check
   reads `held, busy in this tree` for a session working in the main
-  checkout. Leave only for a check neither route runs, as in a session
-  with no PowerShell tool: tell the user first, then make one round of
+  checkout. Leave only for a check neither route runs: tell the user
+  first, then make one round of
   every such check, by `ExitWorktree` `keep`, the checks against
   `.claude/worktrees/<slug>/` in a subshell, and `EnterWorktree` by
   `path`. **Never `cd` back instead**: the session's row keeps the main
@@ -223,7 +229,13 @@ deferral left its why. Step 1 read both, by two commands, since
   This procedure crowds out an unprompted call: in one client repo on
   2026-11-12, issue sessions edited notebooks and diagnosed a semantic
   model with the owning skills listed, and invoked only the one a path
-  rule named (observed 2026-11-12, 2.1.321).
+  rule named (observed 2026-11-12, 2.1.321). **A refusal, `cannot be
+  used with Skill tool due to disable-model-invocation`, marks a
+  typed-only skill, whose run is the user's**: go on without it, never
+  reading its `SKILL.md` to act on, and name its slash command in
+  step 9's report, among what landing still owes, where the work needs
+  that run once it lands, such as a deploy or an export. What its files
+  need while you edit them loads with their rules.
 - **Follow the repo's editing rules** as for any change: Read a file
   before changing it, so its rules load.
 

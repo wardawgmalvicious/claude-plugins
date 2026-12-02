@@ -234,6 +234,19 @@ is documented, so a policy's rule types are read, not judged.
 `org-published` alone**, as `[INFO]`: each workflow whose `uses:` names
 `anthropics/claude-code-action`, or that none does, which step 8 offers.
 
+**Claude Ship warns**: under any policy, the Claude GitHub App on a
+ruleset's or a classic rule's bypass list, graded as itself, since PR
+Steward leaves its merges to those rules; and, under any policy bar
+`releases`, where the default branch holds a Claude Approvals policy
+file, `.yml` or `.yaml`, a required
+`Claude Approvals` check or PR Steward's
+`.claude/skills/steward/SKILL.md`, a policy file naming no
+`claude/code_review`, a required check under `mode: observe`, approvals
+a push keeps, and more than one required approval beside the check.
+A policy file's `fix:` names the built-in `/claude-approvals`, which
+edits one. Under either organization policy a missing steward file is
+`[INFO]`, which step 8 offers.
+
 **The handoff board** is the linked project carrying
 `provision-board`'s contract, judged on its fields, workflows and the
 repo's `needs:user` label, the one every board's repo gets. A gap
@@ -367,7 +380,9 @@ pre-commit baseline
 and the workflow that runs it, a settings snapshot, an instruction file, a licence, a pull request
 template, under `org-published` a CONTRIBUTING file and a code of
 conduct, and under either organization policy the Claude Code Action
-workflow, its credential chosen at the offer.
+workflow, its credential chosen at the offer, and, where PR Steward
+watches the repo, its instructions file, whose offer says anyone who
+can merge there can write it.
 [references/scaffolds.md](references/scaffolds.md) says how to tell
 each is missing, what each writes and in what order; its templates are
 in `${CLAUDE_SKILL_DIR}/assets/scaffolds/`. **Under `releases`

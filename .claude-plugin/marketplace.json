@@ -49,6 +49,8 @@
       "category": "development",
       "skills": [
         "./skills/file-issue",
+        "./skills/lead-sessions",
+        "./skills/report-backlog",
         "./skills/update-issue",
         "./skills/work-issue"
       ]

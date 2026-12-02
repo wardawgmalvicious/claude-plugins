@@ -29,19 +29,16 @@ searching Learn for the type, not on that list.
 | Mirrored catalog | [`mirroredCatalog/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/mirroredCatalog) | [Mirrored Catalog definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/mirrored-catalog-definition) |
 | Mirrored database | [`mirroredDatabase/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/mirroredDatabase) | [Mirrored database definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/mirrored-database-definition) |
 | Mounted Data Factory | [`mountedDataFactory/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/mountedDataFactory) | [Mounted Data Factory definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/mounted-data-factory-definition) |
-| Org app | [`orgApp/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/orgApp) | [Org app definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/orgapp-definition) |
-| Org app audience | [`orgAppAudience/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/orgAppAudience) | [Org app audience definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/orgappaudience-definition) |
 | Paginated report | [`paginatedReport/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/paginatedReport) | [Paginated Report definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/paginatedreport-definition) |
 | Plan | [`plan/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/plan) | [Plan definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/plan-definition) (search) |
 | Policy set | [`policySet/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/policySet) | [PolicySet definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/policyset-definition) (search) |
 | Snowflake database | [`snowflakeDatabase/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/snowflakeDatabase) | [Snowflake Database definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/snowflake-database-definition) |
-| User data function | [`userDataFunction/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/userDataFunction) | [User Data Function definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/user-data-function-definition) (search) |
 
 A spec folder with no `getDefinition` has no definition to index: ML
 model, ML experiment, mirrored warehouse, warehouse snapshot, datamart and
-dashboard among them (`a96c37a`). Plan, Cosmos DB and user data functions
-each have a deferred skill brief; when one lands, its row moves to
-`SKILL.md`'s index.
+dashboard among them (`a96c37a`). Plan and Cosmos DB each have a
+deferred skill brief; when one lands, its row moves to `SKILL.md`'s
+index, as the user data function's did on 2026-12-01.
 
 Re-list from a spec clone, not from this table:
 `grep -l getDefinition */swagger.json` names every folder with a

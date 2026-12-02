@@ -1,7 +1,7 @@
 ---
 name: data-items
-description: "Use for Microsoft Fabric data items, in Git or by REST, `fab` or a script: a Data Pipeline (`.DataPipeline`, `pipeline-content.json`, `.schedules`, activity JSON, `/dataPipelines`); a Dataflow Gen2 (`.Dataflow`, `mashup.pq`, `queryMetadata.json`, `/dataflows`, its execute job, Gen1 upgrade); Spark: a notebook (`.Notebook`), PySpark or Spark SQL, a plain Python notebook with no Spark, a lakehouse and its tables, a Spark job definition or environment, a Spark job slow, queued or failed, Livy, a materialized lake view, AI Functions; a Warehouse or SQL analytics endpoint (`.Warehouse`, `/warehouses`, `/sqlEndpoints`, its T-SQL surface and unsupported types, schema evolution, MERGE, Time Travel, snapshots, monitoring); and a Fabric SQL Database (`.SQLDatabase`, `/sqlDatabases`), the Azure SQL engine, which Warehouse's limits do not bind. Picks the item, then reads its reference."
-when_to_use: "Use before a Read, edit or REST call on an item of type DataPipeline, Dataflow, Notebook, Lakehouse, SparkJobDefinition, Environment, Warehouse, SQLEndpoint, WarehouseSnapshot or SQLDatabase; before writing T-SQL for a Warehouse or SQL Database, or PySpark in a notebook; or when tracing a Warehouse query (labels, queryinsights, DMVs, KILL, a Capacity Metrics spike, result set caching, a stale SQL endpoint) or a Spark job."
+description: "Use for Microsoft Fabric data items, in Git or by REST, `fab` or a script: a Data Pipeline (`.DataPipeline`, `pipeline-content.json`, `.schedules`, activity JSON, `/dataPipelines`); a Dataflow Gen2 (`.Dataflow`, `mashup.pq`, `queryMetadata.json`, `/dataflows`, its execute job, Gen1 upgrade); Spark: a notebook (`.Notebook`), PySpark or Spark SQL, a plain Python notebook with no Spark, a lakehouse and its tables, a Spark job definition or environment, a Spark job slow, queued or failed, Livy, a materialized lake view, AI Functions; a Warehouse or SQL analytics endpoint (`.Warehouse`, `/warehouses`, `/sqlEndpoints`, its T-SQL surface and unsupported types, schema evolution, MERGE, Time Travel, snapshots, monitoring); a Fabric SQL Database (`.SQLDatabase`, `/sqlDatabases`), the Azure SQL engine, which Warehouse's limits do not bind; and a User Data Functions item (`.UserDataFunction`, `function_app.py`, a function set's data function, not a Spark or DAX UDF). Picks the item, then reads its reference."
+when_to_use: "Use before a Read, edit or REST call on an item of type DataPipeline, Dataflow, Notebook, Lakehouse, SparkJobDefinition, Environment, Warehouse, SQLEndpoint, WarehouseSnapshot, SQLDatabase or UserDataFunction; before writing T-SQL for a Warehouse or SQL Database, PySpark in a notebook, or a function for a report's write-back; or when tracing a Warehouse query (labels, queryinsights, DMVs, KILL, a Capacity Metrics spike, result set caching, a stale SQL endpoint) or a Spark job."
 # model: inherit  # any model: value blocks Copilot slash invocation
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
@@ -27,6 +27,7 @@ By the job asked for, or by the folder of the file in hand:
 | Spark: a notebook, plain Python ones too, a lakehouse and its tables, a Spark job definition, an environment, a slow or failed job, an MLV, AI Functions | `<name>.Notebook/`, `.Lakehouse/`, `.SparkJobDefinition/`, `.Environment/` | [spark.md](references/spark/spark.md) |
 | T-SQL against a Warehouse or a SQL analytics endpoint, a warehouse snapshot, or tracing a query | `<name>.Warehouse/` | [warehouse.md](references/warehouse/warehouse.md) |
 | T-SQL against a Fabric SQL Database, its SQL project, its OneLake replica | `<name>.SQLDatabase/` | [sql-database.md](references/sql-database/sql-database.md) |
+| Python functions the other items and a report's button call: writing one, its connections, who may run it, its deploy, a write-back | `<name>.UserDataFunction/` | [user-data-functions.md](references/user-data-functions/user-data-functions.md) |
 
 Near these items, and not them:
 
@@ -59,6 +60,13 @@ Near these items, and not them:
   a Warehouse procedure's call, by the Script or Stored procedure
   activity, is [warehouse.md](references/warehouse/warehouse.md)
   § Pipeline Integration's.
+- **A user data function is called by the others and writes to
+  them.** A pipeline's Functions activity, a notebook and a Warehouse
+  proxy function each call one, and its connection writes T-SQL to a
+  SQL database or a Warehouse but only files to a lakehouse
+  ([user-data-functions.md](references/user-data-functions/user-data-functions.md)
+  § 3 and § 5). "UDF" also means a Spark, a DAX and a T-SQL function:
+  ask which.
 - **A lakehouse's tables are read by two engines.** Spark writes and
   maintains them ([spark.md](references/spark/spark.md) § Lakehouse
   Table Maintenance, with the endpoint's metadata sync); T-SQL reads

@@ -17,23 +17,41 @@
 # HOW THE TOOLS ARE FOUND. When it used the data folder, it appends the
 # folder to PATH through CLAUDE_ENV_FILE, which reaches the Bash tool's
 # commands for the rest of the session (hooks docs, "Persist environment
-# variables", read 2026-11-18). Never the PowerShell tool's on Windows:
-# Claude Code passes PowerShell no variable whose value holds / or \, and
-# the unescaped $PATH the line needs makes it pass PowerShell none of the
-# file's variables, other hooks' included (same section). So the line is
-# written only when the data folder was used, and a machine with both tools
-# writes nothing. Another plugin's hook does not see that PATH, nor does a
-# hook in settings: a probe session with jq off PATH found this jq from the
-# Bash tool and none from a second plugin's PreToolUse hook (2.1.327,
-# 2026-11-18). So such a hook looks in <its data folder>/../toolchain-*/bin
-# itself, as the fabric plugin's edit gate does; the folder is
-# toolchain-<marketplace>, or toolchain-inline under --plugin-dir.
+# variables", read 2026-11-18). Never the PowerShell tool's, on any OS:
+# the unescaped $PATH the line needs makes Claude Code pass PowerShell none
+# of the file's variables, other hooks' included, and on Windows it passes
+# none whose value holds / or \ either (same section, read 2026-12-01). So
+# the line is written only when the data folder was used, and a machine
+# with both tools writes nothing. Another plugin's hook does not see that
+# PATH, nor does a hook in settings: a probe session with jq off PATH found
+# this jq from the Bash tool and none from a second plugin's PreToolUse
+# hook (2.1.327, 2026-11-18). So such a hook looks in <its data
+# folder>/../toolchain-*/bin itself, as the fabric plugin's edit gate does;
+# the folder is toolchain-<marketplace>, or toolchain-inline under
+# --plugin-dir. Nor does an MCP server see it: Claude Code starts a stdio
+# server's command, and runs an http server's headersHelper, with the
+# environment it started with. In probes, a --mcp-config server's helper
+# ran twice before a hook wrote such a line and twice after, and a stdio
+# server's command once before and once after, each finding none of the
+# folder where the Bash tool found it (2.1.333, 2026-12-01; the stdio
+# probe on Windows).
 #
 # QUIET WHEN ALL IS WELL. With every tool present it prints nothing. Else
 # one JSON object: systemMessage, for the user, says what it fetched and
 # where, or what is missing and its install line; additionalContext says
 # the same to Claude, so a skill needing the tool can say why it fails. A
 # compaction repeats the context and not the message.
+#
+# WHEN A COPY IN bin/ SPEAKS. A fetch says that the Bash tool alone finds
+# the tool, on every OS, with the install line that puts it everywhere. A
+# later session reusing that copy stays quiet, unless nothing on Claude
+# Code's own PATH answers for the tool and the project's .mcp.json runs one
+# of its binaries: that server fails every session, so the hook says so
+# every session, naming the file (the user's call, 2026-12-01). The
+# hook runs with the environment those servers get, so its own type -P
+# answers what they find. The file is read once, and only where a tool is
+# off PATH, so a machine with both tools pays nothing. Servers at user
+# scope or from a plugin are not read.
 #
 # NEVER BLOCKS. SessionStart cannot block, and every path exits 0, a failed
 # download included, which leaves the tool missing and names its install
@@ -308,6 +326,33 @@ opted_out() {
     esac
 }
 
+# mcp_runs <tool>: the project's .mcp.json names one of the tool's binaries
+# as a word of a JSON string, at its start or after a space, |, ;, & or (,
+# and before a space or its end: a stdio server's "command": "uvx", an
+# argument "uvx" after "cmd", "/c", or a helper's "gh auth token | jq -R".
+# A binary after / or \ is a full path, the user's own copy, so not one.
+# CLAUDE_PROJECT_DIR is the session's project root, set for every hook.
+MCP_READ=0
+MCP_JSON=
+mcp_runs() {
+    local name re file
+    if ((! MCP_READ)); then
+        MCP_READ=1
+        if [[ -n ${CLAUDE_PROJECT_DIR:-} ]]; then
+            file=$(to_posix "$CLAUDE_PROJECT_DIR")
+            file=${file%/}/.mcp.json
+            # read -d '' reads to the end and returns 1 there.
+            [[ -r $file ]] && IFS= read -r -d '' MCP_JSON <"$file"
+        fi
+    fi
+    [[ -n $MCP_JSON ]] || return 1
+    for name in $(binaries_of "$1"); do
+        re="\"([^\"]*[[:space:]|;&(])?$name(\\.exe)?([[:space:]][^\"]*)?\""
+        [[ $MCP_JSON =~ $re ]] && return 0
+    done
+    return 1
+}
+
 LINES=
 USED_BIN=0
 FETCHED=0
@@ -316,8 +361,12 @@ add() { LINES="$LINES- $1"$'\n'; }
 for TOOL in jq uv; do
     FOUND=$(type -P "$TOOL" 2>/dev/null) && [[ $(to_posix "$FOUND") != "$BIN/"* ]] && continue
     VERSION=
+    # FOUND set here is bin/'s own copy on Claude Code's PATH, as in a
+    # session started from another's Bash tool, so everything reaches it.
     if lock_row "$TOOL" && pinned_present "$TOOL"; then
         USED_BIN=1
+        [[ -z $FOUND ]] && mcp_runs "$TOOL" &&
+            add "$TOOL is not on your PATH, only in $BIN, which the Bash tool finds and MCP servers do not: this project's .mcp.json runs $TOOL for one, which will not connect until you install it with $(install_line "$TOOL")"
         continue
     fi
     if opted_out; then
@@ -332,7 +381,10 @@ for TOOL in jq uv; do
             continue
         fi
         NOTE="fetched $TOOL $VERSION into $BIN, its SHA-256 checked; the Bash tool finds it there"
-        [[ $OS == windows ]] && NOTE="$NOTE, PowerShell does not, so to have it everywhere: $(install_line "$TOOL")"
+        if [[ -z $FOUND ]]; then
+            NOTE="$NOTE, but MCP servers, other hooks and the PowerShell tool do not, so to have it everywhere: $(install_line "$TOOL")"
+            mcp_runs "$TOOL" && NOTE="$NOTE. This project's .mcp.json runs $TOOL for an MCP server, which will not connect until you do"
+        fi
         add "$NOTE"
     else
         add "$TOOL is not on PATH and was not fetched: $WHY. Install it with $(install_line "$TOOL")"

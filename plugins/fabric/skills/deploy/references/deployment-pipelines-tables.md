@@ -18,7 +18,7 @@ skipped rather than failing the deploy.
 | **Data Factory** | Copy Job · Dataflow Gen2 · Pipeline · Mirrored database · Mount ADF · Mirrored Snowflake *(preview)* · Airflow *(preview)* · dbt Job *(preview)* · Operations Agent *(preview)* |
 | **Real-Time Intelligence** | Activator · Eventhouse · Eventstream · KQL database · KQL queryset · Real-Time Dashboard · Maps · Digital twin builder *(preview)* · Event Schema Set *(preview)* · Anomaly detection *(preview)* |
 | **Data Warehouse** | Warehouse · Mirrored Azure Databricks Catalog |
-| **Power BI** | Dashboard *(preview)* · Dataflow *(preview)* · Org app *(preview)* · Paginated report *(preview)* · Report, based on supported semantic models *(preview)* · Semantic model originating from a .pbix and not a PUSH dataset *(preview)* |
+| **Power BI** | Dashboard *(preview)* · Dataflow *(preview)* · Org app · Paginated report *(preview)* · Report, based on supported semantic models · Semantic model originating from a .pbix and not a PUSH dataset *(preview)* |
 | **Database** | SQL database · Cosmos database *(preview)* |
 | **Graph** | Graph Model · Graph QuerySet |
 | **CI/CD** | Variable Library · Deployment plan *(preview)* — a plan can't switch a Variable Library's active value set |
@@ -28,7 +28,11 @@ skipped rather than failing the deploy.
 The list still read this way on **2026-10-06**, Deployment plan added. dbt
 Job and Event Schema Set kept their *(preview)* labels there although
 both items went GA in September 2026: pipeline support can lag an item's
-own GA, so copy the list, not the item's status.
+own GA, so copy the list, not the item's status. On **2026-12-01** the
+Power BI row alone was re-read: Org app and Report had lost their
+*(preview)* labels. What a pipeline carries of an org app, and how a
+workspace app, which it never copies, is updated after a deploy, are in
+`pbi-items`' `references/apps/apps.md`.
 
 **Two exclusions that surprise people, one contradicted in use.** The
 general limitations say outright that PBIR-format reports are not

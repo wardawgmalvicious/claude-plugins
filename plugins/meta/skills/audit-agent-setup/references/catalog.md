@@ -179,7 +179,7 @@ project scope.
 | --- | --- | --- |
 | Microsoft or Azure docs lookups | nothing new | `microsoft-learn-mcp`, at user scope |
 | Claude Code or Agent SDK docs lookups | nothing new | `claude-code-docs`, at user scope |
-| a GitHub remote | nothing new where `gh api user -q .login` returns the repo owner, `land-branch`'s first route since 2026-11-15: name that probe for the user to run in the repo, since this skill connects nothing and `gh` answers there by the repo's `user.name` | `github-mcp`, its token in a per-account variable, only where no `gh` login matches the owner; none at user scope, on purpose |
+| a GitHub remote | nothing new where `gh api user -q .login` returns the repo owner, `land-branch`'s one route since 2026-12-01: name that probe for the user to run in the repo, since this skill connects nothing and `gh` answers there by the repo's `user.name` | where no `gh` login matches the owner, a `gh` login for that account, never a GitHub MCP server, which `land-branch` does not use; none at user scope, on purpose |
 | an Azure DevOps remote | `azure-devops-mcp` | |
 | `**/*.bicep`, `azure.yaml`, Azure SDK dependencies | `azure-mcp` | check 3.4 when the repo pins a tenant; its tools read secrets too, so a "never print secrets" line meets check 3.5 |
 | the repo builds an MCP server | its own server, at local scope when it takes per-person credentials or reaches production data; in `.mcp.json` only against a mock | say what its data puts in the transcript; unexercised |

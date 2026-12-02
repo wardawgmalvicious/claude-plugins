@@ -201,12 +201,14 @@ records the spec SHA or the date it was read at.
 | `Notebook` | `data-items` | `notebook-api.md` | |
 | `Ontology` | `iq-items` | `ontology-reference.md` § 1 | `ontology-mcp.md` |
 | `OperationsAgent` | `iq-items` | `operations-agent.md` | `operations-agent-mcp.md` |
+| `OrgApp`, `OrgAppAudience` | `pbi-items` | `apps.md` § 4: one part each, the generic seven | |
 | `Reflex` (Activator) | `rti-items` | `reflex-entities.md`, `rest-and-errors.md` | `activator-mcp.md` |
 | `Report` | `pbi-items` | `report-api.md` | none |
 | `SemanticModel` | `pbi-items` | `definition-api.md` | `semantic-model-mcp.md` |
 | `SparkJobDefinition` | `data-items` | `spark-job-definition-api.md` | |
 | `SQLDatabase` | `data-items` | `sql-database-api.md` | |
 | `SQLEndpoint` | `data-items` | `sql-endpoint-api.md` | `warehouse-mcp.md`, which serves both |
+| `UserDataFunction` | `data-items` | `user-data-functions-api.md` | none |
 | `VariableLibrary` | `variable-library` | `variable-library-api.md` | |
 | `Warehouse` | `data-items` | `warehouse-api.md` | `warehouse-mcp.md` |
 
@@ -214,11 +216,11 @@ An empty MCP cell means the owner records no server for the type. Every
 file is in its owner's `references/`, `data-agent-*` under
 `references/data-agent/references/`, `report-api.md` under
 `references/pbir/references/`, `definition-api.md` and
-`semantic-model-mcp.md` under `references/tmdl/references/`, and
-`data-items`' under `references/<item>/references/`: `spark/` for
-Environment, Lakehouse, Notebook and SparkJobDefinition, `warehouse/`
-for SQLEndpoint and Warehouse, and the item's own folder for the rest.
-`rti-items`' are under `references/<item>/references/` too:
+`semantic-model-mcp.md` under `references/tmdl/references/`, `apps.md` under
+`references/apps/`, and `data-items`' under `references/<item>/references/`:
+`spark/` for Environment, Lakehouse, Notebook and SparkJobDefinition,
+`warehouse/` for SQLEndpoint and Warehouse, and the item's own folder
+for the rest. `rti-items`' are under `references/<item>/references/` too:
 `eventhouse/` for Eventhouse and KQLDatabase, whose `eventhouse.md` is
 one level up, `kql-queryset/` for KQLQueryset, whose file sits at that
 level, and the item's own folder for the rest, `activator/` for Reflex.
