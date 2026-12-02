@@ -58,7 +58,9 @@ official clone listed 315 on 2026-10-21, of which its plugins/ folder held
 43, the rest fetched from elsewhere. Exits 1 when the config directory is
 missing, and 2 when a file it reads is there in a shape it does not know,
 rather than report nothing; a settings file that does not parse is a
-warning. No dependencies; the script's suite, in the repo this skill is
+warning, and a plugin's server source that does not read is named on that
+plugin's row, `unread`, `servers_unread` in the JSON, its other servers
+still listed. No dependencies; the script's suite, in the repo this skill is
 authored in, holds each case.
 """
 
@@ -96,6 +98,7 @@ class Plugin:
     skills: list[str] = field(default_factory=list)
     servers: list[dict] = field(default_factory=list)
     lsp: list[dict] = field(default_factory=list)
+    unread: list[str] = field(default_factory=list)  # server declarations that did not read
 
     @property
     def name(self) -> str:
@@ -238,14 +241,93 @@ def marketplaces(root: Path) -> dict[str, dict]:
     return out
 
 
-def server_list(declared: object, folder: Path | None, default: str, wrapper: str) -> dict:
-    """A plugin's servers: inline, from a path it names, or from its default file."""
-    if isinstance(declared, str) or declared is None:
-        name = declared if isinstance(declared, str) else default
-        declared = read_json(folder / name, "server declarations") if folder else None
-    if isinstance(declared, dict) and isinstance(declared.get(wrapper), dict):
-        declared = declared[wrapper]
-    return declared if isinstance(declared, dict) else {}
+TYPE_WORDS = {"int": "a number", "float": "a number", "bool": "true or false",
+              "list": "a list", "str": "a string", "NoneType": "null"}
+
+
+def server_list(declared: object, folder: Path | None, default: str,
+                wrapper: str) -> tuple[dict, list[str]]:
+    """A plugin's servers, merged in the order Claude Code loads them, and each source unread.
+
+    Its default file at the plugin root first, then each shape the manifest declares, a path,
+    an inline map or an array of either, a name declared later replacing an earlier one
+    (plugins/manifest-reference, read 2026-12-02). An MCP bundle, a .mcpb or .dxt path or URL,
+    is read only once installed, so it stands as one server named for itself. A source Claude
+    Code would not read is skipped and named, the rest still merged, as Claude Code loads the
+    plugin without only that file's servers: a declared path it refuses at load, one not
+    found, a file that does not parse and a shape of no known kind (errors § "Server file
+    path not read", read 2026-12-02). A file this script could not open or decode as UTF-8
+    says so apart, as Claude Code may read it.
+    """
+    servers: dict = {}
+    unread: list[str] = []
+    root = os.path.normcase(os.path.abspath(folder or "plugin-root"))
+
+    def inside(path: str) -> bool:
+        """Whether a path joined to the plugin root stays under it, by text, links unfollowed."""
+        joined = os.path.normcase(os.path.abspath(os.path.join(root, path)))
+        try:
+            return os.path.commonpath([root, joined]) == root
+        except ValueError:  # another drive, on Windows
+            return False
+
+    def add(shape: object, source: str, declared_path: bool) -> None:
+        if isinstance(shape, str):
+            bundle = wrapper == "mcpServers" and shape.endswith((".mcpb", ".dxt"))
+            if bundle and declared_path and shape.startswith("https://"):
+                servers[shape] = {"type": "bundle", "url": shape}
+                return
+            # What Claude Code refuses at load, checked before a local bundle is taken: on macOS
+            # and Linux a backslash anywhere, a ".." part even inside the plugin, and a path
+            # resolving outside it, absolute, on a drive, or a URL read as a path (plugins/loading
+            # § "Paths that escape the plugin directory"; errors § "Server file path not read",
+            # read 2026-12-02). A path lacking ./ fails `claude plugin validate` only, so it is
+            # read as Claude Code reads it. A link out of the plugin is not followed up.
+            parts = shape.split("/") if os.name != "nt" else shape.replace("\\", "/").split("/")
+            why = None
+            if declared_path and os.name != "nt" and "\\" in shape:
+                why = "holds a backslash, which Claude Code reads only on Windows"
+            elif declared_path and ".." in parts:
+                why = 'has a ".." part, so Claude Code does not read it'
+            elif declared_path and not inside(shape):
+                why = "resolves outside the plugin, so Claude Code does not read it"
+            if why:
+                unread.append(f"{shape} {why}")
+                return
+            if folder is not None and not (folder / shape).exists():
+                if declared_path:
+                    unread.append(f"{shape} is declared but not found")
+                return
+            if bundle:
+                servers[shape] = {"type": "bundle", "url": shape}
+                return
+            if folder is None:  # no copy on disk to read it from
+                return
+            source = shape
+            try:
+                text = (folder / shape).read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                unread.append(f"{shape} could not be opened: {exc}")
+                return
+            try:
+                shape = json.loads(text)
+            except ValueError as exc:
+                unread.append(f"{source} does not parse: {exc}")
+                return
+        if isinstance(shape, dict) and isinstance(shape.get(wrapper), dict):
+            shape = shape[wrapper]
+        if not isinstance(shape, dict):
+            kind = type(shape).__name__
+            unread.append(f"{source} declares {wrapper} as {TYPE_WORDS.get(kind, 'a ' + kind)}, "
+                          "where a path, a map or an array of either was expected")
+            return
+        servers.update(shape)
+
+    add(default, default, declared_path=False)
+    for shape in declared if isinstance(declared, list) else [declared]:
+        if shape is not None:
+            add(shape, f"the manifest's {wrapper}", declared_path=True)
+    return servers, unread
 
 
 def mcp_rows(servers: dict) -> list[dict]:
@@ -314,11 +396,15 @@ def describe(p: Plugin, folder: Path | None, entry: dict | None) -> None:
                            if (d / "SKILL.md").is_file()}
                           | {f"{p.name}:{f.stem}" for f in (folder / "commands").glob("*.md")})
     entry = entry or {}
-    mcp = server_list(manifest.get("mcpServers", entry.get("mcpServers")), p.folder,
-                      ".mcp.json", "mcpServers")
-    lsp = server_list(manifest.get("lspServers", entry.get("lspServers")), p.folder,
-                      ".lsp.json", "lspServers")
-    p.servers, p.lsp = mcp_rows(mcp), lsp_rows(lsp)
+    found_servers = {}
+    # A server source that does not read is that plugin's finding, on its own row: Claude Code
+    # drops only that source's servers, so the rest of the plugin and the inventory still print.
+    for wrapper, default in (("mcpServers", ".mcp.json"), ("lspServers", ".lsp.json")):
+        found_servers[wrapper], unread = server_list(manifest.get(wrapper, entry.get(wrapper)),
+                                                     p.folder, default, wrapper)
+        p.unread += unread
+    p.servers = mcp_rows(found_servers["mcpServers"])
+    p.lsp = lsp_rows(found_servers["lspServers"])
 
 
 def newest(folder: Path, skip: list[str]) -> Path | None:
@@ -418,7 +504,8 @@ def lookup(name: str, markets: dict) -> list[dict]:
         hits.append({"plugin": p.plugin_id,
                      "source": source if isinstance(source, str) else (source or {}).get("source"),
                      "description": entry.get("description"),
-                     "skills": p.skills, "mcp_servers": p.servers, "lsp_servers": p.lsp})
+                     "skills": p.skills, "mcp_servers": p.servers, "lsp_servers": p.lsp,
+                     "servers_unread": p.unread})
     return hits
 
 
@@ -432,6 +519,8 @@ def print_servers(p: Plugin) -> None:
               + (f" ({extra})" if extra else ""))
     for s in p.lsp:
         print(f"    lsp       {s['name']}: {s['command']}, {s['binary']}")
+    for message in p.unread:
+        print(f"    unread    {message}; that source's servers are left out")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -475,6 +564,7 @@ def main(argv: list[str] | None = None) -> int:
                                    for c in p.synced],
                 "listed_by": p.listed, "read_from": str(p.folder) if p.folder else None,
                 "skills": p.skills, "mcp_servers": p.servers, "lsp_servers": p.lsp,
+                "servers_unread": p.unread,
             } for p in plugins],
             "marketplaces": [{"name": n, "location": str(m["location"]), "cloned": m["cloned"],
                               "plugins": len(m["entries"])} for n, m in markets.items()],
@@ -515,7 +605,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\n{name}: in no known marketplace's list")
         for hit in hits:
             p = Plugin(hit["plugin"], skills=hit["skills"], servers=hit["mcp_servers"],
-                       lsp=hit["lsp_servers"])
+                       lsp=hit["lsp_servers"], unread=hit["servers_unread"])
             print(f"\n{hit['plugin']}: listed, source {hit['source']}")
             if p.skills:
                 print("    skills    " + ", ".join(p.skills))

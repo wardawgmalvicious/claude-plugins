@@ -143,12 +143,12 @@ lint configs.
   `<name>@synced` with no install record) and every marketplace clone's
   list. Per plugin it prints which settings file wins, the stage, the
   `<plugin>:<skill>` names, and each server's url or command with its
-  header and env keys, never their values. Every run before it wrote
-  that read by hand, and three got it wrong (2026-10-21): **a synced
-  folder is named by its own `.claude-plugin/plugin.json`**, the `name`
-  `enabledPlugins` uses, not by the bucket's `manifest.json`, whose
-  `name` is the folder's, often a UUID. Exit 2 says a file's shape
-  changed: read that one by hand and call the inventory partial.
+  header and env keys, never their values. Three hand reads got it wrong
+  (2026-10-21): **a synced folder is named by its own
+  `.claude-plugin/plugin.json`**, the `name` `enabledPlugins` uses, not
+  the bucket's `manifest.json`'s, often a UUID. Exit 2, or an `unread`
+  line `could not be opened`: read that file, call the inventory partial.
+  Any other `unread` line: that source's servers don't load.
   `--plugin <name>` looks a plugin up in the marketplaces, for step 4.
 - **claude.ai connectors are in no file.** Read this session's own tool
   list for connector servers and report their tool families; their
@@ -201,10 +201,10 @@ report carries one line, though none of it is a fault (step 6):
 
 - **Its stage**: installed, cached and not installed, synced, or not
   fetched. **Then whether this session's own skill listing carries the
-  plugin's `<name>:` skills**, which the inventory names: a `false` is
-  what the CLI reads, not what a running session loaded. With
-  `code-review@synced` set `false`, a desktop session three hours after
-  the deploy still listed its `code-review:` skill, while
+  plugin's skills, each prefixed `<name>:`**, which the inventory names:
+  a `false` is what the CLI reads, not what a running session loaded.
+  With `code-review@synced` set `false`, a desktop session three hours
+  after the deploy still listed a skill prefixed `code-review:`, while
   `claude plugin list` on the same config directory printed it disabled
   (2.1.307, 2026-10-21).
 - **Whose decision**: an id the payload's `claude/settings.json` sets

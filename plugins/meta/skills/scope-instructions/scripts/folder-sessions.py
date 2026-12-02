@@ -505,28 +505,43 @@ def main(argv: list[str] | None = None) -> int:
     paths = Paths(root)
     asking = os.environ.get("CLAUDE_CODE_SESSION_ID")  # this audit's own Reads
     projects = [c / "projects" for c in config_dirs()]
-    transcripts = [p for c in projects for d in project_dirs(c, root)
-                   for p in sorted(d.glob("*.jsonl")) if p.stem != asking]
+    # <id>.orphaned-<timestamp>-<suffix>.jsonl is a copy Claude Code set aside,
+    # which would count its session twice
+    found = [p for c in projects for d in project_dirs(c, root)
+             for p in sorted(d.glob("*.jsonl")) if p.stem != asking and "." not in p.stem]
+    mtimes: dict[Path, float] = {}
+    for p in found:
+        try:
+            mtimes[p] = p.stat().st_mtime
+        except OSError:  # removed by the retention sweep since the glob
+            pass
+    transcripts = list(mtimes)
     if args.days is not None:
         cutoff = time.time() - args.days * 86400
-        transcripts = [p for p in transcripts if p.stat().st_mtime >= cutoff]
+        transcripts = [p for p in transcripts if mtimes[p] >= cutoff]
 
     sessions: list[Session] = []
     any_cwd = False
     oldest = None
     for path in transcripts:
         s = Session(path.stem)
-        parse(path, s, s.main, paths, main=True)
+        try:
+            parse(path, s, s.main, paths, main=True)
+        except OSError:  # removed by the retention sweep mid-run, or locked
+            continue
         any_cwd = any_cwd or bool(s.cwd)
         if not s.cwd or not paths.inside(s.cwd):
             continue
         if s.name.casefold().startswith("probe:") and not args.probes:
             continue
         for sub in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
-            parse(sub, s, s.sub, paths, main=False)
+            try:
+                parse(sub, s, s.sub, paths, main=False)
+            except OSError:  # as above: the session counts without that subagent
+                pass
         pin(s)
         sessions.append(s)
-        mtime = path.stat().st_mtime
+        mtime = mtimes[path]
         oldest = mtime if oldest is None else min(oldest, mtime)
 
     if transcripts and (not any_cwd or (sessions and not any(s.messages for s in sessions))):

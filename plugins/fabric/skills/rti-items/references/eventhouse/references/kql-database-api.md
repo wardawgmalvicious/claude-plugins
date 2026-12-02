@@ -37,13 +37,25 @@ Under Git integration the supported commands are a closed list: table
 *create-or-merge*; function, materialized view and ingestion mapping
 *create-or-alter*; table update policy and column encoding policy
 *alter*. **No drop and no rename appear anywhere in it**, so Git →
-portal is additive-only and a subtraction cannot be represented at all.
+portal is additive-only for the schema, where a subtraction cannot be
+represented at all.
 Make additive schema changes by Git sync and drops and renames live.
 Because sync executes `.create-merge`, a branch still carrying those
 lines for a table renamed away live recreates it as an empty table on
 the next sync: update the file after a live rename. Portal commits from
 a sandbox workspace can also shrink the file to that sandbox's tables:
 `data-items`, `references/git-serialization.md` § 2.
+
+**The embedded queryset is the exception: Git sync applies
+`EmbeddedRealTimeQueryset.json` whole**, so a scratch tab is removed by
+deleting its object from the file in Git and updating, with no portal
+step. An update bringing only that edit left `getDefinition` reading
+three tabs where it had read four, and re-ran the unchanged
+`DatabaseSchema.kql` with every view and function left as it was
+(observed 2026-12-02, one client estate); there, a tab removed in Git in
+September 2026 never came back in three later workspace commits. The
+reverse is unmeasured: a tab added live and never committed is likely
+lost when an update brings the item in.
 
 ## Creating one
 
@@ -69,8 +81,15 @@ carries all five examples; the spec's `examples/` holds the same.
 logicalId in Git, and `.platform`'s `logicalId` is all zeros live (each
 seen once, 2026-10-12; `rest-api` § Definition APIs). Normalize
 both before diffing a live database against its folder. A synced folder
-also holds `EmbeddedRealTimeQueryset.json`, which Learn's parts table
-does not list; whether `getDefinition` returns it is unmeasured.
+also holds `EmbeddedRealTimeQueryset.json`, the database's embedded
+queryset, and `getDefinition` returns it as a fourth part, which Learn's
+parts table leaves out: one call on a Git-synced database in a client
+estate (measured 2026-12-02, KQL Database definition). It decodes to
+the Git file's JSON, a `queryset` whose `querysetType` is `Embedded` and
+whose `tabs` each carry an `id`, `title`, `content` and `dataSourceId`,
+so read a database's tabs live that way. `updateDefinition` takes every
+part (`rest-api` § Definition APIs), so a REST update that leaves this
+one out likely loses the tabs: inferred, unmeasured.
 
 ## REST beyond the generic set
 
