@@ -50,6 +50,7 @@
       "category": "development",
       "skills": [
         "./skills/file-issue",
+        "./skills/group-issues",
         "./skills/lead-sessions",
         "./skills/report-backlog",
         "./skills/update-issue",
