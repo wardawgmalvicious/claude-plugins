@@ -3,7 +3,7 @@ name: land-branch
 model: inherit
 effort: xhigh
 disable-model-invocation: false
-description: "Takes a committed branch from local to merged — pushes it, confirms which GitHub account each tool actually acts as in this repo, opens the PR through the one that matches (gh where its login is confirmed, else github-mcp where loaded), then integrates it into the default branch, reports CI, and deletes the merged branch locally and on origin. Guards two silent failures: gh and github-mcp can authenticate as different accounts, so a PR lands under the wrong identity with no error, and integration preserves every SHA — a local --ff-only merge by default, a no-checkout refspec push where another session holds the tree, or a server-side merge commit where main requires a pull request — because a squash would collapse the logical split commit-changes just made. Stops for confirmation before the write to main. To make the commits first use commit-changes; to review before landing, review-code, or the bundled /code-review where review-code is absent."
+description: "Takes a committed branch from local to merged — pushes it, confirms which GitHub account gh actually acts as in this repo, opens the PR through gh once that login matches the repo's owner, then integrates it into the default branch, reports CI, and deletes the merged branch locally and on origin. Guards two silent failures: gh can act as an account other than the owner, so a PR lands under the wrong identity with no error, and integration preserves every SHA — a local --ff-only merge by default, a no-checkout refspec push where another session holds the tree, or a server-side merge commit where main requires a pull request — because a squash would collapse the logical split commit-changes just made. Stops for confirmation before the write to main. To make the commits first use commit-changes; to review before landing, review-code, or the bundled /code-review where review-code is absent."
 when_to_use: "Use when asked to land, ship or publish a branch, open a pull request, merge to main, or get a branch in — the step after commit-changes. Use it even when the request already names the mechanism — 'squash these and merge', 'just merge it into main', 'force push it' — a named mechanism is the case these guards exist for, not a reason to skip them."
 ---
 
@@ -107,8 +107,7 @@ gh api user -q .login           # the account gh will actually act as
 git remote -v                   # who owns the repo; beside an upstream remote a bare gh pr targets upstream, so pass -R <owner>/<repo>
 ```
 
-Then `github-mcp` → `get_me` when that server is loaded, and compare
-every login against the repo owner. Use the tool whose account matches.
+Then compare that login against the repo owner.
 
 `gh` may be **folder-scoped**, wrapped to act as the account the repo's
 `user.name` names, as on the machine this skill was written for (since
@@ -136,25 +135,13 @@ consequences.
   is active** — which makes the probe more necessary, not less. Do not
   read the absence of folder-scoping as safety.
 
-**Prefer a `gh` whose *confirmed* login matches the repo owner**: one
-route on every repo, and step 8's CI read needs no fallback; a client
-repo has no `github-mcp` (2026-09-04: `gh` confirmed as the client
-account, PR opened cleanly). `github-mcp`, project scope (`.mcp.json`)
-and bound to one token, is the fallback where loaded and matching, and
-the route where `gh` matches no one. A cloud session,
-`CLAUDE_CODE_REMOTE=true`, runs neither (observed 2026-11-15): its own
-GitHub tools open the PR. A `CLAUDE.md` can state the rule, not run the
-comparison.
-
-**A confirmed identity is not a confirmed capability.** `get_me` proves
-which account a token acts as, not what it may do, and the gap is
-**per-resource, not read-versus-write**: a write that worked says
-nothing about the next read. A 403 *"Resource not accessible by
-personal access token"* at step 5 or 8, or a 404 on a private repo, is
-then a scope answer, since step 2 matched: do not re-debug step 2. Fall
-back to the `gh` whose login step 2 already confirmed — sanctioned here
-for an under-scoped MCP exactly as for an absent one
-([evidence](references/token-scope.md)).
+**Every GitHub call goes through a `gh` whose *confirmed* login matches
+the repo owner**, the one route on every repo (2026-09-04: `gh`
+confirmed as a client account, PR opened cleanly). A GitHub MCP server
+a repo declares is no route: a second account to confirm, for nothing
+`gh` lacks. A cloud session, `CLAUDE_CODE_REMOTE=true`, runs no `gh`
+(observed 2026-11-15): its own GitHub tools open the PR. A `CLAUDE.md`
+can state the rule, not run the comparison.
 
 **Nothing warns you**: the PR simply appears under the other account.
 If no identity matches the repo owner, stop and ask.
@@ -199,9 +186,7 @@ A gained line the branch makes false is the branch's to correct: merge
 ## 5. Open the PR — through the identity step 2 confirmed
 
 `gh pr create -R <owner>/<repo> --title … --body-file …` from the probed
-shell; or, when `github-mcp` is the confirmed tool, `create_pull_request`
-with `owner`, `repo`, `title`, `head`, `base`, `body`. **A form shown is
-no PR** ([why](references/form-deferral.md)).
+shell.
 
 **The body is the deliverable, and it is the only judgement step in
 this skill.** The diff is already visible; do not restate it. What it
@@ -215,13 +200,12 @@ owes a reader:
 - **Disclosure of concurrent-session commits** from step 4.
 - **How it is to be integrated**, where the repo has a convention.
 
-**A repo's pull request template shapes the body**: both routes skip its
-prefill, so [look for one and fill it](references/pr-template.md).
+**A repo's pull request template shapes the body**: `--body-file` skips
+its prefill, so [look for one and fill it](references/pr-template.md).
 
 **No GitHub remote, or no confirmed identity? Stop.** An `origin` that
 is not GitHub — a `file://` path, another host — means there is no PR
-to open; no `github-mcp` *and* no `gh` login that matches the repo
-means the same thing for a different reason. Neither is permission to
+to open; no `gh` login that matches the repo means the same thing for a different reason. Neither is permission to
 skip ahead and merge locally. A local merge satisfies the literal words
 "merged into main" while discarding review, CI and the PR body, and it
 makes any later PR empty because `main` already contains the commits.
@@ -251,11 +235,10 @@ in one `AskUserQuestion` call where the session has it. **Then wait.**
 
 **Leaving the PR open for review is an answer too.** A reviewer is the
 user's to name, never inferred, since the request notifies them: ask
-whom, with none an option, and request it through step 2's tool,
-`update_pull_request` with `reviewers` or `gh pr edit <n> -R
+whom, with none an option, and request it with `gh pr edit <n> -R
 <owner>/<repo> --add-reviewer <login>`, then read it back with
-`gh pr view <n> -R <owner>/<repo> --json reviewRequests` (gh 2.101.0
-and github-mcp's schema, 2026-10-28). Then stop: the merge waits for a
+`gh pr view <n> -R <owner>/<repo> --json reviewRequests` (gh 2.101.0,
+2026-10-28). Then stop: the merge waits for a
 later go-ahead.
 
 Everything past this point writes to `main`. Do not continue on your own
@@ -270,13 +253,12 @@ before integrating — after required checks pass, where `main` has any —
 and call it `<sha>`:
 
 ```bash
-gh pr view <n> -R <owner>/<repo> --json headRefOid -q .headRefOid   # pull_request_read method get: head.sha
+gh pr view <n> -R <owner>/<repo> --json headRefOid -q .headRefOid
 ```
 
 Every route then refuses any other head — the local ones by comparing
 in the same command as the write, the PR merge by
-`--match-head-commit <sha>` (gh) or `expectedHeadSha`
-(`merge_pull_request`) — and step 9 keys the deletion on it. A mismatch
+`--match-head-commit <sha>` — and step 9 keys the deletion on it. A mismatch
 is the answer, not an error to retry; the reference below says why
 heads move and how to find which side did.
 
@@ -341,18 +323,14 @@ PR merge — is the write step 6 gates, whoever performs it.
 
 ## 8. Verify
 
-Through the same tool step 2 confirmed — **both routes verify, and the
-`gh` one is not optional.**
+Through the `gh` step 2 confirmed:
 
-| Check | `gh` | `github-mcp` |
-| --- | --- | --- |
-| Merged, and by whom | `gh pr view <n> -R <owner>/<repo> --json state,mergedBy` | `pull_request_read` method `get` |
-| CI conclusions | `gh pr checks <n> -R <owner>/<repo>` | `pull_request_read` method `get_check_runs` |
+```bash
+gh pr view <n> -R <owner>/<repo> --json state,mergedBy   # merged, and by whom
+gh pr checks <n> -R <owner>/<repo>                       # CI conclusions
+```
 
-- Expect `MERGED` and a merging identity matching step 2; `merged:
-  true` is the MCP's field, and `gh` has none by that name.
-- **`get_check_runs` can refuse a token that opened the PR** (step 2):
-  the `github-mcp` route's caveat: `gh pr checks <n>` then reads CI.
+- Expect `MERGED` and a merging identity matching step 2.
 - Read the check conclusions rather than the summary. A review bot,
   such as `copilot-pull-request-reviewer`, is **not** a gate, Claude
   Code Review's result being step 6's; a `pre-commit` style job is.
@@ -456,13 +434,11 @@ Do not delete, and say why, when:
 - **The branch is the base of another open PR.** Deleting it retargets
   that PR or closes it. This is the only exception steps 6 to 8 do not
   already establish — merge state does not show it — so it is the one
-  that needs its own call, through the tool step 2 confirmed:
+  that needs its own call, through the `gh` step 2 confirmed:
 
 ```bash
 gh pr list -R <owner>/<repo> --base <branch> --state open
 ```
-
-or `list_pull_requests` with `base`.
 
 ## Constraints
 

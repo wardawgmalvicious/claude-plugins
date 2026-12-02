@@ -1,6 +1,6 @@
 # A repo's own pull request template
 
-Both of step 5's routes pass a body, so GitHub prefills nothing, and a
+Step 5's `gh pr create` passes a body, so GitHub prefills nothing, and a
 repo's template goes unused unless the session reads it
 (`gh pr create --help`, 2026-11-02). Look for one:
 

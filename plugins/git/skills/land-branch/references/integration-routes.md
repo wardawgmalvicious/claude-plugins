@@ -90,8 +90,7 @@ find which side moved — `git log <sha>..<branch>` for the local branch,
 2.103.3 and a push after the pin, `--match-head-commit <old>` answered
 `GraphQL: Head branch was modified. Review and try the merge again.
 (mergePullRequest)`, exit 1, and the PR stayed open with `main` unmoved
-(2026-11-02). `expectedHeadSha` has been exercised once, in the pass
-direction (2026-09-22); its refusal is API-documented and not exercised.
+(2026-11-02).
 
 **A 5xx from the merge call is no failed merge**: a `gh pr merge` by
 the pull request row answered HTTP 502, exit non-zero, and the pull
@@ -106,10 +105,9 @@ gh pr view <n> -R <owner>/<repo> --json state,mergeCommit,mergedAt
 ## Why the PR route is not the async merge API
 
 **The route stays on `gh pr merge`, which GitHub no longer recommends and
-has not deprecated.** gh 2.103.3 calls GraphQL `mergePullRequest`, and
-`merge_pull_request` calls the synchronous REST endpoint (their source,
-read 2026-11-02). Both pages say "We recommend using the asynchronous
-merge" API, `PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge-async`,
+has not deprecated.** gh 2.103.3 calls GraphQL `mergePullRequest` (its
+source, read 2026-11-02). That mutation's page and the synchronous REST
+merge's both say "We recommend using the asynchronous merge" API, `PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge-async`,
 and neither gives an end date (read 2026-11-02).
 
 Moving would cost more than it buys here, by its docs; none of this has
@@ -118,12 +116,10 @@ been run:
 - **It returns before merging**: a 202 and a UUID, with rules not run at
   that stage and a result kept 24 hours. Step 8's read right after the
   merge would become a poll.
-- **No tool wraps it.** It would be `gh api -X PUT`, and the MCP route
-  would go.
+- **No tool wraps it.** It would be `gh api -X PUT`.
 - **What it adds goes unused**: stacks, below, and queueing, which
   `gh pr merge` already does where a branch requires a merge queue, by its
-  help. The sync endpoint's page says it does not support a queue, so on
-  such a branch `merge_pull_request` is not the route.
+  help.
 
 **Reopen this** on a gh release that calls `merge-async`, or a deprecation
 notice for either route.
@@ -285,10 +281,9 @@ exactly one revision and fails `fatal: Needed a single revision`, exit
 128 — run twice in one landing before the error was read rather than
 retried (2026-09-22; reproduced 2026-09-23, git 2.55).
 
-**The two routes do not share a field name**: `merged: true` is the
-MCP's, and `gh pr view <n> --json merged` answers *"Unknown JSON field:
-merged"*. `state` (`MERGED`), `mergedAt` and `mergedBy` are `gh`'s
-(confirmed against `gh pr view --json`, 2026-09-16).
+**`gh` has no `merged` field**: `gh pr view <n> --json merged` answers
+*"Unknown JSON field: merged"*. `state` (`MERGED`), `mergedAt` and
+`mergedBy` are its fields (confirmed against `gh pr view --json`, 2026-09-16).
 
 ### Reading CI
 
@@ -494,8 +489,7 @@ correctly gets followed loosely.
    heard the cost yet, so it is not yet a reaffirmation. One round.
 3. **Record it in the PR body**, so the history explains its own shape.
 4. **Carry the message over.** Pass the title and body `commit-changes`
-   wrote — `--subject` and `--body` (gh), `commit_title` and
-   `commit_message` (`merge_pull_request`) — rather than the server's
+   wrote, by `--subject` and `--body`, rather than the server's
    default, which a repo setting decides. Relayed from a 2026-09-22
    landing: the default replaced the body with a commit list.
 
@@ -542,12 +536,9 @@ reads it: an `identity-guard` hook, where installed, reads only the text
 a session sends. Relayed from
 a client repo, 2026-09-27: its two earlier merges through this route
 named the org, and the two landed that day with `--subject` did not.
-Pass it anyway, by the rule below:
-
-- `gh`: `--subject "Merge pull request #<n> from <branch>"` and
-  `--body "<PR title>"`
-- `merge_pull_request`: the same two as `commit_title` and
-  `commit_message`
+Pass it anyway, by the rule below, as
+`--subject "Merge pull request #<n> from <branch>"` and
+`--body "<PR title>"`.
 
 A repo's `merge_commit_title` set to `PR_TITLE` does it per repo, but
 that is a settings change, and the user's call. The rule is general:
