@@ -14,6 +14,13 @@ and operate an agent once it is live.
 - **Maintain a regression question bank.** When instructions change, re-run the bank and check for accuracy drift. [evaluation.md](evaluation.md) has two ways to run one.
 - **Use deployment pipelines** to promote agent changes through dev/test/prod.
 - **Establish operational oversight.** Monitor interactions via built-in diagnostics, set up logging and audit, and review instructions periodically as data or business rules change.
+  The Monitor hub's **Agents** page (preview) lists data agents beside
+  operations agents, with activity and health metrics and no opt-in, but
+  selecting a data agent only opens the item, which has no monitoring
+  view of its own
+  ([Learn](https://learn.microsoft.com/fabric/admin/monitoring-hub-agents),
+  read 2026-12-03). Tracing calls made from Microsoft Foundry:
+  [consumption-surfaces.md](consumption-surfaces.md).
 
 ## Key differences from Semantic Model AI Instructions
 

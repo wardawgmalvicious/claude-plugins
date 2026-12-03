@@ -22,7 +22,9 @@ The three highest-leverage entry points (concept, configurations, tenant setting
 - [Consume Fabric data agent from Microsoft Foundry Services (preview)](https://learn.microsoft.com/fabric/data-science/data-agent-foundry) — wiring the agent into an Azure AI Agent (Foundry). Workspace ID + artifact ID setup, On-Behalf-Of identity passthrough, both UI and SDK paths.
 - [Use the Microsoft Fabric data agent (Foundry — REST)](https://learn.microsoft.com/azure/foundry/agents/how-to/tools/fabric) — REST patterns for Foundry agent integration. Includes the troubleshooting table (artifact-ID errors, `unauthorized`, `configuration not found`, query timeout, empty results, etc.) — useful first stop when an integration breaks.
 - [Use the Microsoft Fabric data agent (Foundry classic — REST)](https://learn.microsoft.com/azure/foundry-classic/agents/how-to/tools-classic/fabric) — older Foundry-classic REST path with `2025-05-15-preview` API version. Reach for this only if you're on the classic Foundry surface.
+- [Observability for Fabric data agents in Microsoft Foundry (preview)](https://learn.microsoft.com/fabric/data-science/fabric-data-agent-foundry-observability) — traces and spans in the Foundry project's Application Insights, who can read them, and the default-on operational metadata tenant setting.
 
 ## Governance and tenant settings
 
 - [Fabric data agent tenant settings](https://learn.microsoft.com/fabric/data-science/data-agent-tenant-settings) — admin tenant switches (cross-geo processing/storing for AI), SKU and capacity prerequisites (F2+ or P1+), feature enablement. Check before assuming an agent will run in a given tenant or workspace region.
+- [Monitor agents in the Monitor hub (preview)](https://learn.microsoft.com/fabric/admin/monitoring-hub-agents) — the Agents page's list, filters and metrics for data agents and operations agents.
