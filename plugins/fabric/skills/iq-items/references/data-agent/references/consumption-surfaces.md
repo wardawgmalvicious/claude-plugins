@@ -54,6 +54,22 @@ Beyond in-product chat (GA), a published data agent can be consumed from several
   question.
 - **Copilot Studio tool — GA.** In a Copilot Studio agent built on the GitHub Copilot harness, add the **Fabric IQ Data MCP** tool, pick a published data agent from the OneLake catalog, write the description the orchestrator routes on, and set the auth mode: **User** or **Maker** (see [authentication.md](authentication.md)). Repeat per data agent.
 - **Copilot Studio connected agent / Azure AI Foundry (Agent Service) — preview.** The earlier path, adding the data agent from the **Agents** category as a connected agent. Identity passthrough (On-Behalf-Of); see [authentication.md](authentication.md). Foundry now connects through MCP.
+
+  **Tracing a Foundry agent's calls (preview, read 2026-12-03).** With
+  an Application Insights resource connected to the Foundry project, a
+  data agent added to a Foundry agent as a tool sends its logs and
+  traces there: an agent span for each request and a tool span for each
+  data source or tool it calls
+  ([observability page](https://learn.microsoft.com/fabric/data-science/fabric-data-agent-foundry-observability)).
+  The tenant setting **Fabric data agents can send operational metadata
+  for observability in Microsoft Foundry** is **on by default**. It
+  sends agent display names, data source names, reasoning step IDs and
+  conversation IDs, no prompts or responses, to a resource that "might
+  be located outside your tenant's geographic region, compliance
+  boundary, or national cloud instance". Reading them takes a read role
+  on that resource, such as Monitoring Reader; a Foundry project role
+  alone gives none.
+
 - ~~**Copilot in Power BI**~~ — **retired 2026-08-26.** Was: add the agent via **Add items for better results → Data agents**, or let Copilot search rank it alongside semantic models and reports. If you have an existing wiring here, it is gone; move it to one of the surfaces above. (The retirement was announced through the Fabric What's New / Fabric Updates blog; the Learn page that described the path is gone, its URL failing on 2026-11-09.)
 
 ## Learn pages
@@ -61,3 +77,4 @@ Beyond in-product chat (GA), a published data agent can be consumed from several
 - [Consume Fabric data agent in Microsoft Copilot](https://learn.microsoft.com/fabric/data-science/data-agent-microsoft-365-copilot)
 - [Data agent as Model Context Protocol server](https://learn.microsoft.com/fabric/data-science/data-agent-mcp-server)
 - [Add a Fabric data agent as a tool in Microsoft Copilot Studio](https://learn.microsoft.com/fabric/data-science/data-agent-microsoft-copilot-studio-tool)
+- [Observability for Fabric data agents in Microsoft Foundry](https://learn.microsoft.com/fabric/data-science/fabric-data-agent-foundry-observability)

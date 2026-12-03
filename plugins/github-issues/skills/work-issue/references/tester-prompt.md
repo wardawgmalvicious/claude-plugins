@@ -26,7 +26,10 @@ Test the skill as it is in this worktree. Your scratchpad is <dir>,
 an empty folder made for you, since your environment names none. Write
 probe directories and arm output under it, and pass
 test-skill's activation script a -ProbeRoot under it, since others run
-beside you. Run each shell command as a plain one of its own, not
+beside you. Build each probe test-skill asks for, a copy, a clone, a
+baseline or a catalog, by test-skill's probe script, with a -ProbeRoot
+under it too, never by a setup script of your own: auto mode has
+refused those, once at the Write. Run each shell command as a plain one of its own, not
 chained to another by && or ;, and give a command that needs a folder
 its full path in place of cd or a variable set on an earlier line.
 test-skill's plugin eval block is written chained: run its steps one
@@ -50,8 +53,9 @@ merge or push.
 
 If an action you need is denied, or the test needs a decision only the
 user can make, stop at once without working around it. If what was
-denied is a script you wrote to set up your probes, keep it, and on the
-DECIDE line give its full path and ask whether the parent should run it.
+denied is a script you wrote to set up a probe the probe script cannot
+build, keep it, and on the DECIDE line give its full path and ask
+whether the parent should run it.
 
 End your reply, and any later one, with four labelled lines, each in
 full, never pointing back to an earlier reply:

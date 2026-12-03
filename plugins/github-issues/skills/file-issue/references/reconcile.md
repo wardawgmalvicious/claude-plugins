@@ -117,10 +117,10 @@ nothing posted.
 
 **An open issue with no card gains one, and keeps its words**: it was
 filed by hand, or before the board or its Auto-add existed, so
-`set-card.py` refuses it as `not on board`, the read that picks this
-verb. One already on the board is `update-issue`'s, and a closed one
-takes a new issue that cites it; `file-issues.sh` prints `closed:` and
-leaves it.
+`set-card.py`'s read shows its `item` as `null`, which picks this verb,
+and a write refuses it as `not on board`. One already on the board is
+`update-issue`'s, and a closed one takes a new issue that cites it;
+`file-issues.sh` prints `closed:` and leaves it.
 
 - **Draft it from the issue**: read `gh issue view <n> --json
   title,body,labels,subIssuesSummary`, then write `<scratchpad>/file-issue/drafts/board-<n>.md`

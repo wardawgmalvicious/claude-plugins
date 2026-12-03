@@ -64,9 +64,18 @@ made in both.
 **Stop, before any write to any issue, on any of these:**
 
 - **Any `set-card.py` error**: no GitHub origin, no board carrying the
-  contract, an issue off the board. Its `acting_as` must be the account
-  `git config user.name` names; a `404` or `Could not resolve to a
-  Repository` from `gh` is that account check failing.
+  contract, no such issue, `Could not resolve to an Issue`. Its
+  `acting_as` must be the account `git config user.name` names; a `404`
+  or `Could not resolve to a Repository` from `gh` is that account
+  check failing.
+- **A card whose `item` reads `null`**, open or closed: it is off the
+  board, which the read prints at exit 0 and only a write refuses. Say
+  so and move nothing. An open one goes on by `file-issue`'s board
+  verb. A closed one's card was archived, by the contract's
+  Auto-archive 14 days after its last update, or never added: a reopen
+  of one closed as not planned is the user's, restoring the card from
+  the board's archive or reopening the issue by hand, and every other
+  move on it waits on that reopen or refuses as its section says.
 - **A mirror**: a non-null `mirrors` names a brief file that is still
   the source. Change that file's frontmatter instead, in a commit.
 - **A card In flight**: a session holds it, here or on another machine.
@@ -136,7 +145,8 @@ uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --status O
 **The old Reopen-when stays on the card**: `set-card.py` writes the field
 only with Deferred, and the view reads it only there. Say so.
 
-**From closed as not planned**, a drop undone:
+**From closed as not planned**, a drop undone, its card on the board,
+as step 2 stops on one off it:
 
 ```bash
 export GH_TOKEN="$(command gh auth token --user "$(git config user.name)")"
@@ -147,12 +157,7 @@ uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n>
 ```
 
 The board's Item reopened workflow sets Open (`provision-board`'s
-`references/board-contract.md`); the read confirms it. **A closed issue
-not updated in 14 days may be archived**, by the contract's Auto-archive,
-which `set-card.py` reads as off the board: say so, for the user to
-restore it from the board's archive.
-Whether Item reopened fires on an archived item is untested
-(2026-10-29).
+`references/board-contract.md`); the read confirms it.
 
 **Closed as completed refuses**: its work landed. New work on it is a
 new issue, `file-issue`'s.

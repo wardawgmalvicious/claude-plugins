@@ -38,7 +38,10 @@ reports:
 - its skills and commands as the listing names them, `<plugin>:<name>`,
   from the default skills/ and commands/ folders only.
 - its MCP and language servers: a server's type and its url or command,
-  its header and env keys, never their values. An LSP command is looked up
+  its header and env keys, never their values. Its marketplace entry's
+  servers count only where its folder holds no .claude-plugin/plugin.json,
+  as Claude Code applies them; beside one they are named unread, and with
+  no folder read they are listed with a note. An LSP command is looked up
   on this shell's PATH, which may not be the one Claude Code spawns from,
   and never run, so a file found says only that a file of that name is
   there. A rustup proxy is the case it can tell apart: rustup puts one in
@@ -245,19 +248,20 @@ TYPE_WORDS = {"int": "a number", "float": "a number", "bool": "true or false",
               "list": "a list", "str": "a string", "NoneType": "null"}
 
 
-def server_list(declared: object, folder: Path | None, default: str,
-                wrapper: str) -> tuple[dict, list[str]]:
+def server_list(declared: object, folder: Path | None, default: str, wrapper: str,
+                declared_by: str) -> tuple[dict, list[str]]:
     """A plugin's servers, merged in the order Claude Code loads them, and each source unread.
 
     Its default file at the plugin root first, then each shape the manifest declares, a path,
     an inline map or an array of either, a name declared later replacing an earlier one
-    (plugins/manifest-reference, read 2026-12-02). An MCP bundle, a .mcpb or .dxt path or URL,
-    is read only once installed, so it stands as one server named for itself. A source Claude
-    Code would not read is skipped and named, the rest still merged, as Claude Code loads the
-    plugin without only that file's servers: a declared path it refuses at load, one not
-    found, a file that does not parse and a shape of no known kind (errors § "Server file
-    path not read", read 2026-12-02). A file this script could not open or decode as UTF-8
-    says so apart, as Claude Code may read it.
+    (plugins/manifest-reference, read 2026-12-02). declared_by names that manifest in an
+    unread line, "the manifest's" or "the marketplace entry's", as describe() chose it. An MCP
+    bundle, a .mcpb or .dxt path or URL, is read only once installed, so it stands as one server
+    named for itself. A source Claude Code would not read is skipped and named, the rest still
+    merged, as Claude Code loads the plugin without only that file's servers: a declared path
+    it refuses at load, one not found, a file that does not parse and a shape of no known kind
+    (errors § "Server file path not read", read 2026-12-02). A file this script could not open
+    or decode as UTF-8 says so apart, as Claude Code may read it.
     """
     servers: dict = {}
     unread: list[str] = []
@@ -326,7 +330,7 @@ def server_list(declared: object, folder: Path | None, default: str,
     add(default, default, declared_path=False)
     for shape in declared if isinstance(declared, list) else [declared]:
         if shape is not None:
-            add(shape, f"the manifest's {wrapper}", declared_path=True)
+            add(shape, f"{declared_by} {wrapper}", declared_path=True)
     return servers, unread
 
 
@@ -386,12 +390,20 @@ def lsp_rows(servers: dict) -> list[dict]:
 
 
 def describe(p: Plugin, folder: Path | None, entry: dict | None) -> None:
-    """Fill in what a plugin declares, from its folder and its marketplace entry."""
-    manifest = {}
+    """Fill in what a plugin declares, from its folder and its marketplace entry.
+
+    The entry's servers stand in only where the folder holds no .claude-plugin/plugin.json:
+    with none, the entry is the manifest, and beside one Claude Code applies none of the
+    entry's mcpServers or lspServers (plugins/marketplace-reference § "How an entry combines
+    with plugin.json", read 2026-12-02), so those are named unread. With no folder on disk the
+    entry's are listed, and p.folder left None tells the report that no plugin.json was read.
+    """
+    manifest: dict | None = None  # None: no plugin.json read, so the entry is the manifest
     if folder is not None and folder.is_dir():
         p.folder = folder
         found = read_json(folder / ".claude-plugin" / "plugin.json", "plugin manifest")
-        manifest = found if isinstance(found, dict) else {}
+        if found is not None:
+            manifest = found if isinstance(found, dict) else {}
         p.skills = sorted({f"{p.name}:{d.name}" for d in dirs(folder / "skills")
                            if (d / "SKILL.md").is_file()}
                           | {f"{p.name}:{f.stem}" for f in (folder / "commands").glob("*.md")})
@@ -400,9 +412,16 @@ def describe(p: Plugin, folder: Path | None, entry: dict | None) -> None:
     # A server source that does not read is that plugin's finding, on its own row: Claude Code
     # drops only that source's servers, so the rest of the plugin and the inventory still print.
     for wrapper, default in (("mcpServers", ".mcp.json"), ("lspServers", ".lsp.json")):
-        found_servers[wrapper], unread = server_list(manifest.get(wrapper, entry.get(wrapper)),
-                                                     p.folder, default, wrapper)
+        if manifest is None:
+            declared, declared_by = entry.get(wrapper), "the marketplace entry's"
+        else:
+            declared, declared_by = manifest.get(wrapper), "the manifest's"
+        found_servers[wrapper], unread = server_list(declared, p.folder, default, wrapper,
+                                                     declared_by)
         p.unread += unread
+        if manifest is not None and entry.get(wrapper) is not None:
+            p.unread.append(f"the marketplace entry's {wrapper} do not apply beside "
+                            ".claude-plugin/plugin.json")
     p.servers = mcp_rows(found_servers["mcpServers"])
     p.lsp = lsp_rows(found_servers["lspServers"])
 
@@ -504,12 +523,18 @@ def lookup(name: str, markets: dict) -> list[dict]:
         hits.append({"plugin": p.plugin_id,
                      "source": source if isinstance(source, str) else (source or {}).get("source"),
                      "description": entry.get("description"),
+                     "read_from": str(p.folder) if p.folder else None,
                      "skills": p.skills, "mcp_servers": p.servers, "lsp_servers": p.lsp,
                      "servers_unread": p.unread})
     return hits
 
 
 def print_servers(p: Plugin) -> None:
+    if p.folder is None and (p.servers or p.lsp):
+        # Only the entry can give servers with no folder: no default file or plugin.json read.
+        print("    note      no plugin folder read, so these are its marketplace entry's "
+              "servers, which do not apply if the fetched plugin holds a "
+              ".claude-plugin/plugin.json")
     for s in p.servers:
         keys = [f"header keys {', '.join(s['header_keys'])}" if s["header_keys"] else "",
                 f"env keys {', '.join(s['env_keys'])}" if s["env_keys"] else "",
@@ -605,7 +630,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\n{name}: in no known marketplace's list")
         for hit in hits:
             p = Plugin(hit["plugin"], skills=hit["skills"], servers=hit["mcp_servers"],
-                       lsp=hit["lsp_servers"], unread=hit["servers_unread"])
+                       lsp=hit["lsp_servers"], unread=hit["servers_unread"],
+                       folder=Path(hit["read_from"]) if hit["read_from"] else None)
             print(f"\n{hit['plugin']}: listed, source {hit['source']}")
             if p.skills:
                 print("    skills    " + ", ".join(p.skills))
