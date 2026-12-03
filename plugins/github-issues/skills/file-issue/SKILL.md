@@ -214,7 +214,7 @@ either is made in both.
 
 - **An open issue on the subject** makes the item a fold, or a
   sub-issue where its part resolves on its own.
-- **An open issue `set-card.py` refuses as `not on board`** takes
+- **An open issue whose card reads `"item": null`**, off the board, takes
   **board**, so its card exists before any fold, and no second issue
   is filed beside it.
 - **One closed as completed** landed: new work there is a new issue
@@ -346,7 +346,23 @@ line: closing the duplicates, reopening an issue, moving a parent or
 replacing a card the board does not list, by the `hint:` lines, is the
 user's call. An `orphaned:` card is replaced only if a rerun, three
 minutes or more after filing, names it again, as the board's listing may
-lag. A refused board read's exit 1
+lag. After the replace, a rerun reads `found:` and exits 0 yet sets no
+field on a card it did not file, so the new card holds Status alone
+(observed 2026-12-02, 2.1.334): set the rest as the hint printed them,
+by `uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n>
+--priority P<n> --work-model <m> --work-effort <e>`, its `High`,
+`Medium` and `Low` being `P1`, `P2` and `P3`, and read it back.
+Leave out each field the hint printed `blank`, and `--priority` for
+`Urgent`, which it cannot write and the user sets on the board.
+**A Deferred card adds
+`--status Deferred --reopen-when "$(cat "<scratchpad>/file-issue/<n>.trigger")"`**,
+the hint's Reopen-when written to that file by Write first, never
+inline, where the shell expands a backtick: nothing else restores its
+trigger, and `set-card.py` takes one only beside that Status. **Where
+the hint printed `blank`, ask the user for the trigger** by one
+`AskUserQuestion`, proposing "When the user chooses to pick it up", and
+write their answer, never one invented.
+A refused board read's exit 1
 names its reset: rerun after it. Any other call that hits the limit
 fails with gh's own message. An `unlinked:` blocker gets its link once
 its own issue is filed and the script runs again. **A rerun files nothing twice.**

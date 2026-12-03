@@ -197,10 +197,16 @@ another with no comment (2026-10-29). So read both. **`update-issue` and
 the board and the account once for the run. **Stop on any of these:**
 
 - **Any `set-card.py` error**: no GitHub origin, no linked project
-  carrying the contract, an issue off the board. Its
+  carrying the contract, no such issue, `Could not resolve to an
+  Issue`. Its
   `acting_as` must be the account `git config user.name` names; a `404`
   or `Could not resolve to a Repository` from `gh` is that check
   failing.
+- **An open issue whose card's `item` reads `null`**: it is off the
+  board. The read prints it at exit 0, and only a write refuses, `#<n>
+  is not on board <b>`; `file-issue`'s board verb puts it on. A closed
+  one's reads `null` once archived, or if it was never on the board:
+  the next bullet's.
 - **A card whose `state` reads `CLOSED`**: the read prints it at exit 0,
   and only a write refuses, `error: #<n> is closed` (2026-11-01). **On
   the pull request route, one with its branch still here is a merge to
