@@ -3,9 +3,9 @@ name: lead-sessions
 model: inherit
 effort: xhigh
 disable-model-invocation: true  # typed only: a run spends usage and lands branches, so its description documents and never fires
-argument-hint: "[brief-stem | #issue | test | audit [days]]"
+argument-hint: "[<brief-stem | #issue> ... | test | audit [days]]"
 allowed-tools: Bash(git worktree list *) Bash(git status *) Bash(git log *) Bash(git rev-parse *) Bash(git rev-list *) Bash(git cat-file *) Bash(git show *) Bash(git merge-base *) Bash(git range-diff *) Bash(git diff *) Bash(git config --get-regexp *) Bash(claude agents *) Bash(gh issue view *) Read Grep Glob
-description: "Leads a repo's landings as the one session in its main checkout: lands every branch marked landReady, oldest first, its own workers' and those work-issue sessions hand it. Given a target it runs a handoff brief or board issue and its blockers, or a parent's open sub-issues; given test, a headless test-skill tester per due stale skill: up to four claude -p workers at once after one yes on a launch table, those sharing files in turn, an issue's card claimed first; given audit, a session per drift source due by age and upstream. Gates each run on its JSON result, skipping a stopped one's dependents. Each landing waits out other sessions in the main checkout, rebases, runs pre-commit, reviews what no one has, fast-forwards and deploys; a conflict, failed hook or critical finding goes back to its worker. Sweeps landed worktrees. Pushes only where a repo's landing names a pull request, merging on the user's yes if no review is needed; never fixes a worker's branch or decides a brief's needs. Typed only."
+description: "Leads a repo's landings as the one session in its main checkout: lands every branch marked landReady, oldest first, its own workers' and those work-issue sessions hand it. Given targets it runs each handoff brief or board issue and its blockers, or a parent's open sub-issues; given test, a headless test-skill tester per due stale skill: up to four claude -p workers at once after one yes on a launch table, those sharing files in turn, an issue's card claimed first; given audit, a session per drift source due by age and upstream. Gates each run on its JSON result, skipping a stopped one's dependents. Each landing waits out other sessions in the main checkout, rebases, runs pre-commit, reviews what no one has, fast-forwards and deploys; a conflict, failed hook or critical finding goes back to its worker. Sweeps landed worktrees. Pushes only where a repo's landing names a pull request, merging on the user's yes if no review is needed; never fixes a worker's branch or decides a brief's needs. Typed only."
 ---
 
 # Lead sessions
@@ -13,15 +13,16 @@ description: "Leads a repo's landings as the one session in its main checkout: l
 **This session is the coordinator, the lead that `work-issue` hands
 branches to**: the one session in the main checkout, and the only one
 that lands. It lands every branch marked ready from one queue, its own
-workers' and those `work-issue` sessions hand it. Given a **brief
-stem**, the filename less `.md`, or a board issue as `#12`, it also
-runs that brief and whatever blocks it, or a parent issue's open
-sub-issues, launching up to four workers at once, each in a fresh
-headless session. Given `test`, it retests the due stale skills, a
-headless tester each; given `audit`, it audits the due drift sources,
-a desktop or headless session each; bare, it only lands. The user
-stands by for the prompts the landings raise, all of which come to this
-session: that is where their attention goes instead of a session per brief.
+workers' and those `work-issue` sessions hand it. Given **targets**,
+each a **brief stem**, the filename less `.md`, or a board issue as
+`#12`, it also runs each brief and whatever blocks it, or a parent
+issue's open sub-issues, as one chain, launching up to four workers at
+once, each in a fresh headless session. Given `test`, it retests the
+due stale skills, a headless tester each; given `audit`, it audits the
+due drift sources, a desktop or headless session each; bare, it only
+lands. The user stands by for the prompts the landings raise, all of
+which come to this session: that is where their attention goes instead
+of a session per brief.
 
 **An issue is a brief kept on the repo's board** instead of in a file:
 its fields and labels stand for frontmatter, as
@@ -92,9 +93,13 @@ push. **A bullet that names a pull request** takes
 `pull-request-landing.md`'s § "Landing by pull request" at each step
 below that says so.
 
-**For an issue, read its card**, which checks the board and the account
-once for the run, and stop where `preflight.md`'s § "Reading the card
-and the issue" says; the worker reads the issue itself:
+**For each issue target, read its card**, which checks the board and
+the account, and stop where `preflight.md`'s § "Reading the card and
+the issue" says, **but with several targets a stop on one card**,
+`CLOSED`, a mirror, in flight, another's, off the board, `"item":
+null`, or missing, `Could not resolve to an Issue`, **skips that
+target alone**, in step 2's table, with why, and any other error
+stops the run; the worker reads the issue itself:
 
 ```bash
 uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n>
@@ -113,6 +118,10 @@ Read the target brief's frontmatter, then each brief its `blocked-by`
 names, recursively. Blockers run before what they block; within one
 level, `preflight.md`'s § "The ready order": `priority`, then the oldest
 `written`. The chain ends at the target.
+
+**Several targets make one chain**: each resolves as above, a brief
+two chains share runs once, blockers first, then the ready order, never
+the typed order; a skip skips what it blocks in any target's chain.
 
 **A parent as the target runs its open sub-issues**, which that
 section lists: each with its blockers, as any target's, blockers first,
@@ -143,7 +152,7 @@ this session merges it, else maybe days after its pull request opens,
 the merge a reviewer's. **A run does not wait for that**: what a
 blocker or a shared file holds back is parked, named in the report with
 the pull request it waits for, and a later run of this skill on the
-same target launches it once the merge reads there. Siblings that wait
+same targets launches it once the merge reads there. Siblings that wait
 on nothing still run. No test has run this (`pull-request-landing.md`).
 
 **An issue's worktree takes its subject, never its number**, by
@@ -438,7 +447,7 @@ asked per merge**, else leaves the pull request open, the mark unset.
 
 ## 7. Go on, and report
 
-With a target, each round re-reads the queue and launches what has
+With targets, each round re-reads the queue and launches what has
 become runnable, each worktree branching from the HEAD of its launch
 under `baseRef: head`, or from `origin/<default>` on the pull request
 route. **The run ends when nothing is left to run**:
@@ -468,7 +477,7 @@ by [references/export-offer.md](references/export-offer.md), read then.
   the cap the user named, one landing at a time, and stop a worker at
   its first failed gate.** Each brief costs what it does by hand, and
   four at once, the user's call of 2026-11-15, spend a usage
-  window four times as fast, so a run is bounded by its target and the
+  window four times as fast, so a run is bounded by its targets and the
   launch table's yes. A landing that fails bounces to its
   worker instead. A parent's sub-issues that touch different files
   gain nothing by waiting, and those that share one still run in turn.
