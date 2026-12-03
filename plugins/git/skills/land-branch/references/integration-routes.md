@@ -304,6 +304,21 @@ sits on `PATH` ahead of `gh.exe`. Where none did, in a client repo,
 the keyring's active account answered
 `Could not resolve to a Repository`, as a bad slug reads (2026-09-23).
 
+**gh's agent hint is no CI wait: keep `--watch`.** `gh pr create`,
+`gh pr view`, `gh run view`, `gh run watch` and `gh api` suggest
+`gh event listen` to an agent "instead of polling", and its check-suite
+event waits for less than `--watch` does: one event per suite as each
+completes, no all-checks event, none for a commit status set through
+the REST API, and a `403` for an account not let into the Event Streams
+preview (docs.github.com `using-github-event-streams`, read
+2026-12-02). A suite queued with no run under it sends nothing, as the
+`claude` app's did on two heads, so a `--count` taken from the suites
+listed waits out its `--timeout` and exits 8, its stdout holding only
+the suites that did complete: no verdict. The hint goes to stderr
+alone, so the URL `gh pr create` prints stays clean, and the one it
+printed named review and state events, neither of which says CI has
+finished (observed 2026-12-02, gh 2.106.0).
+
 ## Reading what `main` requires
 
 **Route on what `main` requires, never on whether a push is refused.**

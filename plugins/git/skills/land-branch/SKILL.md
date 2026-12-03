@@ -338,7 +338,9 @@ gh pr checks <n> -R <owner>/<repo>                       # CI conclusions
   at all exits 1 with only a stderr line to say so, which a run that
   drops stderr cannot report; wait by `--watch` under the Bash tool's
   `timeout` or `run_in_background`, never coreutils `timeout`, which
-  misses a `gh` wrapper ([both](references/integration-routes.md#reading-ci)).
+  misses a `gh` wrapper, nor a `gh event listen` gh's hints offer,
+  for a review or a close or for one check suite, never all checks
+  ([each](references/integration-routes.md#reading-ci)).
 - **Read `origin/main` against the pins, never HEAD**, which the refspec
   push and the PR merge leave on the branch:
 
