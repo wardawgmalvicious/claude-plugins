@@ -672,7 +672,7 @@ organization's IT, never this skill's.
 
 ```bash
 jq -e '[.enabledPlugins // {} | .[] | select(. == true)] | length > 0' .claude/settings.json   # exit 0: it enables a plugin
-jq -e '[.hooks.SessionStart[]?.hooks[]?.command | select(test("plugin-install-notice"))] | length > 0' .claude/settings.json   # exit 0: an entry runs it
+jq -e '[.hooks.SessionStart[]?.hooks[]?.command? // empty | strings | select(test("plugin-install-notice"))] | length > 0' .claude/settings.json   # exit 0: an entry runs it; a prompt, agent or http hook has no command, skipped
 test -f .claude/hooks/plugin-install-notice.sh; echo "exit=$?"
 ```
 

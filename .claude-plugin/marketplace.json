@@ -126,6 +126,14 @@
         "./skills/access",
         "./skills/log-analytics"
       ]
+    },
+    {
+      "name": "mcp",
+      "source": "./plugins/mcp",
+      "category": "development",
+      "skills": [
+        "./skills/remote-server"
+      ]
     }
   ]
 }

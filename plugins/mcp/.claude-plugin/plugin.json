@@ -1,0 +1,12 @@
+{
+  "name": "mcp",
+  "description": "Hosted MCP servers for Claude Code: build, test and deploy a remote server that claude.ai and Claude Code reach as a custom connector over Streamable HTTP with OAuth, from who issues the token and enforcement at the server to protocol-level tests and an organization connector's rollout.",
+  "author": {
+    "name": "wardawgmalvicious",
+    "url": "https://github.com/wardawgmalvicious"
+  },
+  "homepage": "https://github.com/wardawgmalvicious/claude-plugins",
+  "repository": "https://github.com/wardawgmalvicious/claude-plugins",
+  "license": "MIT",
+  "keywords": ["claude-code", "mcp", "mcp-server", "oauth", "streamable-http", "connectors"]
+}

@@ -1,0 +1,297 @@
+# Auth for a hosted MCP server
+
+Read from `SKILL.md` § 3, once the server's shape is chosen: a resource
+server behind an identity provider that issues tokens for it, or the
+server as its own authorization server in front of an upstream sign-in.
+Every section below but § 9 applies to the second; § 1 to § 3, § 7 to
+§ 9 and § 4's first two bullets to the first as well.
+
+**Two ways in sit outside OAuth** (claude.com, *Authentication for
+connectors*, read 2026-11-21):
+
+- **A static credential, `static_headers`, in beta for a limited set of
+  organizations**: an organization Owner enters an API key or bearer
+  token once when adding the connector, and Claude sends it as a request
+  header on every call from anyone in that organization. So it names the
+  organization, never a person: a tool that acts as the person needs
+  OAuth. `authorization`, `x-api-key` and `x-auth-token` work for every
+  connector, and any other header name needs approval from
+  `mcp-review@anthropic.com` before Owners can save it; never read it
+  from the URL. An Owner whose organization lacks the beta sees no
+  **Request headers** section when adding a connector.
+- **No authentication, `none`**: anyone with the URL is let in. To
+  leave some tools open and ask for sign-in on the rest, lazy
+  authentication answers a protected call with § 1's 401.
+
+## 1. Discovery
+
+- **Protected resource metadata is required**: "MCP servers MUST
+  implement the OAuth 2.0 Protected Resource Metadata ([RFC9728])
+  specification", found by one of `resource_metadata` in
+  `WWW-Authenticate` or the path-suffixed well-known URI
+  (`/.well-known/oauth-protected-resource/mcp` for `/mcp`), else the
+  root (MCP authorization, 2026-07-28, read 2026-11-16). Claude needs
+  the header on the 401 (claude.com, *Authentication*, read
+  2026-11-16), so send both.
+- **Its `authorization_servers` must list the issuer first**: "If you
+  list more than one, Claude uses the first entry and doesn't fall back
+  to later entries" (claude.com, *Authentication*, read 2026-11-16).
+- **Hosted Claude tries RFC 8414, then OpenID Connect discovery**:
+  `/.well-known/oauth-authorization-server`, then
+  `/.well-known/openid-configuration`, so a 404 on one is expected where
+  the other answers; most hosted identity providers, Entra among them,
+  serve only the second (claude.com, *Troubleshoot your connector*,
+  read 2026-11-21).
+- **An authorization server on another host is discovered from
+  Anthropic's egress range too**, so a WAF or CDN in front of the
+  identity provider must admit the range `deployment.md` § 1 names,
+  even when the MCP server is reachable (claude.com, *Authentication for
+  connectors* and *Troubleshoot your connector*, read 2026-11-21).
+- **The 401 must come from HTTP, before the MCP SDK runs**: a
+  `WWW-Authenticate` on a 200 is ignored, and a tool handler's answer
+  is always a 200 (claude.com, *Authentication* and *Lazy
+  authentication*, read 2026-11-16).
+- **Claude Code reads the resource metadata first**, then falls back to
+  RFC 8414 metadata at `/.well-known/oauth-authorization-server`; its
+  page names no OpenID Connect step, and `oauth.authServerMetadataUrl`
+  points it at another metadata URL. It treats a 401 or a 403 as needing
+  sign-in; for a server whose `Authorization` header is configured, in
+  `headers` or a `headersHelper`, one while connecting is reported as
+  failed instead, and one on a tool call flags the server in `/mcp`, a
+  `headersHelper` first re-run and the call retried once
+  (code.claude.com, *MCP*, read 2026-11-21). **Hosted Claude restarts
+  sign-in on a 403 only for step-up**, and shows any other 403 as a
+  terminal error: § 8.
+- **The metadata's `resource` is the public URL**, so a server behind a
+  proxy or on a custom domain is told its public URL; one client's
+  server takes it as a setting and its deploy checks the metadata
+  against it (observed 2026-11-13, SDK 1.32.1).
+- **With no readable resource metadata, Claude takes the MCP server's
+  origin as the authorization server**, so sign-in opens an `/authorize`
+  that does not exist on the MCP host and fails there, or the connection
+  fails as `Couldn't reach the MCP server` (claude.com, *Troubleshoot your
+  connector* and *Authentication for connectors*, read 2026-11-21).
+- **Claude caches discovery for about five minutes**: the resource
+  metadata and the authorization server metadata it points to, one entry
+  per URL shared by every user, staging and production apart. The first
+  authorization after the window that re-runs discovery picks up a
+  change for everyone, and a failed refresh serves the stale entry
+  (claude.com, *Lazy authentication for MCP servers*, read 2026-11-21).
+  So a changed `scopes_supported` or issuer reaches no one sooner.
+
+## 2. Client registration
+
+- **Claude uses CIMD only when both are advertised**: "Claude normally
+  selects CIMD only when your authorization server metadata advertises
+  both `"client_id_metadata_document_supported": true` and `"none"` in
+  `token_endpoint_auth_methods_supported`, and otherwise falls back to
+  DCR" (claude.com, *Authentication*, read 2026-11-16). The 2026-07-28
+  spec deprecates DCR for new implementations.
+- **DCR registers a client on every fresh connection** (same page), so
+  registrations need an expiry: one client's server drops a client
+  unused for 30 days (observed 2026-11-13, SDK 1.32.1).
+- **Admit only Claude's redirects.** Hosted apps: exactly
+  `https://claude.ai/api/mcp/auth_callback`. Claude Code: a loopback
+  redirect on any port, `http://localhost/callback` and
+  `http://127.0.0.1/callback` matched with the port ignored (claude.com,
+  *Authentication*, read 2026-11-16). One client's server refuses a
+  registration naming any other URI, `InvalidClientMetadataError`, and
+  also rejects a loopback URI carrying a username or password (observed
+  2026-11-13, SDK 1.32.1).
+- **No `client_credentials`**: Claude does not support a
+  machine-to-machine grant (claude.com, *Authentication*, read
+  2026-11-16).
+
+## 3. The authorization request
+
+- **PKCE S256 on every request**: Claude sends `code_challenge_method=S256`
+  (claude.com, *Authentication*), and a spec client "MUST refuse to
+  proceed" when `code_challenge_methods_supported` is absent from the
+  metadata (MCP authorization, security considerations; both read
+  2026-11-16).
+- **Claude asks for the 401's `scope`**, from its `WWW-Authenticate`,
+  else every scope in the resource metadata's `scopes_supported`, which
+  can make the consent over-broad, and adds `offline_access` where the
+  authorization server metadata lists it in `scopes_supported`, to get
+  a refresh token (claude.com, *Authentication for connectors* and *Lazy
+  authentication for MCP servers*, read 2026-11-21). Where the provider
+  issues a refresh token only for `offline_access`, leaving it out of
+  that list leaves Claude nothing to refresh with.
+- **`resource` names this server** in both the authorization and token
+  requests, as its canonical URI (MCP authorization, 2026-07-28, read
+  2026-11-16), whose form § 4 gives.
+- **2026-07-28 adds `iss`** to the authorization response, which a
+  client validates per RFC 9207 (same page).
+- **`/token` accepts form-encoded bodies**, and Claude waits 10 seconds
+  for discovery, registration and token endpoints, 30 for a refresh,
+  then fails the flow even if the server finishes later (claude.com,
+  *Authentication*, read 2026-11-16). An upstream exchange inside
+  `/token` spends from those 10 seconds.
+- **Toward the upstream, the server is a client of its own**, with its
+  own PKCE and `state`, its callback registered exactly as it sends it
+  (observed 2026-11-13, SDK 1.32.1).
+
+## 4. Tokens
+
+- **Check the audience**: "MCP servers MUST validate that access tokens
+  were issued specifically for them as the intended audience", and
+  "MUST NOT accept or transit any other tokens" (MCP authorization,
+  2026-07-28, read 2026-11-16). Claude sends `resource` as the
+  canonical MCP URL, path kept: lowercase scheme and host, no trailing
+  slash, fragment or default port. So compare `aud` with that canonical
+  value, not byte for byte with what the person typed (claude.com,
+  *Troubleshoot your connector*, read 2026-11-21). **That holds only
+  where the issuer puts `resource` in `aud`, as Entra can for a v1.0
+  token requested by the MCP URL: a v2.0 token carries the API's client
+  ID there.** So a server behind Entra allows the client ID and its
+  `api://` URI, and on v1.0 tokens the MCP URL as well, as § 9 says;
+  allowing the MCP URL alone, it refuses every v2.0 token and Claude
+  asks to reconnect after each call. In the SDK the check is
+  `requireBearerAuth`'s `expectedResource`, one `URL` compared with the
+  `resource` the verifier reports (SDK 1.32.1's `bearerAuth.d.ts`, read
+  2026-12-04), so it cannot hold that list or a bare client ID: behind
+  Entra the verifier checks `aud` against the list itself, and
+  `expectedResource` stays unset. Where the check relies on
+  `expectedResource`, in v2 with Express, `@modelcontextprotocol/express`
+  before 2.0.2 drops it, so nothing is compared: 2.0.2 passes it on and
+  needs `@modelcontextprotocol/server` 2.3.0 or later (npm,
+  `@modelcontextprotocol/express` 2.0.1's and 2.0.2's `dist/index.mjs`
+  and 2.0.2's `peerDependencies`, read 2026-12-04).
+- **No passthrough, either way**: the upstream token is "a separate
+  token, issued by the upstream authorization server" (same spec page).
+- **Store server tokens as hashes and upstream tokens sealed.** One
+  client's server mints random opaque tokens, keeps their SHA-256
+  hashes, seals upstream tokens with AES-256-GCM under a key from the
+  vault bound to the record's key, issues access tokens for 1 hour and
+  refresh tokens for 30 days, rotated on use; every token of a
+  connection dies with it, and revoking one revokes the upstream refresh
+  token too (observed 2026-11-13, SDK 1.32.1). Changing the sealing key
+  signs everyone out.
+- **Claude refreshes on a 401, and up to five minutes before the stored
+  expiry**, so the refresh endpoint answers a refresh token no longer
+  valid `invalid_grant`, per RFC 6749, never `invalid_request` or a code
+  of its own. The endpoint rotates refresh tokens for a public client, as
+  DCR registers Claude and CIMD normally does, returning the new one in
+  the response that voids the old (claude.com, *Authentication for
+  connectors*, read 2026-11-21): the rotation on use above is what the
+  spec asks of a public client.
+- **Claude Code, refused a stored token, refreshes, reconnects and
+  retries once**, flagging the server in `/mcp` only if that fails; with
+  no refresh token it connects once without a token, and a refused
+  refresh token raises a notice pointing at `/mcp` (code.claude.com,
+  *MCP*, read 2026-11-21).
+- **The store is shared**, since any instance serves any request:
+  registrations, pending authorizations (10 minutes), codes (1 minute,
+  single use) and connections, each with an expiry, in table storage
+  reached by managed identity; an in-memory store only for local runs
+  (observed 2026-11-13, SDK 1.32.1).
+- **A rolling upstream refresh token races between instances.** When
+  each refresh returns a new refresh token and spends the old, save the
+  new pair before using it, with a write conditional on the record's
+  ETag; the instance that loses re-reads for a few seconds and uses the
+  winner's, and only then ends the connection. Refresh within 5 minutes
+  of expiry and after an upstream 401, deduplicated per connection in
+  the process (observed 2026-11-13, SDK 1.32.1).
+- **Tell a refused grant from an outage**: a 400 or 401 from the
+  upstream token endpoint ends the sign-in, so the person reconnects;
+  an outage keeps it (observed 2026-11-13, SDK 1.32.1).
+
+## 5. The confused deputy
+
+**A proxy is open to it when all four hold**: it uses a static client
+ID with a third-party authorization server, lets MCP clients register
+dynamically, the third-party server sets a consent cookie, and the proxy
+has no per-client consent (MCP security best practices, read
+2026-11-16). Then "MCP proxy servers MUST implement per-client consent":
+keep a registry of approved `client_id` values per user and check it
+before starting the upstream flow, match `redirect_uri` exactly, and
+set `state` once, after consent (same page). Check whether the
+upstream's sign-in sets such a cookie before deciding a consent screen
+is moot.
+
+## 6. Rate limits
+
+**The v1 auth router rate-limits per IP by default**: authorize 100, and
+token and revoke 50 each, per 15 minutes, register 20 per hour, each
+switched off with `rateLimit: false` in its options (SDK `v1.x` source,
+`src/server/auth/handlers/`, read 2026-11-16). claude.ai reaches a
+server from a few shared addresses, so a per-IP limit throttles a whole
+organization as one client; one client's server turns all four off
+(observed 2026-11-13, SDK 1.32.1). The spec still asks servers to rate
+limit tool invocations (MCP, *Tools*, read 2026-11-16): key a limit
+by connection, not address.
+
+## 7. The SDK pieces
+
+| Piece | v1 (`@modelcontextprotocol/sdk`) | v2 (`@modelcontextprotocol/server`) |
+| --- | --- | --- |
+| Bearer gate | `requireBearerAuth` | `requireBearerAuth`, from `@modelcontextprotocol/express` or `/server` |
+| Resource metadata only | `mcpAuthMetadataRouter` | `mcpAuthMetadataRouter` |
+| Own authorization server | `mcpAuthRouter` over an `OAuthServerProvider` | frozen in `@modelcontextprotocol/server-legacy/auth` |
+| Proxy to another OAuth server | `ProxyOAuthServerProvider` | frozen, as above |
+
+Sources: SDK docs, *Authorization* (`main`), and the `v1.x` router's
+doc comment, which says to use `mcpAuthMetadataRouter` "if your MCP
+server is only a resource server" and that `mcpAuthRouter` "MUST be
+installed at the application root" (read 2026-11-16).
+
+## 8. Step-up: a missing scope is a 403
+
+**Hosted Claude re-authorizes on a 403 only with `WWW-Authenticate:
+Bearer error="insufficient_scope"`**, then retries the same call with
+the new token; any other 403 reaches the person as a terminal error
+(claude.com, *Lazy authentication for MCP servers*, read 2026-11-21).
+Send it from § 1's HTTP gate, as the 401, never inside a tool result.
+
+- **Name every scope still needed in the 403's `scope`**, not only the
+  missing one: Claude requests the union of that `scope` and the
+  discovery scope, the 401's `scope` or else the resource metadata's
+  `scopes_supported`, and scopes from an earlier step-up are not
+  reliably carried forward. A 403 with `insufficient_scope` and no
+  `scope` falls back to discovery's choice: the 401's `scope`, then the
+  resource metadata's `scopes_supported`, then the authorization server
+  metadata's (same page).
+- **In Claude Code the call fails instead**, `needs additional
+  permissions` naming the scope, and `/mcp` flags the server for
+  re-authentication; with `oauth.scopes` pinned, that requests the
+  pinned set, not the scope the server named, so the scope is added to
+  the pin first (code.claude.com, *MCP*, § "Restrict OAuth scopes", read
+  2026-11-21).
+
+## 9. Entra as the identity provider
+
+**Entra refuses Claude's token request, `AADSTS9010010`, sometimes
+shown as `invalid_target`, unless the MCP URL is an Application ID URI
+on the API's app registration**: `identifierUris` in the manifest, under
+Expose an API, matching the URL exactly, path included and no trailing
+slash, since Claude sends that URL as `resource`. The default
+`api://{client-id}` alone is not enough (claude.com, *Troubleshoot your
+connector*, read 2026-11-21). The page's steps, cited, not run here:
+
+1. **On a domain the tenant has not verified**, such as
+   `*.azurewebsites.net`, set the manifest's
+   `api.requestedAccessTokenVersion` to `2` before adding the URL (same
+   page). Where the tenant's identifier-URI policy is on, which
+   Microsoft enabled by default in some tenants, a v1.0 registration
+   refuses such a URI, `Failed to add identifier URI {uri}. All newly
+   added URIs must contain a tenant verified domain, tenant ID, or app
+   ID`, and a v2.0 one is exempt; with it off, an `https://` URI can
+   still need a verified domain (Learn, *Restrictions on identifier URIs
+   of Microsoft Entra applications*, read 2026-11-21).
+2. **That changes every caller's tokens for this API**: `iss` ends in
+   `/v2.0`, `aud` becomes the API's client ID and `upn` is absent by
+   default; while the URL stays registered, going back to v1.0 takes a
+   tenant administrator's exemption. Where a caller cannot take v2.0,
+   the page offers a registration for the MCP server alone, a custom
+   domain verified in the tenant, or the `aud` optional claim with
+   `use_guid`, which makes `aud` the API's client ID in every caller's
+   access token (claude.com, *Troubleshoot your connector*, read
+   2026-11-21).
+3. **Add the MCP URL** under Expose an API as another Application ID URI
+   (same page).
+4. **Where the server checks the audience**, as App Service
+   Authentication does, its **Allowed token audiences**, not Allowed
+   client applications, take the API's client ID and its `api://` URI,
+   and on v1.0 tokens the MCP URL as well (same page).
+5. **With the client and the API registered apart**, the client holds an
+   admin-consented permission for the API's scope (same page).

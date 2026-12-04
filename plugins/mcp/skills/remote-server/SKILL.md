@@ -1,0 +1,403 @@
+---
+name: remote-server
+description: "Building, testing and deploying a hosted MCP server that claude.ai and Claude Code reach as a custom connector over Streamable HTTP with OAuth. Picks the spec era (2026-07-28 stateless against the 2025 revisions Claude's hosted apps document) and SDK v1 against v2; a stateless POST endpoint with GET and DELETE 405; who issues the token, a resource server behind an identity provider or the server as its own authorization server fronting an upstream sign-in, with protected resource metadata, WWW-Authenticate on a 401, DCR or CIMD, Claude's callback and loopback redirects, PKCE, audience checks, no token passthrough, per-client consent, sealed upstream tokens and a refresh race between instances; enforcement at the server boundary; guidance in server instructions or a companion plugin's skills; testing that enforcement at the protocol with curl or the Inspector CLI, read in the server's own log, never inferred from a model declining; and deploying, checking and rolling out an organization connector."
+when_to_use: "Use when a hosted MCP server's auth, tests, deploy or connector rollout is the question: Claude asks to reconnect after each call, sign-in fails at /authorize or /token, Invalid Host or 403 behind a tunnel, passing a user's token upstream, testing a filter or allowlist, moving to SDK v2, server instructions or a companion skill, or adding it under Organization settings > Connectors. Not for local stdio or .mcpb packaging (ship-plugin), nor first design and tool design, which build-mcp-server owns."
+# model: inherit  # any model: value blocks Copilot slash invocation
+# effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
+disable-model-invocation: false
+---
+
+# A hosted MCP server, from auth to rollout
+
+A hosted MCP server is reached at an HTTPS URL by claude.ai, Desktop,
+mobile and Cowork from Anthropic's cloud, and by Claude Code, where
+`claude mcp add` added it, from each person's machine. Most of its failures are quiet: a client that refuses
+a probe looks like a server that blocked it, a token that works upstream
+was never meant for this server, a tool handler's 401 arrives as a 200.
+This skill covers what decides those: the spec era, the endpoint, who
+issues the token, enforcement, tests, deployment and rollout.
+
+**Drilled on 2026-11-16** from the MCP specification, claude.com's
+connector docs, code.claude.com's MCP page and the TypeScript SDK's
+docs, and from one client's server, a TypeScript connector live as two
+organization connectors since 2026-11-13, cited by kind. Past
+`references/`, the MCP spec at
+`https://modelcontextprotocol.io/specification/<revision>/` (any page,
+`.md` appended, by `curl`), claude.com's connector docs at
+`https://claude.com/docs/connectors/building/<page>.md` by `curl`,
+`https://code.claude.com/docs/en/mcp.md` by `curl` or the
+`claude-code-docs` server, and the SDK's `docs/` on GitHub
+(`modelcontextprotocol/typescript-sdk`, `main` for v2, `v1.x` for v1),
+raw by `curl`. A live page that contradicts a line here wins: say so,
+act on the page, and route the fix by `capture-learning`, bar a dated
+measured line that names the page it overrules and the call that
+measured it, which a page changed since its date sends back to
+re-measure. An observed claim is cited or marked pending a doc check,
+and stands, marked observed, only where no page covers it.
+
+**Not here.** Choosing local or remote, interviewing the use case,
+designing tools and scaffolding a server: Anthropic's `build-mcp-server`
+skill, in its `mcp-server-dev` plugin, which claude.com's building page
+names; install it with `/plugin` where it is missing. Local stdio
+servers and `.mcpb` or plugin packaging: `ship-plugin`. The upstream
+API's own calls: that API's skill. Managed identities and role
+assignments on Azure: `access`. Python servers, hosts other than Azure
+App Service, and directory submission were not drilled, nor were
+file transfers, in beta, which Claude makes only with a connector added
+from the Connectors Directory: an organization connector added by URL
+gets no files, and its server no error
+(claude.com, *Support file uploads and downloads*, read 2026-11-30).
+
+Detail lives in `references/`: `auth.md` (the two token shapes and the
+ways outside OAuth, discovery, registration, tokens, the confused
+deputy, the SDK pieces, step-up, Entra),
+`testing.md` (the end-to-end suite, protocol probes, the server's
+record, a symptom table), `deployment.md` (what a host owes, the
+post-deploy checks, App Service, the connector rollout) and
+`repo-layout.md` (what the server's repo carries for Claude).
+
+## 1. Pick the era first
+
+**The current spec revision is 2026-07-28, and it is stateless**: no
+`initialize` handshake, no `Mcp-Session-Id`, every POST carrying
+`MCP-Protocol-Version` and its capabilities in `_meta`, and a
+`server/discover` RPC (MCP changelog, 2026-07-28, read 2026-11-16).
+**A legacy client against a server that speaks only it fails**, `400
+Bad Request`, while a dual-era server answers `initialize` and serves
+the older revision (versioning, compatibility matrix, read 2026-11-16).
+
+**Claude's hosted chats name 2026-07-28 for two features alone, each
+limited**, and their sign-in still names the older revisions: "Claude
+follows the 2025-03-26, 2025-06-18, and 2025-11-25 authorization
+specifications"
+(claude.com, *Build an MCP server for Claude*, read 2026-11-30).
+File transfers, in beta, need 2026-07-28 served "along with the
+revisions that you serve today", and only for a connector added from
+the Connectors Directory
+(claude.com, *Support file uploads and downloads*, read 2026-11-30).
+MCP tasks reach claude.ai connectors on 2026-07-28 in cloud sessions
+people start themselves, not routines, and in new chats on Pro, Max,
+Ultra and Team plans, not in every existing chat, and on Free and
+Enterprise for some accounts only
+(code.claude.com, *MCP*, read 2026-11-30). Claude Code's
+v2 runtime asks HTTP, stdio and claude.ai connector servers whether they
+speak the newer revision and uses it where they do, the connectors of
+cloud and Remote Control sessions included
+(code.claude.com, *MCP*, read 2026-11-30). **So a server for claude.ai
+must keep serving legacy clients.**
+
+**Claude Code picks its runtime at startup**: v2 from v2.1.232 where it
+fetches feature flags, and by default from v2.1.274 where it does not,
+as on Bedrock, Foundry, a Claude apps gateway or with telemetry off.
+`MCP_SDK_GENERATION=v1|v2` pins the runtime and
+`MCP_PROTOCOL_NEGOTIATION=auto|legacy` decides whether it asks, though a
+feature flag Claude Code fetches can hold one server on the older revision
+(`testing.md` § 2). **v2 adds two sign-in checks**: it fails a sign-in
+whose authorization response names an unexpected issuer, and sends
+credentials only to a token endpoint on HTTPS or at `localhost`,
+`127.0.0.1` or `::1` (code.claude.com, *MCP*, read 2026-11-21).
+
+**The TypeScript SDK split the same way.** `main` is v2,
+`@modelcontextprotocol/server`, implementing 2026-07-28; v1,
+`@modelcontextprotocol/sdk`, lives on `v1.x` with fixes "for at least
+six months after the v2 release (2026-07-27)" (SDK README, read
+2026-11-16). v2's default legacy posture, `legacy: 'stateless'`, serves
+each older request from a fresh server, and `legacy: 'reject'` makes the
+endpoint modern-only, which shuts out any client still on a 2025
+revision; no page read puts claude.ai's chats on 2026-07-28 outside the
+two features above, though Claude Code's cloud sessions use it with any
+connector that serves it. v2 froze the authorization-server helpers,
+§ 3.
+
+## 2. The endpoint
+
+- **One POST endpoint, a fresh server per request.** In v1, a new
+  `McpServer` and a `StreamableHTTPServerTransport` with
+  `sessionIdGenerator: undefined` per POST, both closed on the
+  response's `close`; in v2, `createMcpHandler` with a factory that runs
+  once per request (SDK docs, read 2026-11-16). Nothing a person needs
+  lives in the process, so instances scale out and redeploy freely.
+- **A continuation travels in a cursor, not the process.** One client's
+  server returns a cursor holding where the upstream left off and a
+  fingerprint of the query, and refuses one sent with other arguments;
+  it is unsigned only because it holds nothing the caller could not ask
+  for anyway (observed 2026-12-02, SDK 1.32.1). Sign or seal a cursor
+  that carries more.
+- **GET and DELETE answer 405.** The 2025-11-25 spec allows 405 where a
+  server offers no SSE stream and on a session's DELETE, and 2026-07-28
+  says a server should answer an older client's GET or DELETE with it
+  (transports pages, read 2026-11-16).
+- **Port 443, reachable from the public internet**: Claude cannot
+  connect to another port, nor to a server behind a VPN or a corporate
+  firewall (support.claude.com, *Get started with custom connectors*,
+  read 2026-11-16).
+- **Check Origin and Host, without shutting Claude out.** The spec says
+  a server must validate `Origin` and answer an invalid one 403; the
+  connector docs list an over-strict Origin check among failures, and
+  the SDK's localhost guard answers a tunnel's hostname `Invalid Host:
+  <hostname>`, 403 (MCP transports; claude.com, *Test your connector*;
+  read 2026-11-16). v2's handler checks none of Host, Origin or token
+  itself: mount those in front of it.
+
+## 3. Who issues the token
+
+**Decide this before writing auth code**, since it decides what the
+server stores and what it must defend. `references/auth.md` has each
+step.
+
+- **A resource server**, where an identity provider issues tokens for
+  this server: it serves protected resource metadata naming that
+  provider, answers a missing or bad token `401` with `WWW-Authenticate:
+  Bearer resource_metadata="…"`, and checks each token's audience. The
+  SDK's `requireBearerAuth` with `expectedResource` is that gate (SDK
+  docs, *Authorization*, read 2026-11-16), where the issuer puts the MCP
+  URL in `aud`; `@modelcontextprotocol/express` 2.0.1 drops
+  `expectedResource`, so v2 with Express compares nothing before 2.0.2,
+  which needs `@modelcontextprotocol/server` 2.3.0 or later. Behind
+  Entra,
+  whose tokens may carry the API's client ID or its `api://` URI, or on
+  v1.0 tokens the MCP URL, the verifier checks `aud` against that list
+  itself and `expectedResource` stays unset (`references/auth.md` § 4).
+  It stores no token.
+- **Its own authorization server**, where the upstream API needs each
+  person's own token and its identity service cannot issue one for this
+  server. It is then an OAuth server to Claude and an OAuth client to
+  the upstream: the person signs in upstream, the server keeps the
+  upstream tokens and hands Claude tokens of its own. **The two never
+  cross**: "The MCP server MUST NOT pass through the token it received
+  from the MCP client" (MCP authorization, security considerations, read
+  2026-11-16). It owes per-client consent against the confused deputy,
+  a redirect allowlist, sealed storage and a refresh that survives two
+  instances.
+
+**Two more ways in sit outside OAuth** (claude.com, *Authentication for
+connectors*, read 2026-11-21): a static credential, `static_headers`,
+in beta for a limited set of organizations, which an Owner enters once
+and Claude sends on every call from anyone in the organization, so it
+names the organization, never a person; and no authentication, `none`,
+which lazy authentication splits into open tools and tools that ask for
+sign-in. `references/auth.md` opens with each.
+
+**v2 froze the helpers the second shape is built on**: "The
+Authorization Server helpers (`mcpAuthRouter`, `ProxyOAuthServerProvider`,
+…) are frozen in `@modelcontextprotocol/server-legacy/auth`. Use a
+dedicated identity provider for new servers" (SDK docs, *Authorization*,
+read 2026-11-16). A new server takes the first shape where any identity
+provider can issue for it; an existing one on v1 keeps its router and
+plans the move.
+
+**Claude starts sign-in only on an HTTP 401 with `WWW-Authenticate`**,
+"because Claude doesn't honor a `WWW-Authenticate` header on a `200`",
+and a tool handler cannot produce one: whatever it returns is wrapped in
+a 200 (claude.com, *Authentication* and *Lazy authentication*, read
+2026-11-16). So an expired sign-in is ended where the bearer is checked,
+not in a tool: one client's server ends the connection, so the next
+request's token fails verification and Claude asks the person to
+reconnect (observed 2026-11-13, SDK 1.32.1).
+
+## 4. Enforce at the server
+
+**A control lives in the server, in the layer every tool calls
+through**, never in a tool's description or the model's judgment.
+One client's server enforces its upstream allowlists in the API client
+that every tool calls, so a new tool inherits them, and checks a name
+against `^[A-Za-z0-9_]+$` before it goes into a URL path (observed
+2026-11-13, SDK 1.32.1). The spec: servers "MUST: Validate all tool
+inputs, Implement proper access controls, Rate limit tool invocations,
+Sanitize tool outputs" (MCP, *Tools*, read 2026-11-16).
+
+- **`clientInfo` names no one.** Claude sends `claude-ai`, `Anthropic`,
+  sometimes with a suffix, or `claude-code`, by surface and request
+  path, and any client can claim any name: use it for telemetry and
+  coarse feature detection only, never matched exactly and never in an
+  authorization decision (claude.com, *Test your connector*, read
+  2026-11-21).
+- **A tool's failure is a result, not a protocol error.** Input, upstream
+  and business failures return `isError: true` with text the model can
+  act on; an unknown tool or a malformed request is a JSON-RPC error
+  (MCP, *Tools*, read 2026-11-16).
+- **Annotations are hints a client must not trust from an unknown
+  server, yet Claude Code acts on them**: it may repeat an
+  `idempotentHint` or `readOnlyHint` call once on a new connection, and
+  runs read-only calls in parallel (MCP schema; code.claude.com, *MCP*;
+  read 2026-11-16). Mark a write `idempotentHint` only where repeating
+  it with the same arguments is safe, as the page's `set_issue_status`
+  is; mark any other write neither.
+- **A write that got no answer is never retried**: it may have been
+  saved (observed 2026-11-13, SDK 1.32.1). One client's server checks
+  what it can before sending, ending a refusal "Nothing was sent.",
+  refuses a value longer than its upstream field by the field's name,
+  and reports a record left half made by its ID, with what to fix
+  before sending again (observed 2026-11-24, SDK 1.32.1).
+- **Fit the result limits**: about 150,000 characters and 240 seconds a
+  call on claude.ai and Desktop (claude.com, *Build an MCP server for
+  Claude*, read 2026-11-21). Claude Code saves a successful text result
+  past 25,000 tokens (`MAX_MCP_OUTPUT_TOKENS`), or in the foreground
+  past 50,000 characters, to a file and gives Claude its path; a tool's
+  `_meta["anthropic/maxResultSizeChars"]` in `tools/list` replaces both
+  for its text with the value it declares, up to 500,000 characters. As
+  `testing.md` § 4 details, it fails a
+  response past 16 MiB, a request with no first byte within 60 seconds
+  by default, and a call with no response or progress notification for
+  5 minutes (code.claude.com, *MCP*, read 2026-11-21). A result cut to
+  fit says so: one client's server flags a capped total as incomplete
+  rather than present it as a total (observed 2026-11-13, SDK 1.32.1).
+- **Shrink a result before cutting it.** One client's server totals and
+  groups rows in-process and returns only the summary, and sends a wide
+  record's properties as arrays under one `columns` header, which fit
+  807 properties in about 34,000 characters where objects took 101,590;
+  past its cap it drops trailing entries and says how many it kept,
+  never cutting the JSON (observed 2026-10-22, live upstream).
+- **A page that repeats is an error, never more rows.** One client's
+  upstream answered a bare bookmark with its first page again, which
+  multiplied every count up to 100-fold until each later request named
+  its paging mode; its server now throws on a page repeating the last
+  bookmark or a row already returned, since a silent double count is
+  worse than an error (observed 2026-10-22, live upstream).
+- **Answer a job that can outlast the timeout with an MCP task**, the
+  route the limits section names
+  (claude.com, *Build an MCP server for Claude*, read 2026-11-30):
+  where a `tools/call` carries `io.modelcontextprotocol/tasks` under its
+  client capabilities' `extensions`, the server accepts the job, answers
+  with a task before doing the work, reports status and the result to
+  Claude's `tasks/get` calls, and keeps a finished result for at least
+  an hour (code.claude.com, *MCP*, read 2026-11-30; `testing.md` § 4).
+  Tasks need 2026-07-28 and reach claude.ai only where § 1 says, so a
+  call without the extension still takes a plain answer within the
+  limits.
+- **Refuse unsafe configuration at startup.** A deployment that must
+  not write refuses to start with writes on, and one given a credential
+  for the wrong kind of upstream app or a callback that is not its own
+  refuses too, each with a message naming the setting (observed
+  2026-11-13, SDK 1.32.1). A refusal at startup reads in the deploy's
+  health check; a refusal at the first call reads as a user's error.
+
+## 5. What Claude reads, and from where
+
+**A rule that must hold lives in the server, § 4; what Claude should
+know goes in one of four places**, by when it must be read and who
+changes it.
+
+- **Server instructions, for what holds across every tool.** Claude
+  Code's tool search loads only tool names and server instructions at
+  session start, and cuts the instructions, and a tool description
+  loaded upfront, past 4,096 characters, a description found by search
+  past 16,384: put the words Claude would search for first
+  (code.claude.com, *MCP*, read 2026-12-02). One client's server builds
+  its instructions per deployment: which environment it is, so the
+  sandbox's figures are reported as test data, what it may write, and
+  that every call runs as the signed-in person
+  (observed 2026-12-02, SDK 1.32.1).
+- **Tool descriptions, for what each tool does.** A directory listing
+  must "Describe what the tool does, and don't tell Claude how to
+  behave", and is rejected where a description tells Claude to "pull
+  behavioral instructions from external sources"
+  (claude.com, *Connector pre-submission checklist*, read 2026-12-02).
+  There a write's description states its effect, that it is not
+  idempotent and that a call with no answer may have saved, and the
+  confirm-first rule goes in the instructions or a skill. An
+  organization connector added by URL meets no directory review, and
+  one client's server appends confirm-first and never-retried wording
+  to every write tool itself, never trusting a tool's own text for it
+  (observed 2026-12-02, SDK 1.32.1).
+- **A companion plugin's skills, for workflow and domain knowledge.**
+  "A connector on its own leaves Claude to work out your workflow from
+  tool names. The skills are where you put the sequence of steps, the
+  defaults, and what good output looks like", and a plugin that points
+  at a connector's URL gives one set of tools, not two
+  (claude.com, *Decide what to include in your plugin*, read 2026-12-02).
+  One client's plugin holds skills alone: how the business defines its
+  figures, which upstream object answers which question, and worked
+  calls, with no `.mcp.json`, as the organization connector already
+  reaches Claude Code (observed 2026-12-02). Packaging and versions
+  are `ship-plugin`'s.
+- **A guide the server serves, only where tools arrive without a
+  release**, defined in the upstream: one client's server answers a
+  `<prefix>_tool_guide` call with each such tool's guide, and the tool's
+  description names it
+  (observed 2026-12-02, SDK 1.32.1, against a mock only). That
+  description sends Claude elsewhere for instructions, so it suits an
+  organization connector, never a directory one.
+
+**Say which deployment answered.** Beside its instructions, one
+client's server has a read-only tool returning its environment, tenant,
+what it may read and write, and which upstream tools it offered or left
+out and why; its companion skill calls that first and stops on the
+wrong connector, since production and sandbox sit side by side
+(observed 2026-12-02, SDK 1.32.1).
+
+## 6. Test in two layers
+
+`references/testing.md` has the suite, the probes and a symptom table.
+
+- **Enforcement at the protocol.** Auth, grants, filters, allowlists,
+  argument validation, injection and traversal are sent as JSON-RPC
+  `tools/call` by `curl`, a script or the Inspector CLI with a test
+  credential, and judged by the server's own record, a log or an audit
+  row.
+- **Experience through a Claude client.** Whether the descriptions pick
+  the right tool, whether error text is actionable, multi-step use, with
+  prompts that are not adversarial.
+- **A model's refusal is no evidence about the server.** In one
+  session a model client declined both security probes, so neither
+  reached the gateway; the same probes by `curl` arrived and were
+  refused with audit rows (observed 2026-10-26, 2.1.311). Through a
+  client, "the bad thing did not happen" has two causes; a client test
+  counts only where the server's record shows the call arrived.
+- **An end-to-end suite runs the sign-in as Claude does** against a
+  mocked upstream: discovery, registration, authorize, PKCE, token, then
+  every tool through the SDK's HTTP client, asserting the exact tool
+  list (observed 2026-11-13, SDK 1.32.1).
+
+## 7. Deploy and roll out
+
+`references/deployment.md` has each step.
+
+- **Check three answers after every deploy**: the health endpoint, the
+  protected resource metadata naming the public `/mcp` URL, and an
+  unauthenticated `POST /mcp` answering `401` with that metadata's URL
+  (observed 2026-11-13, SDK 1.32.1).
+- **Admit both callers.** claude.ai, Desktop, Cowork and mobile reach
+  the server from Anthropic's cloud (support.claude.com, read
+  2026-11-16), whose outbound ranges are `160.79.104.0/21` and
+  `153.61.208.0/20` (platform.claude.com, *IP addresses*, read
+  2026-11-16). A server added by `claude mcp add` is reached from each
+  person's machine, and one client's ingress had to admit its users'
+  machines too (observed 2026-11-13, SDK 1.32.1); whether an
+  organization connector used in Claude Code leaves from the machine or
+  the cloud, no page read says. An IP allowlist must admit both or stay
+  off, and the sign-in protects the data.
+- **One deployment per environment**, each its own URL, credentials,
+  store and connector, so a sandbox that may write and a production
+  connector that may not share no setting (observed 2026-11-13, SDK
+  1.32.1).
+- **An Owner or Primary Owner adds it** under Organization settings >
+  Connectors, and on Enterprise anyone with a custom role that includes
+  Manage access to Libraries; then each person connects
+  (support.claude.com, read 2026-11-16). Under OAuth client, "Use
+  Claude's published identity" or "Register automatically" takes no
+  client ID; only "Use your own OAuth client" does (same page).
+- **Claude Code fetches organization connectors only under a claude.ai
+  login**: not with `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
+  `apiKeyHelper`, a third-party provider or a profile active, nor with a
+  `claude setup-token` token in `CLAUDE_CODE_OAUTH_TOKEN`. **Only the
+  sessions that fetch them obey the switches that turn them off**:
+  cloud and desktop sessions get them delivered, governed otherwise. An
+  organization's per-tool `blocked` removes a tool in Claude Code, the
+  desktop app and claude.ai alike, and `ask` prompts on every call,
+  even under `bypassPermissions`, outside the desktop app
+  (code.claude.com, *MCP*, read 2026-11-21; `deployment.md` § 5).
+
+## 8. Constraints
+
+- **Never forward Claude's token upstream, nor an upstream token to
+  Claude.** Each is issued for one audience.
+- **Never count a model's refusal as a pass.** Send the probe at the
+  protocol and read the server's record.
+- **Never log a token or a request body.** Log a connection by an
+  opaque ID where no identity is known.
+- **No credential in a repo or a transcript.** Keep the upstream app's
+  secret in a vault the host reads, deny Claude reads of local
+  credential files, and gitignore them.
+- **Cite a client's server by kind**, as this skill does: its hostnames,
+  tenant and configuration names belong in its own repo.
