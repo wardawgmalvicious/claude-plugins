@@ -156,10 +156,11 @@ commits or an open PR's body (docs.github.com, read 2026-11-16):
 critical finding stops here**: list them and ask whether to fix them first.
 **Lower ones go to its `references/choosing-fixes.md` before the push**,
 which fixes the set it recommends unasked, then push; each as fixed or left,
-and an `unchecked` count, go in step 6's report. **Without it, run the bundled
-`/code-review`** on the range: push once its findings are in and the user
-rules on fixes, ending the turn for a background run, not for findings in it
-(observed 2026-11-21, 2.1.328). **Unreviewed code is not clean**: step 6 names it.
+and an `unchecked` count, go in step 6's report. **Without it, run the
+bundled `/code-review`** on the range: push once its findings are in and
+the user rules on fixes, ending the turn for a background run, not for
+findings in it (observed 2026-11-21, 2.1.328). **Unreviewed code is not
+clean**: step 6 names it.
 
 ```bash
 git push -u origin <branch>
@@ -205,12 +206,13 @@ its prefill, so [look for one and fill it](references/pr-template.md).
 
 **No GitHub remote, or no confirmed identity? Stop.** An `origin` that
 is not GitHub — a `file://` path, another host — means there is no PR
-to open; no `gh` login that matches the repo means the same thing for a different reason. Neither is permission to
-skip ahead and merge locally. A local merge satisfies the literal words
-"merged into main" while discarding review, CI and the PR body, and it
-makes any later PR empty because `main` already contains the commits.
-Report what is missing and let the user choose. Reaching for an
-*unconfirmed* `gh` is never the answer — step 2.
+to open; no `gh` login that matches the repo means the same thing for a
+different reason. Neither is permission to skip ahead and merge locally.
+A local merge satisfies the literal words "merged into main" while
+discarding review, CI and the PR body, and it makes any later PR empty
+because `main` already contains the commits. Report what is missing and
+let the user choose. Reaching for an *unconfirmed* `gh` is never the
+answer — step 2.
 
 ## 6. Checkpoint — stop here
 
