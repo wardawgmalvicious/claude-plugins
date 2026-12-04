@@ -17,15 +17,19 @@ source repository in a file here.
 
 **The manifests are this repo's own, not the export's**: each
 `plugins/<name>/.claude-plugin/plugin.json` and its entry in
-`.claude-plugin/marketplace.json`. The export writes neither. It names
-a `plugin.json` key that holds behaviour, such as `dependencies`, in a
-`NOTE` where the source's differs, for the owner to carry here or
-decline, and never compares the identity and listing keys: `name`,
-`version`, `description`, `author`, `homepage`, `repository`, `license`
-and `keywords`. So on each export's pull request, check by hand that
-each plugin's `description` and `keywords` still cover what its skills
-now do, and fix them here. Read as exported content, a manifest stays
-stale, as azure-core's description was left after PR #23 (2026-12-04).
+`.claude-plugin/marketplace.json`. The export writes neither. It
+compares the two only for a plugin whose hooks, agents, scripts or
+README it ships and whose source keeps a `plugin.json`: there it names
+a key that holds behaviour, such as `dependencies`, in a `NOTE` where
+the source's differs, for the owner to carry here or decline. It never
+compares the identity and listing keys: `name`, `version`,
+`description`, `author`, `homepage`, `repository`, `license` and
+`keywords`. So on each export's pull request, check by hand that each
+plugin's `description` and `keywords` still cover what its skills now
+do, and, for a plugin it did not compare, that its `dependencies` still
+name every plugin its skills call; fix them here. Read as exported
+content, a manifest stays stale, as azure-core's description was left
+after PR #23 (2026-12-04).
 
 **Nothing carries a `version`**, neither a marketplace entry nor a
 `plugin.json`, so installs track commits. Each plugin entry should list
