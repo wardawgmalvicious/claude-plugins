@@ -15,6 +15,15 @@ here by hand: a fix belongs in the source, and a contributor's accepted
 pull request is ported back there by hand (`CONTRIBUTING.md`). Name no
 source repository in a file here.
 
+**The manifests are this repo's own, not the export's**: each
+`plugins/<name>/.claude-plugin/plugin.json` and its entry in
+`.claude-plugin/marketplace.json`. The export writes neither: it only
+reports each key whose value differs from the source's, for the owner
+to carry here or decline. So a stale description or keyword is fixed
+here by hand, in the export's pull request or one of its own. Read as
+exported content, a manifest stays stale, as azure-core's description
+was left after PR #23 (2026-12-04).
+
 **Nothing carries a `version`**, neither a marketplace entry nor a
 `plugin.json`, so installs track commits. Each plugin entry should list
 its `skills` paths, which the second install route, `npx skills add`,
