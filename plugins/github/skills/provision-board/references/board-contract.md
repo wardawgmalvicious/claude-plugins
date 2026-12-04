@@ -22,10 +22,12 @@ acting account, and for any other account's takes `--template
 lookup), so a marked live board still reads as a board, and is no
 template to the next `provision-board` run.
 
-**Another account's template must be readable by the acting one.** A
-private user project reads `Could not resolve to a ProjectV2 with the
-number <n>` to it; made public for the copy, it copied with read access
-alone; collaborator access was not tried (2026-10-30).
+**Another account's template must be one the acting account can
+copy.** A private user project reads `Could not resolve to a ProjectV2
+with the number <n>` to it; made public for the copy, it copied with read
+access alone (2026-10-30). A role granted on a private user project was
+not tried; on an organization's, Read did not copy it and Write did
+(below, 2026-12-03).
 
 **What a copy keeps**, in GitHub's words: "the same views, custom
 fields, draft issues and associated field values", and "configured
@@ -61,14 +63,31 @@ GraphQL. A marked project lists under the organization's Templates as
 dialog**: it is a form that POSTs and creates a project (read in the DOM,
 2026-10-30).
 
-**An organization's template is Internal, base role Read**, so every
-member can find and copy it and only owners and admins change it (the
-user's standard, 2026-10-30). A copy within the organization came
+**An organization's template is Internal, base role Read, with Write
+for whoever provisions boards**, a member or a team: every member can
+find it, and only those holding Write or Admin, owners included, can
+copy or change it (the user's standard, 2026-10-30, its Write
+2026-12-03). **Read does not
+copy it**: a member given Read could not copy it by `provision-board`,
+and copied it once given Write (the user's report, 2026-12-03). The
+error the copy gave with Read was not kept, and whether the "Create a
+project" dialog copies it with Read was not tried. GitHub's roles page
+says Read "can view the project" and Write "can view and edit" it.
+"Managing project templates in your organization" asks "write or admin
+permissions" for its Copy as template, a copy it also marks, and no page
+read names the role Make a copy or `gh project copy` needs
+(docs.github.com, read 2026-12-03). A copy within the organization came
 Internal, so its visibility needs no step, though GraphQL reads only
 `public: false` and the Templates list's "Private template" is that
 list's label, read on the marked board. It came with base role Write.
 Set that in the UI: the project's **Settings**, **Manage access**,
-**Base role**, **Read**.
+**Base role**, **Read**. **Grant Write** to each member or team that
+provisions there too, under **Invite collaborators**, role **Write**,
+**Invite**, which a project's admin can do (docs.github.com, read
+2026-12-03), or by GraphQL's `updateProjectV2Collaborators`, a
+collaborator's `userId` or `teamId` with `role: WRITER` (schema, read
+2026-12-03), a mutation not yet sent. No `ProjectV2` field lists its
+collaborators.
 
 ## Fields
 
@@ -385,9 +404,11 @@ The token needs the `project` scope for any write, `read:project` for a
 read (docs.github.com, 2026-10-27). An organization's owners can turn
 projects off there, after which "it won't be possible to create new
 projects at the organization level"; whether members may create projects
-otherwise is stated on none of the pages read, and whether a member who
-is no owner can, or sees a marked template, is untested, needing a member
-account (2026-10-30). On one Enterprise organization, the `project` scope
+otherwise is stated on none of the pages read (2026-10-30). In one
+organization a member who is no owner made a board by `provision-board`'s
+copy once given Write on the template (the user's report, 2026-12-03);
+whether one sees a marked template is untested. On one Enterprise
+organization, the `project` scope
 was all an owner's token needed for the copy, link, labels, mark, filing,
 claim and close, with no single sign-on prompt; whether it enforces SAML
 was not read (2026-10-30). **Where it does, a token not yet authorized reads

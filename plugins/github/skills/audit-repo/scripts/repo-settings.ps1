@@ -490,7 +490,8 @@ function Read-Snapshot {
 # Every refusal here comes before the first gh call, so it costs nothing and
 # this script's suite proves it offline.
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-    throw 'gh not found on PATH. hint: winget install GitHub.cli'
+    # --scope user: without it winget picks the machine-wide installer, which needs admin.
+    throw 'gh not found on PATH. hint: winget install --id GitHub.cli --exact --scope user'
 }
 # The clone the working directory is in, never this file's: see the header.
 $workingDir = (Get-Location -PSProvider FileSystem).ProviderPath

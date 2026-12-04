@@ -21,7 +21,8 @@ Past `references/`, docs.github.com by its search,
 `curl -s 'https://docs.github.com/api/search/v1?query=<q>&language=en&client_name=x'`
 (no `client_name`: 400), then a hit's body,
 `curl -s 'https://docs.github.com/api/article/body?pathname=<hit url>'`,
-and code.claude.com by `curl -s` of its page plus `.md`. A live page
+code.claude.com by `curl -s` of its page plus `.md`, and Microsoft Learn,
+for `pwsh`'s install, by the `microsoft-learn-mcp` server. A live page
 that contradicts a line here wins: say so, act on the page, and route
 the fix by `capture-learning`, bar a dated measured line that names the
 page it overrules and the call that measured it, which a page changed since
@@ -39,6 +40,34 @@ one is asking for an outward action: confirm it on its own, run it, and
 rerun the audit. **Files land only in the repo the session runs in**, a
 card and a scaffold included, and in that repo's inbox directory; never
 in this skill's own repo or another.
+
+## Before step 1: `pwsh`
+
+**All three scripts below run under PowerShell 7, `pwsh`**:
+`going-public.ps1`, `audit-repo.ps1` and `repo-settings.ps1`. Windows
+PowerShell 5.1, `powershell`, is not it. So before anything else, look
+for it, by `command -v pwsh` in the Bash tool or `Get-Command pwsh` in
+the PowerShell tool. **Where neither finds it, stop**, run nothing
+below, and give the user the install line for Windows, from a terminal
+outside Claude Code:
+
+```powershell
+winget install --id Microsoft.PowerShell --exact --source winget --installer-type msix
+```
+
+It needs no admin: from 7.7.0 there is no MSI, and winget installs
+PowerShell only as MSIX, which is installed for one user (Learn,
+"Install PowerShell 7 on Windows", read 2026-12-03). Where policy
+blocks MSIX, that page's ZIP package is the other route, which any user
+can deploy (Learn, "Migrating from Windows PowerShell 5.1 to PowerShell
+7", read 2026-12-03). Both of Claude Code's shells found such an
+install by its alias under the user's `WindowsApps` folder (observed
+2026-12-03, Claude Code 2.1.336, pwsh 7.7.0). Look again after the
+install; where it is still missing, restart Claude Code and the app or
+terminal it was started from. On macOS or Linux, give Learn's "Install
+PowerShell" page for the OS instead. Without `pwsh` the run fails at
+its first script, `pwsh: command not found` in Bash, or `The term
+'pwsh' is not recognized` in PowerShell.
 
 ## Before step 1: an instruction file
 
@@ -378,14 +407,17 @@ a handoff queue with its inbox directory, a
 beside a board, the workflow that closes its parents, a
 pre-commit baseline
 and the workflow that runs it, a settings snapshot, an instruction file, a licence, a pull request
-template, under `org-published` a CONTRIBUTING file and a code of
+template, where the repo's settings enable plugins a hook that names
+each one a clone has not installed, under `org-published` a CONTRIBUTING file and a code of
 conduct, and under either organization policy the Claude Code Action
 workflow, its credential chosen at the offer, and, where PR Steward
 watches the repo, its instructions file, whose offer says anyone who
 can merge there can write it.
 [references/scaffolds.md](references/scaffolds.md) says how to tell
 each is missing, what each writes and in what order; its templates are
-in `${CLAUDE_SKILL_DIR}/assets/scaffolds/`. **Under `releases`
+in `${CLAUDE_SKILL_DIR}/assets/scaffolds/`. **Read a piece's whole
+section there before offering it**, never a grep's few lines: some say
+what the user must hear before the yes. **Under `releases`
 the offers are four**: the guard ruleset, a licence (the source repo's),
 a README for downloaders and a `SECURITY.md`, by its § "A releases
 repo"; nothing else
@@ -397,8 +429,9 @@ type where the owner can hold a project, and the file queue only where
 it cannot or the user declines.
 
 **A repo's Claude Code hooks, permission rules, skills, MCP servers and
-`.claude/launch.json` are no scaffold here**: they are
-`audit-agent-setup`'s, which § 9 lists on a repo where sessions work.
+`.claude/launch.json` are no scaffold here**, bar that plugin-install
+notice, which sets up each clone as the pre-commit baseline does: they
+are `audit-agent-setup`'s, which § 9 lists on a repo where sessions work.
 
 ## 9. Next steps
 

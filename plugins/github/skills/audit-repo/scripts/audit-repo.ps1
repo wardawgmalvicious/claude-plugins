@@ -380,7 +380,8 @@ function Get-OriginRepo {
 
 #region Pre-flight
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-    Exit-Audit 'gh not found on PATH. hint: winget install GitHub.cli'
+    # --scope user: without it winget picks the machine-wide installer, which needs admin.
+    Exit-Audit 'gh not found on PATH. hint: winget install --id GitHub.cli --exact --scope user'
 }
 if (-not $Repo) {
     $workingDir = (Get-Location -PSProvider FileSystem).ProviderPath
