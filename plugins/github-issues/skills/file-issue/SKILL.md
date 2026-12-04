@@ -42,12 +42,14 @@ uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/handoff-status.py" . --no-inb
 jq -b '.repos[0].board' "<scratchpad>/file-issue.status.json"
 git config user.name   # the login below must equal this
 gh api user -q .login
-gh repo view --json nameWithOwner,defaultBranchRef -q '.nameWithOwner + " " + .defaultBranchRef.name'
+gh repo view --json nameWithOwner,defaultBranchRef,visibility -q '.nameWithOwner + " " + .defaultBranchRef.name + " " + .visibility'
 grep -c -E 'worktree lands (from the main checkout|by pull request)' .claude/rules/handoff-briefs.md   # 0, or no such file: no landing
 ```
 
 The board's number is its `number`, and its owner is the login after
-`users/` or `orgs/` in its `url`. **No block pins `GH_TOKEN`**: the
+`users/` or `orgs/` in its `url`. The repo's visibility, `PUBLIC`,
+`PRIVATE` or `INTERNAL`, decides step 5's denylist flag. **No block
+pins `GH_TOKEN`**: the
 Bash tool's `gh` is this machine's profile function, which picks the
 account by `git config user.name` (2026-11-03); `handoff-status.py`,
 `set-card.py` and `file-issues.sh` pin their own; and the login check
@@ -298,6 +300,7 @@ refuses a nested one.
 
 ```bash
 uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/scripts/brief-bodies.py" . <scratchpad>/file-issue/issues --blob https://github.com/<owner/name>/blob/<default-branch>/ --require-work --brief <scratchpad>/file-issue/drafts/<stem>.md
+# where step 1 read PRIVATE or INTERNAL, the same line ending --allow-no-denylist
 ```
 
 One `--brief` per new issue, sub-issue and board row, the brief file's
@@ -313,11 +316,27 @@ counted the same way, without `--require-work`, into
 `--brief` in the output folder exits 2, `a --brief sits in <out-dir>`.
 That output is never filed.
 
-- **Exit 0**: written and clean, or the repo is under an `exempt:` root
-  and not counted. Go on, once each `phrase label:` line it prints was
-  named under step 4's table: `file-issues.sh` makes that label with no
-  prompt, so one not named there, from a caller's table above all, is
-  asked first, by `AskUserQuestion`.
+**`--allow-no-denylist` goes on every run in a `PRIVATE` or `INTERNAL`
+repo, and on none in a `PUBLIC` one** (the user, 2026-12-03). So a
+missing list, or one with no term, stops filing only where anyone can
+read the issue; elsewhere the script counts nothing and says so, since
+a developer who works only in an organization's repos keeps no list by
+design. A list that exists is counted whatever the visibility. Before a
+private repo goes public, `audit-repo`'s going-public check, run on the
+user's word, reads its issues, comments, renamed titles and discussions
+against the denylist of the machine that runs it; with none there it
+warns that no part was scanned for a term.
+
+- **Exit 0**: written and clean, the repo under an `exempt:` root and
+  not counted, or, under the flag, no term to count. Go on, once each
+  `phrase label:` line it prints was named under step 4's table:
+  `file-issues.sh` makes that label with no prompt, so one not named
+  there, from a caller's table above all, is asked first, by
+  `AskUserQuestion`. **A `denylist:` line ending
+  `so no term was counted` is always asked**, in that same question,
+  with the repo's visibility: it printed after step 4's yes, and the
+  user's yes to it files unchecked. An `exempt:` root's line, ending
+  `so nothing was counted`, asks nothing.
 - **Exit 1**: a denylisted term, a value outside the board's options, a
   `work-` key missing or on a tracking parent, a `tracking` value other
   than `true`, a parent or blocker that names nothing, or a
@@ -325,8 +344,9 @@ That output is never filed.
   each on stderr by file. The count names the file, **never the term**:
   rewrite by kind and run it again. Nothing is filed meanwhile. A board
   row's hit is already on GitHub, so its reference says what to do.
-- **Exit 2**: no denylist to check against, or a usage error. Stop:
-  filing unchecked is the leak this check exists for.
+- **Exit 2**: no denylist to check against in a `PUBLIC` repo, or a
+  usage error. Stop: filing unchecked where anyone can read it is the
+  leak this check exists for.
 
 ## 6. Carry out each verb
 
@@ -362,6 +382,12 @@ trigger, and `set-card.py` takes one only beside that Status. **Where
 the hint printed `blank`, ask the user for the trigger** by one
 `AskUserQuestion`, proposing "When the user chooses to pick it up", and
 write their answer, never one invented.
+**A mirror is the exception**: while its brief file exists, its body
+opening `Filed from`, `set-card.py` refuses every write, exit 1,
+`#<n> mirrors <file>, which is the source until the cutover`, and this
+skill edits no mirror on GitHub. Print the hint's fields, ask the user
+to set them on the card in the board's view, and say the card holds
+Status alone until they do.
 A refused board read's exit 1
 names its reset: rerun after it. Any other call that hits the limit
 fails with gh's own message. An `unlinked:` blocker gets its link once
@@ -406,7 +432,8 @@ with a ledger records it there.
 - **Nothing is written before step 4's yes**, and `file-issues.sh` runs
   only after `brief-bodies.py` exited 0.
 - **No denylisted term reaches an issue**, a comment or a card, and the
-  check's output names none.
+  check's output names none. Nothing is filed unchecked in a public
+  repo, nor in another without the user's yes to the line saying so.
 - **As the account `git config user.name` names**, by step 1's login
   check, and a brief file from the main checkout alone.
 - **No bare `gh issue create`** in a repo with a board, and none in

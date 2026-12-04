@@ -90,9 +90,11 @@ payload until the repo's deploy line, `<deploy>`, runs.
 
 ## What stays out of reach
 
-- **`file-issue`**: `brief-bodies.py` exits 2 with no denylist, and stays
-  so, so nothing is filed unchecked (the user, 2026-11-01). `update-issue`
-  needs `set-card.py`.
+- **`file-issue`**: its step 1 runs `handoff-status.py`, GraphQL as
+  above. With no denylist it would stop in a public repo alone, so
+  nothing is filed there unchecked (the user, 2026-11-01); in a private
+  one, this repo included, it asks the user to file unchecked instead
+  (the user, 2026-12-03). `update-issue` needs `set-card.py`.
 - **The identity scan**: `identity-guard` prints `no denylist` and passes,
   as in CI, so nothing scans a commit or a pull request here for client
   names. The container holds this repo alone, so one arrives only if it is
