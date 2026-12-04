@@ -6,7 +6,8 @@ app's `AppRoleName`, which `summary` lists; `<utc-timestamp>` is an ISO
 8601 time ending `Z`. Each ran against Microsoft's demo workspace on
 2026-11-17 with demo values in its placeholders (observed 2026-11-17,
 azure-cli 2.90.0), whose tables are sparse: a template that returned rows
-there proved its columns, not its usefulness.
+there proved its columns, not its usefulness. `summary`, `around` and
+`operation` ran again in their current form on 2026-12-03.
 
 Pages behind the tables and columns, read 2026-11-17:
 [analyze-telemetry-data](https://learn.microsoft.com/azure/azure-functions/analyze-telemetry-data),
@@ -50,10 +51,42 @@ skill's step 1 finds that workspace for a classic one.
 ## summary
 
 Which apps and tables hold rows in the window; run it first to learn
-`<app>`.
+`<app>`. **`isfuzzy=true`, here and in `around` and `operation`, drops
+a table the workspace lacks**, where without it the whole union fails
+`Failed to resolve table expression`. The rows then arrive with a
+`PartialError` that **names each dropped table in an entry of its own,
+at `details[].innererror.message`**: `'union' operator: Failed to
+resolve table expression named '<table>'`, or, in a union of
+parenthesized legs, `'<operator>' operator: Failed to resolve table or
+column expression named '<table>'`, `<operator>` the leg's first. The
+entry's `message` is only "Something went wrong processing your query
+on the server.", and its `innererror.severityName` is `Warning`. A truncated
+result added its own entry beside it, `E_QUERY_RESULT_SET_TOO_LARGE`
+at `Error` (observed 2026-12-03, the demo workspace, truncation forced
+by `set truncationmaxrecords=5`).
+
+**A parenthesized leg can also vanish with no `error` at all**, though
+the union operator page says "any resolution failure yields a warning
+in the query status results". Against the demo workspace,
+`union isfuzzy=true (AppTraces | take 3), (AppRequests | project
+NoSuchColumnXyz)` returned `200`, the first leg's rows and no `error`,
+and without `isfuzzy` failed `SEM0100`
+(measured 2026-12-03, union operator). A leg naming a missing function,
+or comparing a datetime with a string, went the same way, failing
+`SEM0260` and `SEM0064` without it, and with every leg bad the query
+failed (observed 2026-12-03, the demo workspace). A leg run alone shows
+its error.
+
+`isfuzzy` covers nothing after the union, so a column only a dropped
+table holds still fails a later `project`
+([union operator](https://learn.microsoft.com/kusto/query/union-operator),
+read 2026-12-03): `around` and `operation` take each such column by
+`column_ifexists` first, which returned the same columns and types
+with all four tables, one missing and one alone (observed 2026-12-03,
+the demo workspace).
 
 ```kusto
-union withsource=TableName AppRequests, AppDependencies, AppTraces, AppExceptions
+union isfuzzy=true withsource=TableName AppRequests, AppDependencies, AppTraces, AppExceptions
 | summarize Records = count() by TableName, AppRoleName
 | order by Records desc
 ```
@@ -104,9 +137,10 @@ not earliest, so a busy window cannot end before the moment.
 ```kusto
 let t = datetime(<utc-timestamp>);
 let m = <minutes>m;
-union withsource=TableName AppRequests, AppDependencies, AppTraces, AppExceptions
+union isfuzzy=true withsource=TableName AppRequests, AppDependencies, AppTraces, AppExceptions
 | where AppRoleName == "<app>"
 | where TimeGenerated between ((t - m) .. (t + m))
+| extend Name = column_ifexists("Name", ""), Message = column_ifexists("Message", ""), OuterMessage = column_ifexists("OuterMessage", ""), Success = column_ifexists("Success", bool(null)), DurationMs = column_ifexists("DurationMs", real(null))
 | extend GapMs = abs(datetime_diff('millisecond', TimeGenerated, t))
 | top 200 by GapMs asc
 | project TimeGenerated, TableName, Name, Message, OuterMessage, Success, DurationMs, OperationId
@@ -122,8 +156,9 @@ Everything one operation logged, from an `OperationId` the others
 printed (functions-hosted-skills-monitor-troubleshoot, read 2026-11-17).
 
 ```kusto
-union withsource=TableName AppRequests, AppDependencies, AppTraces, AppExceptions
+union isfuzzy=true withsource=TableName AppRequests, AppDependencies, AppTraces, AppExceptions
 | where OperationId == "<operation-id>"
+| extend Name = column_ifexists("Name", ""), Message = column_ifexists("Message", ""), OuterMessage = column_ifexists("OuterMessage", ""), Success = column_ifexists("Success", bool(null)), DurationMs = column_ifexists("DurationMs", real(null))
 | project TimeGenerated, TableName, Name, Message, OuterMessage, Success, DurationMs, ParentId
 | order by TimeGenerated asc
 ```
@@ -161,6 +196,11 @@ FunctionAppLogs
 ## kql
 
 Any other question: write the KQL whole, with a `TimeGenerated` filter
-or the body's `timespan` bounding it. **`last` is reserved**: a column
-alias of that name fails `SYN0002` (observed 2026-11-17, azure-cli
-2.90.0).
+or the body's `timespan` bounding it. **Name a computed column with a
+capital first letter**, as the tables' own are (`TimeGenerated`,
+`FunctionName`). A name that is a language keyword must be quoted,
+`['kind']`, and no keyword starts with a capital letter or starts or
+ends with one underscore (Entity names, read 2026-12-03). Unquoted, an
+alias `last` failed `SYN0002` (observed 2026-11-17, azure-cli 2.90.0),
+and `kind` the same (observed 2026-12-03, azure-cli 2.90.0). The page:
+https://learn.microsoft.com/kusto/query/schema-entities/entity-names

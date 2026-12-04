@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # toolchain.sh — SessionStart hook, shipped in the toolchain plugin's
 # hooks/hooks.json: makes jq and uv available to the skills and hooks of the
-# plugins that list this one as a dependency, and checks gh.
+# plugins that list this one as a dependency, checks gh, and names a clone
+# whose pre-commit hooks are not installed.
 #
 # PER TOOL. jq and uv: a copy already on PATH is the user's and wins, and
 # nothing is fetched. Else a copy in this plugin's data folder,
@@ -10,9 +11,10 @@
 # tools.lock, run once with --version, and saved there. gh is checked, never
 # fetched: on PATH, and signed in by `gh auth token`, which reads gh's own
 # store and calls no API. pwsh is not checked: a skill that needs it says
-# so itself. Nor is az: plugins that never call it depend on this one too,
-# git among them, so the fabric plugin, whose skills do, checks it in its
-# own SessionStart hook, fabric-az-check.sh.
+# so itself, and on Windows scripts/setup-windows.ps1 lists it. Nor is az:
+# plugins that never call it depend on this one too, git among them, so the
+# fabric plugin, whose skills do, checks it in its own SessionStart hook,
+# fabric-az-check.sh.
 #
 # HOW THE TOOLS ARE FOUND. When it used the data folder, it appends the
 # folder to PATH through CLAUDE_ENV_FILE, which reaches the Bash tool's
@@ -42,6 +44,14 @@
 # the same to Claude, so a skill needing the tool can say why it fails. A
 # compaction repeats the context and not the message.
 #
+# SEVERAL OWED ON WINDOWS. Where two or more lines name an install or a
+# sign-in, a closing line names scripts/setup-windows.ps1 by its full path,
+# with -Install, to run from a terminal outside Claude: it installs the
+# tools these plugins share, Git, gh and pwsh included, in order and for
+# the user alone; az stays fabric-az-check.sh's. The lines stay, since
+# each says what was fetched and why. One line owed stays one line, as an
+# install line is shorter than the script's.
+#
 # WHEN A COPY IN bin/ SPEAKS. A fetch says that the Bash tool alone finds
 # the tool, on every OS, with the install line that puts it everywhere. A
 # later session reusing that copy stays quiet, unless nothing on Claude
@@ -52,6 +62,31 @@
 # answers what they find. The file is read once, and only where a tool is
 # off PATH, so a machine with both tools pays nothing. Servers at user
 # scope or from a plugin are not read.
+#
+# A CLONE WITHOUT ITS PRE-COMMIT HOOKS. Where the project root holds
+# .pre-commit-config.yaml and the clone's hooks folder no pre-commit hook,
+# one line names `pre-commit install --install-hooks`, with
+# `uv tool install pre-commit` and `uv tool update-shell` before it where
+# pre-commit is not on PATH: once a repo carries the config, every clone
+# owes the install, and without it a commit is checked only by CI (the
+# user's call, 2026-12-03). It is silent where the hook is in place. The
+# hooks folder is found by file tests, all builtins, so a healthy clone
+# pays nothing: .git/hooks, or, where .git is a file, as in a linked
+# worktree or a submodule, the hooks folder of the directory its gitdir:
+# line names, or of the one that directory's commondir file names, where
+# a worktree's hooks sit. Only a missing hook spawns git, once, to read
+# core.hooksPath: while it is set, pre-commit install refuses to run
+# ("Cowardly refusing to install hooks with core.hooksPath set",
+# 2026-11-03), so a pre-commit hook in that folder keeps the check
+# silent, and none names the setting instead. The line counts toward the
+# Windows closing line only where pre-commit itself is missing, which
+# setup-windows.ps1 installs. A hook pre-commit installed runs by the
+# Python it was installed from, so it checks each commit even with
+# pre-commit off PATH (its hook script, pre-commit 4.7.0, read
+# 2026-12-03), and uv warns where its tool folder is off PATH, which
+# `uv tool update-shell` mends (uv's docs, concepts/tools, read
+# 2026-12-03). Only the pre-commit hook is looked for, not the commit-msg
+# or pre-push hooks a config's default_install_hook_types may add.
 #
 # NEVER BLOCKS. SessionStart cannot block, and every path exits 0, a failed
 # download included, which leaves the tool missing and names its install
@@ -103,14 +138,29 @@ EXE=
 
 # C:\Work\x or C:/Work/x -> /c/Work/x, for Git Bash's PATH; a POSIX path
 # passes unchanged. Windows only reaches the ${,,} expansion, which bash 3.2
-# would refuse.
-to_posix() {
+# would refuse. posix_path sets POSIX_PATH, with no subshell, which forks
+# on Windows: the pre-commit check runs it every session.
+posix_path() {
     local p=${1//\\//} d
     if [[ $OS == windows && $p =~ ^([A-Za-z]):(/.*)?$ ]]; then
         d=${BASH_REMATCH[1]}
         p="/${d,,}${BASH_REMATCH[2]}"
     fi
-    printf '%s' "$p"
+    POSIX_PATH=$p
+}
+to_posix() {
+    posix_path "$1"
+    printf '%s' "$POSIX_PATH"
+}
+
+# /c/Work/x -> C:\Work\x, for a path the user pastes into PowerShell. Called
+# on Windows only, as bash 3.2 would refuse the ${^^} expansion.
+to_windows() {
+    local p=$1
+    if [[ $p =~ ^/([A-Za-z])(/.*)?$ ]]; then
+        p="${BASH_REMATCH[1]^^}:${BASH_REMATCH[2]}"
+    fi
+    printf '%s' "${p//\//\\}"
 }
 
 DATA=${CLAUDE_PLUGIN_DATA:-}
@@ -294,7 +344,7 @@ gh_signed_in() {
     gh auth token >/dev/null 2>&1
 }
 
-# gh_unlinked: winget's per-user gh is installed, but its link is gone.
+# gh_unlinked: winget's per-user gh is installed, but off this PATH.
 # That install keeps gh.exe in its package folder and puts it on PATH by a
 # link in WinGet\Links, which an upgrade can delete while reporting success
 # (observed 2026-11-02). `winget install` then answers already
@@ -303,19 +353,38 @@ gh_signed_in() {
 # its own store (observed 2026-11-30). A gh.exe still on PATH is no
 # lost link, but a gh that will not run. The link still there means this
 # process's PATH predates the one winget wrote, as after a first portable
-# install: a restart mends that, a reinstall never would. A hash lookup and
-# file tests, all builtins, so the healthy path, which never calls it, pays
-# nothing.
+# install: a restart mends that, a reinstall never would. So does the
+# package folder on the user's PATH with no link: winget puts it there
+# when it cannot make the link (winget-cli's PortableInstaller.cpp, read
+# 2026-12-03). A hash lookup and file tests, all builtins, so the healthy
+# path, which never calls it, pays nothing; only a missing link spawns
+# reg, to read the user's PATH, and a failed read keeps the uninstall.
+# Both restart lines fall back to the uninstall, then the install, from a
+# terminal outside Claude, then a restart: the desktop app's shells run in
+# its MSIX package, whose HKCU writes stay private to it (observed
+# 2026-11-12), so a PATH written from one may reach no new session, and
+# an install alone answers already installed where winget's record is real.
 gh_unlinked() {
-    local wg
+    local wg user_path reinstall outside
     [[ $OS == windows && -n ${LOCALAPPDATA:-} ]] || return 1
     type -P gh.exe >/dev/null 2>&1 && return 1
     wg=${LOCALAPPDATA//\\//}/Microsoft/WinGet
     [[ -f $wg/Packages/GitHub.cli_Microsoft.Winget.Source_8wekyb3d8bbwe/bin/gh.exe ]] || return 1
+    # Backticks keep a copied command clear of the comma after it, and the
+    # install runs even where the uninstall finds no record: one the
+    # package kept private reads as none from outside it.
+    reinstall="\`winget uninstall --id GitHub.cli --exact\`, then \`$(install_line gh)\` even if the uninstall finds nothing"
+    outside="if gh is still missing after that, run $reinstall, from a terminal outside Claude, then restart Claude Code and the terminal or app it was started from again"
     if [[ -L $wg/Links/gh.exe || -e $wg/Links/gh.exe ]]; then
-        GH_FIX="gh is installed and winget's link to it is in place, but this session's PATH predates winget adding its Links folder: restart Claude Code, and the terminal or app it was started from"
+        GH_FIX="gh is installed and winget's link to it is in place, but this session's PATH predates winget adding its Links folder: restart Claude Code, and the terminal or app it was started from; $outside"
+        return 0
+    fi
+    # MSYS2_ARG_CONV_EXCL keeps Git Bash from turning /v into a path.
+    user_path=$(MSYS2_ARG_CONV_EXCL='*' reg query 'HKCU\Environment' /v Path 2>/dev/null) || user_path=
+    if [[ ${user_path,,} == *'github.cli_microsoft.winget.source_8wekyb3d8bbwe\bin'* ]]; then
+        GH_FIX="gh is installed and winget put its folder on your PATH, as it does when it cannot make its link, but this session's PATH predates that: restart Claude Code, and the terminal or app it was started from; $outside"
     else
-        GH_FIX="gh is installed, but winget's link that puts it on PATH is gone, and an install alone answers already installed: put it back with winget uninstall --id GitHub.cli --exact, then $(install_line gh)"
+        GH_FIX="gh is installed, but winget's link that puts it on PATH is gone, and an install alone answers already installed: put it back with $reinstall"
     fi
 }
 
@@ -353,10 +422,76 @@ mcp_runs() {
     return 1
 }
 
+# precommit_unwired: the project root holds .pre-commit-config.yaml and the
+# clone's hooks folder no pre-commit hook; sets PC_LINE, and PC_OWED where
+# pre-commit is off PATH too. The header's "A CLONE WITHOUT ITS PRE-COMMIT
+# HOOKS" says how the folder is found.
+precommit_unwired() {
+    local root gitdir common line raw
+    PC_LINE=
+    PC_OWED=0
+    [[ -n ${CLAUDE_PROJECT_DIR:-} ]] || return 1
+    posix_path "$CLAUDE_PROJECT_DIR"
+    root=${POSIX_PATH%/}
+    [[ -f $root/.pre-commit-config.yaml ]] || return 1
+    if [[ -d $root/.git ]]; then
+        common=$root/.git
+    elif [[ -f $root/.git ]]; then
+        # read returns 1 on a last line with no newline, its text still read.
+        line=
+        IFS= read -r line <"$root/.git"
+        line=${line%$'\r'}
+        [[ $line == 'gitdir: '* ]] || return 1
+        posix_path "${line#gitdir: }"
+        gitdir=${POSIX_PATH%/}
+        [[ $gitdir == /* ]] || gitdir=$root/$gitdir
+        common=$gitdir
+        if [[ -f $gitdir/commondir ]]; then
+            line=
+            IFS= read -r line <"$gitdir/commondir"
+            posix_path "${line%$'\r'}"
+            line=${POSIX_PATH%/}
+            if [[ $line == /* ]]; then
+                common=$line
+            elif [[ -n $line ]]; then
+                common=$gitdir/$line
+            fi
+        fi
+    else
+        return 1
+    fi
+    [[ -e $common/hooks/pre-commit ]] && return 1
+    raw=
+    if type -P git >/dev/null 2>&1; then
+        raw=$(git -C "$root" config --type=path --get core.hooksPath 2>/dev/null) || raw=
+        raw=${raw%$'\r'}
+    fi
+    if [[ -n $raw ]]; then
+        posix_path "$raw"
+        line=${POSIX_PATH%/}
+        [[ $line == /* ]] || line=$root/$line
+        [[ -e $line/pre-commit ]] && return 1
+        PC_LINE="this project's .pre-commit-config.yaml checks no commit in this clone: core.hooksPath is set, to $raw, which holds no pre-commit hook, and pre-commit install refuses to run while it is set; whether to unset it is the repo's call, and \`pre-commit install --install-hooks\` in the project's root follows"
+        return 0
+    fi
+    if type -P pre-commit >/dev/null 2>&1; then
+        PC_LINE="this project's .pre-commit-config.yaml checks no commit in this clone, as its git hooks are not installed: run \`pre-commit install --install-hooks\` in the project's root"
+    else
+        PC_OWED=1
+        PC_LINE="this project's .pre-commit-config.yaml checks no commit in this clone, as its git hooks are not installed, and pre-commit is not on PATH: install it with \`uv tool install pre-commit\`, and \`uv tool update-shell\` where uv warns that its tool folder is not on PATH, then run \`pre-commit install --install-hooks\` in the project's root, by its full path in \`uv tool dir --bin\` until a new session finds it"
+    fi
+    return 0
+}
+
 LINES=
 USED_BIN=0
 FETCHED=0
+OWED=0
 add() { LINES="$LINES- $1"$'\n'; }
+owe() { # a line naming an install or a sign-in, counted for the closing line
+    add "$1"
+    OWED=$((OWED + 1))
+}
 
 for TOOL in jq uv; do
     FOUND=$(type -P "$TOOL" 2>/dev/null) && [[ $(to_posix "$FOUND") != "$BIN/"* ]] && continue
@@ -366,11 +501,11 @@ for TOOL in jq uv; do
     if lock_row "$TOOL" && pinned_present "$TOOL"; then
         USED_BIN=1
         [[ -z $FOUND ]] && mcp_runs "$TOOL" &&
-            add "$TOOL is not on your PATH, only in $BIN, which the Bash tool finds and MCP servers do not: this project's .mcp.json runs $TOOL for one, which will not connect until you install it with $(install_line "$TOOL")"
+            owe "$TOOL is not on your PATH, only in $BIN, which the Bash tool finds and MCP servers do not: this project's .mcp.json runs $TOOL for one, which will not connect until you install it with $(install_line "$TOOL")"
         continue
     fi
     if opted_out; then
-        add "$TOOL is not on PATH, and the toolchain plugin's fetch option is off: install it with $(install_line "$TOOL")"
+        owe "$TOOL is not on PATH, and the toolchain plugin's fetch option is off: install it with $(install_line "$TOOL")"
         continue
     fi
     if fetch "$TOOL"; then
@@ -384,18 +519,20 @@ for TOOL in jq uv; do
         if [[ -z $FOUND ]]; then
             NOTE="$NOTE, but MCP servers, other hooks and the PowerShell tool do not, so to have it everywhere: $(install_line "$TOOL")"
             mcp_runs "$TOOL" && NOTE="$NOTE. This project's .mcp.json runs $TOOL for an MCP server, which will not connect until you do"
+            owe "$NOTE"
+        else
+            add "$NOTE"
         fi
-        add "$NOTE"
     else
-        add "$TOOL is not on PATH and was not fetched: $WHY. Install it with $(install_line "$TOOL")"
+        owe "$TOOL is not on PATH and was not fetched: $WHY. Install it with $(install_line "$TOOL")"
     fi
 done
 
 if ! type -P gh >/dev/null 2>&1; then
     if gh_unlinked; then
-        add "$GH_FIX"
+        owe "$GH_FIX"
     else
-        add "gh is not on PATH: install it with $(install_line gh), then run gh auth login"
+        owe "gh is not on PATH: install it with $(install_line gh), then run gh auth login"
     fi
 else
     gh_signed_in
@@ -406,13 +543,39 @@ else
         # finds no gh.exe.
         126 | 127)
             if gh_unlinked; then
-                add "$GH_FIX"
+                owe "$GH_FIX"
             else
-                add "gh is on PATH but would not run: reinstall it with $(install_line gh)"
+                owe "gh is on PATH but would not run: reinstall it with $(install_line gh)"
             fi
             ;;
-        *) add "gh is not signed in: run gh auth login" ;;
+        *) owe "gh is not signed in: run gh auth login" ;;
     esac
+fi
+
+if precommit_unwired; then
+    if ((PC_OWED)); then
+        owe "$PC_LINE"
+    else
+        add "$PC_LINE"
+    fi
+fi
+
+# The script ships beside hooks/, in the plugin's own scripts folder; a
+# copy of the plugin without it names nothing. Git Bash's own pwd -W gives
+# its Windows path: a folder under one of its mounts, as %TEMP% is at /tmp,
+# reads as a POSIX path that to_windows would turn into \tmp\..., which
+# PowerShell resolves against the drive's root. to_windows is the fallback
+# where pwd has no -W, as in Cygwin.
+SETUP=${HOOK_DIR%/*}/scripts/setup-windows.ps1
+if [[ $OS == windows && $OWED -ge 2 && -f $SETUP ]]; then
+    WIN_SETUP=$(cd "${SETUP%/*}" 2>/dev/null && pwd -W 2>/dev/null) || WIN_SETUP=
+    if [[ $WIN_SETUP == [A-Za-z]:/* ]]; then
+        WIN_SETUP=$WIN_SETUP/setup-windows.ps1
+        WIN_SETUP=${WIN_SETUP//\//\\}
+    else
+        WIN_SETUP=$(to_windows "$SETUP")
+    fi
+    add "on Windows one script installs these and the other tools the plugins share, Git, gh and pwsh included, in order and for you alone: from a terminal outside Claude, run \`powershell -NoProfile -ExecutionPolicy Bypass -File \"$WIN_SETUP\" -Install\`, then restart Claude Code and the terminal or app it was started from; without -Install it only lists what is owed"
 fi
 
 if [[ $USED_BIN -eq 1 && -n ${CLAUDE_ENV_FILE:-} ]]; then

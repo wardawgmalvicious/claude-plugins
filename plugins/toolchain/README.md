@@ -5,7 +5,8 @@ that list this one as a dependency, and checks that `gh` is installed
 and signed in. **A copy you installed yourself always wins**: the
 plugin fetches a tool only when it is missing from your `PATH`, and a
 machine that already has both, with `gh` installed and signed in,
-fetches and prints nothing.
+fetches and prints nothing. It also names a clone whose `pre-commit`
+hooks are not installed (§ "A clone without its pre-commit hooks").
 
 You rarely install it by name. A plugin that needs it, such as `git` or
 `fabric`, lists it in `dependencies`, and Claude Code installs it with
@@ -17,6 +18,47 @@ To install it alone:
 ```bash
 claude plugin install toolchain@<marketplace>
 ```
+
+## Setting up a Windows machine
+
+**[scripts/setup-windows.ps1](scripts/setup-windows.ps1) installs the
+tools these plugins share, in order and for you alone**, with no admin;
+`az`, which it does not install, stays the `fabric` plugin's own check.
+In order:
+Git for Windows first, since without Git Bash no plugin hook starts and
+Claude Code has no Bash tool; then `gh` and its sign-in, with the
+`project` scope the board skills' `gh project` needs and a default
+sign-in lacks; then `pwsh` 7, `uv` and `jq`, and `pre-commit`. Bare, it
+only reads: a row per tool, where it is found and at what version, then
+the commands still owed, in order. It is written for Windows PowerShell
+5.1, so it runs before `pwsh` exists:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File <folder>\setup-windows.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File <folder>\setup-windows.ps1 -Install
+```
+
+**Run `-Install` from a terminal outside Claude Code, not elevated**: it
+refuses both. A `PATH` written from a session reaches no session already
+running, and from the desktop app it may stay inside the app's package;
+elevated, Git would install for all users. Then restart Claude Code and
+the app or terminal it was started from. `gh auth login` prompts, so
+`-Install` runs it only where a keyboard can answer, and lists it as
+owed otherwise.
+
+**Where the script is.** Once a plugin that needs this one is installed,
+in your user folder under
+`.claude\plugins\cache\<marketplace>\toolchain\<version>\scripts`, and
+the session-start message names its full path once two or more tools are
+owed. Before any plugin, as on a machine with no Git, download it from
+this plugin's scripts folder in the marketplace's repository.
+
+Where Group Policy sets PowerShell's execution policy, `-ExecutionPolicy
+Bypass` cannot override it (about_Execution_Policies, read 2026-12-03):
+a policy that turns scripts off, or allows only signed ones, or only
+local ones for a downloaded copy, refuses it with `cannot be loaded`.
+Then run the commands its `Get-ToolState` lists, in that order, by hand. On macOS and
+Linux, the install lines are in § "When something is missing".
 
 ## What it fetches, and from where
 
@@ -34,7 +76,8 @@ not run `--version`, and you see the install line instead. Builds exist
 for Linux, macOS and Windows on x86_64 and arm64.
 
 `gh` is never fetched: it needs you to sign in, so the plugin only
-names its install line, or `gh auth login`. `pwsh` is not checked.
+names its install line, or `gh auth login`. `pwsh` is not checked here;
+on Windows the setup script above lists it.
 Nor is `az` here: plugins that never call it depend on this one too,
 `git` among them, so the `fabric` plugin, whose skills do, checks it
 with a session-start hook of its own (2026-11-20).
@@ -86,6 +129,11 @@ a skill whose script fails says why:
 | `uv` | `winget install astral-sh.uv` | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | `gh` | `winget install --id GitHub.cli --exact --scope user` | `brew install gh` | [cli/cli's install page](https://github.com/cli/cli#installation) |
 
+**On Windows, with two or more lines owed**, an install or a sign-in
+each, the message ends on one more naming the setup script by its full
+path, with `-Install` (§ "Setting up a Windows machine"). Each tool's
+own line stays, since it says what was fetched and why.
+
 **A fetch's message says only the Bash tool finds the copy**, on every
 OS: MCP servers, other hooks and the PowerShell tool do not, so it names
 the install line above for a copy that works everywhere. **A later
@@ -111,11 +159,45 @@ and macOS and `unzip` on Windows: Git for Windows ships all of them. On
 Windows without Git for Windows the hook cannot start, since Claude Code
 runs it in PowerShell, where `sh` is not found: **the plugin then
 provides nothing**, fetching no tool and naming none missing, and Claude
-Code shows a `hook error` notice each session. A PowerShell copy of the
+Code shows a `hook error` notice each session: run the setup script,
+which installs Git first. A PowerShell copy of the
 hook could name what is missing, but not put a fetched tool on `PATH`:
 a hook run in PowerShell cannot write `CLAUDE_ENV_FILE`, and without
 Git Bash Claude Code registers no Bash tool for its `PATH` to reach
-(hooks docs, read 2026-11-30).
+(hooks docs, read 2026-11-30). **Nor does a PowerShell entry name the
+setup script** where no Git Bash is found: it would start PowerShell at
+every session on every Windows machine to help a machine's first
+sessions only, which the `hook error` notice and this section already
+reach (declined 2026-12-03).
+
+## A clone without its pre-commit hooks
+
+**Where the project's root holds `.pre-commit-config.yaml` and the
+clone has no `pre-commit` git hook, the session-start message says so**,
+since once a repo carries the config every clone owes the install, and
+until then only CI checks its commits. It names:
+
+```bash
+pre-commit install --install-hooks
+```
+
+Where `pre-commit` is not on your `PATH` either, it names
+`uv tool install pre-commit` first, and `uv tool update-shell` where uv
+warns that its tool folder is not on `PATH` (uv's docs, concepts/tools,
+read 2026-12-03); until a new session finds `pre-commit`, run it by its
+full path in `uv tool dir --bin`. Once installed, the hook runs by the
+Python `pre-commit` was installed with, so it checks each commit with
+`pre-commit` off `PATH` too. On Windows that line counts toward the
+setup script's closing line, as the script installs `pre-commit`.
+
+The check reads files only, so a clone with its hook pays nothing: a
+linked worktree's hooks, in the main clone's `.git`, count as its own.
+Only where the hook is missing does it run `git`, once, to read
+`core.hooksPath`: while that is set, `pre-commit install` refuses to
+run, so a `pre-commit` hook in that folder keeps the message away, and
+none makes it name the setting instead. Whether to unset it is the
+repo's call. Only the `pre-commit` hook is looked for, not the
+`commit-msg` or `pre-push` hooks a config may add.
 
 ## Turning the downloads off
 

@@ -59,7 +59,8 @@ differ, run them from a checkout whose `user.name` is `<login>`, such as
 the repo's own.
 
 `<login>` needs the `project` scope on its token, and for an
-organization's board the right to create projects there; an
+organization's board the right to create projects there and Write on its
+template (step 2); an
 organization's owners can turn projects off for it entirely. A missing
 scope reads `your authentication token is missing required scopes`. An
 organization that enforces single sign-on answers an unauthorized token
@@ -74,7 +75,9 @@ The template is the project titled **Backlog template**.
 `provision-board.sh` looks for it under the owner, then under the acting
 account. **It finds none another account owns**: where a work account
 acts and the template is the user's personal one, pass `--template
-<user>/<number>`, and the acting account must be able to read it
+<user>/<number>`, and the acting account must be able to read it.
+**An organization's template copies only for an account holding Write on
+it**, its own or a team's: a member holding Read could not copy one
 (references/board-contract.md § The template). With no template found,
 the script says so on stderr before it builds, too late to stop the
 build, and a rerun finds the built board by its title. So read both
@@ -110,8 +113,9 @@ name it and offer another title.
   gh project mark-template <template> --owner <org>
   ```
 
-  Then its base role, step 6. The contract's § The template has what
-  each command prints and how to read the result back.
+  Then its base role, step 6, and Write on it for each member or team
+  that provisions boards. The contract's § The template has what each
+  command prints, how to read the result back and how to grant Write.
 
 ## 3. Run the script
 
@@ -129,7 +133,9 @@ safe**: the board linked to the repo and carrying the contract is taken
 whatever its title, else the one of that title, and each step changes only
 what differs, so a run that stopped part way is fixed and run again, and a
 second repo given the same title links to the same board. Exit 0 is
-done, 1 a failure part way or a repo linking two boards, 2 a usage error, a
+done, 1 a failure part way, a template the account cannot copy, its
+`hint:` naming the role to grant, or a repo linking two boards, 2 a usage
+error, a
 `--login` with no token or not the account `gh` then acts as, an owner or
 repo the account cannot see, a repo with issues off, or a board another
 owner holds.
@@ -247,7 +253,8 @@ brief beside it or in the manifest. **With no identity denylist, or
 none holding a term, `--allow-no-denylist` counts nothing and exits 0**
 on a `denylist:` line saying so: put that line in the question that
 asks to file, since the user's yes then files unchecked. Without the
-flag it exits 2, as `file-issue`, which runs the same script, relies on.
+flag it exits 2, which `file-issue`, running the same script, keeps for
+a public repo alone.
 
 On exit 0, give the count and each `phrase label:` line, and ask once,
 so the yes covers those labels: `file-issues.sh` makes a `needs:<value>`
@@ -343,9 +350,9 @@ found missing, with its fix. Nothing goes in a file.
 - **Nothing runs without its yes**: not the board, not the filing, and
   `file-issues.sh` only after `brief-bodies.py` exited 0.
 - **The account is part of the result.** A 404 or `Could not resolve`
-  means switch account, never read around it, unless it names another
-  account's private template, which the acting account must be able to
-  read.
+  means switch account, never read around it, unless it names a template
+  the acting account cannot copy, which wants access, not another
+  account: a user's made public, Write on an organization's.
 - **An option is never replaced without its `id`.** Rewriting the Status
   options by hand, outside the script, repeats the pilot's loss.
 - **The contract has one home**, references/board-contract.md; a change

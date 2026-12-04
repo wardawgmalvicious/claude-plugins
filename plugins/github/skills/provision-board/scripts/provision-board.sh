@@ -288,8 +288,21 @@ fi
 if [[ -n $NUM ]]; then
     :
 elif [[ -n $TEMPLATE_NUM ]]; then
-    NUM=$(gh project copy "$TEMPLATE_NUM" --source-owner "$TEMPLATE_OWNER" \
-        --target-owner "$OWNER" --title "$TITLE" --format json | jqb -r .number)
+    # gh's own message names no role, so a refused copy says which to grant:
+    # an organization's member holding Read on its template could not copy
+    # it, and copied once given Write (references/board-contract.md, The
+    # template, 2026-12-03). The copy is the run's first write.
+    COPIED=$(gh project copy "$TEMPLATE_NUM" --source-owner "$TEMPLATE_OWNER" \
+        --target-owner "$OWNER" --title "$TITLE" --format json) || {
+        echo "error: $ME could not copy $TEMPLATE_OWNER/$TEMPLATE_NUM, the template; nothing is written" >&2
+        if [[ ${TEMPLATE_OWNER,,} == "${OWNER,,}" && $OWNER_TYPE == Organization ]]; then
+            echo "hint: an organization's template copies only for an account holding Write on it, Read alone being refused: an owner grants it to $ME, or to a team $ME is in, in the template's Settings, Manage access" >&2
+        elif [[ ${TEMPLATE_OWNER,,} != "${ME,,}" ]]; then
+            echo "hint: $TEMPLATE_OWNER's template must be one $ME can copy: a user's public, an organization's with Write on it for $ME" >&2
+        fi
+        exit 1
+    }
+    NUM=$(jqb -r .number <<<"$COPIED")
     HOW="copied from $TEMPLATE_OWNER/$TEMPLATE_NUM"
     echo "copied $TEMPLATE_OWNER/$TEMPLATE_NUM to $OWNER/$NUM" >&2
 else

@@ -507,7 +507,8 @@ def main() -> int:
     # The denylist is the user's own, so a machine may hold none. Filing
     # unchecked is the leak this count exists for, so that stops, exit 2,
     # unless the caller opts in: then the skip is said on stdout, where
-    # provision-board reads it into the question that asks to file.
+    # provision-board, and file-issue in a repo that is not public, read
+    # it into the question that asks to file.
     def no_terms(line: str) -> int:
         """Stop, exit 2, with no term to count, unless --allow-no-denylist lets the caller pass."""
         if not args.allow_no_denylist:

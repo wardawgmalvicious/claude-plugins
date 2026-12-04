@@ -664,6 +664,60 @@ and a reviewer's comment PR Steward leaves alone.
 PR Steward or Approvals on is the user's, agreed with the
 organization's IT, never this skill's.
 
+## A plugin-install notice
+
+**Missing when** the repo's committed `.claude/settings.json` sets an
+`enabledPlugins` entry to `true` and no `SessionStart` entry there runs
+`.claude/hooks/plugin-install-notice.sh`, or the script is absent:
+
+```bash
+jq -e '[.enabledPlugins // {} | .[] | select(. == true)] | length > 0' .claude/settings.json   # exit 0: it enables a plugin
+jq -e '[.hooks.SessionStart[]?.hooks[]?.command | select(test("plugin-install-notice"))] | length > 0' .claude/settings.json   # exit 0: an entry runs it
+test -f .claude/hooks/plugin-install-notice.sh; echo "exit=$?"
+```
+
+**Committed `enabledPlugins` installs nothing**: each clone owes
+`claude plugin install <name>@<marketplace> --scope project`, and the
+only sign is a line ending in `isn't installed here` in `/plugin`'s
+**Errors** tab (plugins/loading, read 2026-12-03). A co-developer worked
+a day in a client repo without the plugin it enabled, and nothing in
+the session said so (2026-12-03). The hook says so at each session
+start in a clone that lacks one, which no plugin's own hook can, since
+that runs only once its plugin is installed. Its header says what it
+reads, what it skips and why it is `sh` and awk alone.
+
+**Say three things before the yes**:
+
+- it runs at every session start of everyone who trusts the folder, as
+  the repo's own code, reading only local files: the project's
+  settings and the plugins root's install records;
+- it prints nothing where every enabled plugin is installed, and stays
+  silent where a record does not parse, so a change to Claude Code's
+  undocumented record format quiets it rather than misleading;
+- on Windows without Git Bash, Claude Code runs the entry in
+  PowerShell, where `sh` is not found: a hook error, not the notice.
+
+On a yes:
+
+1. Copy `plugin-install-notice.sh` to
+   `.claude/hooks/plugin-install-notice.sh`.
+2. Merge `plugin-install-notice.settings.json`'s `SessionStart` entry
+   into `.claude/settings.json`'s `hooks`, beside any entries there.
+   Its matcher leaves out `compact`, so a compaction repeats nothing.
+3. Run it once by hand, from the repo's root:
+
+   ```bash
+   CLAUDE_PROJECT_DIR="$PWD" sh .claude/hooks/plugin-install-notice.sh   # nothing where this clone holds every plugin, else the notice
+   ```
+
+**The desktop app's route is named, not checked**: the notice gives the
+plugin browser, **+** then **Add plugins** (plugins/install, read
+2026-12-03), beside the CLI line, though no run has installed a private
+catalog's plugin at project scope there, nor seen a `SessionStart`
+hook's `systemMessage` in a desktop session (2026-12-03). The repo this
+skill is authored in tests the script under dash and mawk, and under
+Git Bash and gawk.
+
 ## Branch rulesets
 
 **Missing when** step 4 names a ruleset scaffold: a `[FAIL]`, `[WARN]`

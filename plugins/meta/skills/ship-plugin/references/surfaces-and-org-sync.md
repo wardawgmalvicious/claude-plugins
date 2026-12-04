@@ -120,11 +120,15 @@ or a `--plugin-dir` one wins over a skills-directory one, and the
   those its server-managed settings install**: synced plugins download
   as it starts, while a plugin installed on a machine, or a marketplace
   a repository declares in `extraKnownMarketplaces`, never reaches it.
-  A self-hosted environment is the reverse: no account plugins, and a
-  repository's `enabledPlugins` and `extraKnownMarketplaces` outside a
-  project thread (plugins/loading, plugins/install, plugins/org,
-  cloud-environments, self-hosted-environments-configuration, read
-  2026-12-01). A client repo's project thread loaded the organization's
+  A self-hosted environment also takes a repository's `enabledPlugins`
+  and `extraKnownMarketplaces` outside a project thread. It withholds
+  account plugins and server-managed settings from a session that sends
+  its model requests to Bedrock or Agent Platform, and a Claude Tag
+  session gets no server-managed settings either, only the runner
+  image's managed file (plugins/loading, plugins/install, plugins/org,
+  cloud-environments, read 2026-12-01;
+  self-hosted-environments-configuration, managed-settings, read
+  2026-12-04). A client repo's project thread loaded the organization's
   two synced plugins and none of the four its settings enabled
   (observed 2026-12-01).
 - **Account limits**: 25 marketplaces a user adds, per organization; each

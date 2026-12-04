@@ -79,8 +79,8 @@ marketplace on the machine when the session starts, `/plugin`'s
 before v2.1.323 `not cached` could appear too (plugins/loading,
 plugins/troubleshooting, read 2026-11-21). With no such line the
 marketplace is not on the machine yet: add it before the install, from
-the source the repo's `extraKnownMarketplaces` names.
-The repo's
+the source the repo's `extraKnownMarketplaces` names. Nothing says so
+at session start: `audit-repo` scaffolds a hook that does. The repo's
 `extraKnownMarketplaces` registers nothing in a folder the contributor
 has not trusted, without a message. **A folder added by `--add-dir`
 waits on its own saved trust**, from v2.1.319: until then its

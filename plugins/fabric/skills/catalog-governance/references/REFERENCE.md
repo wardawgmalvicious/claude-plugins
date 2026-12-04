@@ -62,7 +62,7 @@ Fetched on 2026-11-02.
 
 ## Mechanics that bound a sweep
 
-- [Throttling](https://learn.microsoft.com/rest/api/fabric/articles/throttling) — the unified 200-calls-per-60-seconds quota per identity, and the two distinct 429 causes.
+- [Throttling](https://learn.microsoft.com/rest/api/fabric/articles/throttling) — three independent unified quotas per identity: Platform APIs at 500 calls/min, Job Scheduler APIs at 200 calls/min and Long-Running Operations APIs at 500 calls/min (read 2026-12-03); and the two distinct 429 causes.
 - [Pagination](https://learn.microsoft.com/rest/api/fabric/articles/pagination) — `continuationUri` and `continuationToken` are removed or null when the walk is complete.
 - [Enable service principals for admin APIs](https://learn.microsoft.com/fabric/admin/enable-service-principal-admin-apis) — the two separate tenant switches, read-only and update, each bound to a security group.
 - [Get Activity Events](https://learn.microsoft.com/rest/api/power-bi/admin/get-activity-events) — one UTC day per call, within the last 28 days.

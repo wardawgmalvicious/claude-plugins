@@ -128,9 +128,10 @@ question.
   Code's skills docs, read 2026-11-16). **Where the call starts a
   background review, end the turn and commit only once its findings
   arrive** (code-review-local docs, read 2026-11-16); where it returns
-  them in the turn, as the desktop app's model-invoked run did (observed
-  2026-11-21, 2.1.328), go on with them. **It marks each finding Important, Pre-existing
-  or Nit** (Claude Code changelog 2.1.328, read 2026-11-21): an Important
+  them in the turn, as the desktop app's model-invoked run did
+  (observed 2026-11-21, 2.1.328), go on with them. **It marks each
+  finding Important, Pre-existing or Nit**
+  (Claude Code changelog 2.1.328, read 2026-11-21): an Important
   one stops the commit as a critical one does, and the rest go in the
   report as left. **A finding carrying none of the three is a critical
   one**, as the changelog marks them "on most models" only; with neither
