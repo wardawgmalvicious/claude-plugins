@@ -57,8 +57,46 @@ Where Group Policy sets PowerShell's execution policy, `-ExecutionPolicy
 Bypass` cannot override it (about_Execution_Policies, read 2026-12-03):
 a policy that turns scripts off, or allows only signed ones, or only
 local ones for a downloaded copy, refuses it with `cannot be loaded`.
-Then run the commands its `Get-ToolState` lists, in that order, by hand. On macOS and
-Linux, the install lines are in § "When something is missing".
+A policy stops it running, not its commands, which `Get-ToolState`
+builds. **Run them by hand from a window outside Claude Code, not
+elevated**, for the reasons `-Install` refuses both, one step at a time
+and only where `<tool>.exe --version` prints no version or the step
+says so: the `.exe` skips an extensionless wrapper script on `PATH`,
+such as one written for Git Bash, which PowerShell cannot run. **After
+each install, open a new window from the Start
+menu and check `<tool>.exe --version` answers there before the next
+step**, which needs the `PATH` the install wrote: a tab of a running
+app, such as an editor's terminal, can keep the one it started with.
+Without `winget`, install App Installer from the Microsoft Store first.
+
+1. Git:
+   `winget install --id Git.Git --exact --source winget --scope user`
+2. gh:
+   `winget install --id GitHub.cli --exact --source winget --scope user`.
+   Where it answers that gh is already installed, run
+   `winget uninstall --id GitHub.cli --exact` and then the install
+   again, even if the uninstall finds no package (§ "When something is
+   missing").
+3. gh's sign-in, read by
+   `gh.exe auth status --active --hostname github.com`. Where it does
+   not say `Logged in to github.com`, run
+   `gh.exe auth login --scopes project`; where it does, but its
+   `Token scopes` line lacks `'project'`, run
+   `gh.exe auth refresh --scopes project`. With no `Token scopes` line,
+   as for a fine-grained token, nothing is owed: a refresh would replace
+   it with a broad one. Where GitHub cannot be reached, through a proxy
+   or TLS failure, signing in again fails too.
+4. pwsh 7:
+   `winget install --id Microsoft.PowerShell --exact --source winget --installer-type msix`
+5. uv: `winget install --id astral-sh.uv --exact --source winget`
+6. jq: `winget install --id jqlang.jq --exact --source winget`
+7. pre-commit: `uv tool install pre-commit`, then `uv tool update-shell`.
+
+Then restart Claude Code, and the app or terminal it was started from:
+neither sees a `PATH` written after it started. On macOS and Linux,
+the `jq`, `uv` and `gh` install lines are in § "When something is
+missing", and `pre-commit`'s in § "A clone without its pre-commit
+hooks".
 
 ## What it fetches, and from where
 
