@@ -1,14 +1,16 @@
 # The Logs query API: request, response, errors, limits, access
 
 What the skill's steps rest on, for a case they do not cover. Pages, read
-2026-11-17 by `microsoft-learn-mcp`, named in each line's token by the
-last part of the path:
+by `microsoft-learn-mcp` on each token's date, named in each line's token
+by the last part of the path:
 [request-format](https://learn.microsoft.com/azure/azure-monitor/logs/api/request-format),
 [response-format](https://learn.microsoft.com/azure/azure-monitor/logs/api/response-format),
 [timeouts](https://learn.microsoft.com/azure/azure-monitor/logs/api/timeouts),
 [overview](https://learn.microsoft.com/azure/azure-monitor/logs/api/overview),
 [access-api](https://learn.microsoft.com/azure/azure-monitor/logs/api/access-api),
 [manage-access](https://learn.microsoft.com/azure/azure-monitor/logs/manage-access),
+[azure-monitor-rest-api-index](https://learn.microsoft.com/azure/azure-monitor/fundamentals/azure-monitor-rest-api-index),
+[azure-resource-queries](https://learn.microsoft.com/azure/azure-monitor/logs/api/azure-resource-queries),
 [service-limits](https://learn.microsoft.com/azure/azure-monitor/fundamentals/service-limits),
 [data-ingestion-time](https://learn.microsoft.com/azure/azure-monitor/logs/data-ingestion-time).
 
@@ -21,10 +23,15 @@ last part of the path:
   `api.loganalytics.io` "is being replaced by
   `api.loganalytics.azure.com`" and stays supported "for the
   foreseeable future" (access-api, read 2026-11-17).
-- **The token's audience is `https://api.loganalytics.io`** (access-api,
-  read 2026-11-17), passed to `az rest` as `--resource`, as Learn's
-  POST sample does with the `.io` host (request-format, read
-  2026-11-17). For the `api.loganalytics.azure.com` host, `az` warns
+- **The token's audience is `https://api.loganalytics.io`**, Logs
+  query's for either host (azure-monitor-rest-api-index, read
+  2026-12-03), passed to `az rest` as `--resource`, as Learn's POST
+  sample does with the `.io` host (request-format, read 2026-11-17).
+  access-api names `https://api.loganalytics.azure.com` as a client
+  credential's audience, and its own token requests further down ask
+  for the `.io` one (access-api, read 2026-12-03); the skill keeps the
+  `.io` audience with the `.io` host. For the
+  `api.loganalytics.azure.com` host, `az` warns
   `Can't derive appropriate Azure AD resource from --url`, so without
   `--resource` it sends no token (observed 2026-11-17, azure-cli 2.90.0).
 - **`<workspace-guid>` is the workspace's `customerId`**, not its ARM
@@ -104,11 +111,20 @@ From manage-access and access-api, read 2026-11-17:
 
 - **Querying needs `Microsoft.OperationalInsights/workspaces/query/read`**,
   and `query/*/read` for every table; the built-in Log Analytics Reader
-  role carries both.
+  role carries both. Reader holds them through `*/read` (manage-access,
+  read 2026-12-03), and queried a workspace by the skill's call,
+  inherited from a management group (observed 2026-12-03, azure-cli
+  2.90.0).
 - **A workspace may allow resource-context access**, where a caller
   holding `Microsoft.Insights/logs/*/read` on a resource reads that
   resource's rows, set by the workspace's
-  `enableLogAccessUsingOnlyResourcePermissions`.
+  `enableLogAccessUsingOnlyResourcePermissions`. **The skill's
+  `/v1/workspaces/<workspace-guid>/query` is workspace-context**: a
+  resource's own logs take `/v1/subscriptions/…/query`
+  (azure-resource-queries, read 2026-12-03), and a caller holding only
+  resource permissions reaches a workspace in resource context alone
+  (manage-access, read 2026-12-03), so the skill's query refuses it:
+  it needs the role above.
 - **A new role can take several minutes to apply**, so a `403` just
   after a grant may clear by itself (overview, read 2026-11-17).
 

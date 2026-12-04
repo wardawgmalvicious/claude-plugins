@@ -1,7 +1,7 @@
 ---
 name: log-analytics
-description: "Queries an Azure Monitor Log Analytics workspace read-only by az rest against the Logs query API (api.loganalytics.io/v1/workspaces/<id>/query), no CLI extension needed. Finds the workspace GUID (customerId) from its name or a Function app's Application Insights resource, writes the KQL to a file and posts it as a JSON body, prints the PrimaryResult table as TSV, and reads a PartialError, a 204 and the API's errors: BadArgumentError, SYN0002, SEM0100, InsufficientAccessError, InvalidAuthenticationTokenAudience, PathNotFoundError, 429, 504. Carries KQL templates for a Function app's logs in a workspace-based Application Insights: AppRequests failures, AppExceptions by ProblemId, AppTraces warnings, everything around a timestamp, one OperationId, executions parsed from Executed traces, FunctionAppLogs. Never writes to Azure, installs an extension or suggests an allow rule for az rest."
-when_to_use: "Use when asked to read, query or search Log Analytics, Azure Monitor logs, Application Insights or a Function app's logs and traces from the terminal, to run KQL against a workspace, to find why a function failed at a given time, or when az monitor log-analytics query is missing or wants to install an extension, or when asked for an allow rule so its az rest queries stop prompting for permission. Not for a Fabric Eventhouse or KQL database (rti-items), nor for granting Log Analytics Reader (access)."
+description: "Queries an Azure Monitor Log Analytics workspace read-only by az rest against the Logs query API (api.loganalytics.io/v1/workspaces/{workspace-guid}/query), no CLI extension needed. Finds the workspace GUID (customerId) from its name or a Function app's Application Insights resource, writes the KQL to a file and posts it as a JSON body, prints the PrimaryResult table as TSV, and reads a PartialError, a 204 and the API's errors: BadArgumentError, SYN0002, SEM0100, InsufficientAccessError, InvalidAuthenticationTokenAudience, PathNotFoundError, 429, 504. Carries KQL templates for a Function app's logs (AppRequests failures, AppExceptions by ProblemId, AppTraces warnings, everything around a timestamp, one OperationId, executions parsed from Executed traces, FunctionAppLogs) and for an App Service web app's restarts, outages and slow starts (AppServicePlatformLogs, AppServiceHTTPLogs, AppServiceConsoleLogs). Never writes to Azure, installs an extension or suggests an allow rule for az rest."
+when_to_use: "Use when asked to read, query or search Log Analytics, Application Insights, or a Function app's or App Service web app's logs from the terminal, to run KQL against a workspace, to find why a function failed or a web app restarted or stopped answering, or when az monitor log-analytics query is missing or wants an extension, or when asked for an allow rule so its az rest queries stop prompting for permission. Not for a Fabric Eventhouse or KQL database (rti-items) or granting Log Analytics Reader (access)."
 # model: inherit  # any model: value blocks Copilot slash invocation
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
@@ -19,15 +19,20 @@ skill never makes.
 
 **Drilled from Microsoft Learn, local `az` 2.90.0 and Microsoft's public
 demo workspace on 2026-11-17.** The call, the TSV and the error shapes
-ran against the demo workspace with its key; no query here has run with
-a token, so the first real one is the check on step 1's lookup and
-step 3's `--resource`.
+ran against the demo workspace with its key. Step 1's lookup and step
+3's call, `--resource` as written, ran with a user's token against a
+real workspace, about twelve queries, `union isfuzzy=true` and `bin()`
+among them, by a caller holding only Reader (observed 2026-12-03,
+azure-cli 2.90.0).
 
 Detail lives in `references/`: `api.md` (the request and response, the
-error codes with what to do, the limits, the access a query needs) and
-`queries.md` (KQL templates for a Function app's logs). Each cites the
-Learn page behind its claims. Past them, Learn, by `microsoft-learn-mcp`
-(`microsoft_docs_search`, then `microsoft_docs_fetch`), or with no
+error codes with what to do, the limits, the access a query needs),
+`queries.md` (KQL templates for a Function app's logs) and
+`app-service.md` (KQL templates for an App Service site's restarts,
+outages and starts, with what its three tables told in one estate).
+Each cites the Learn page behind its claims. Past them, Learn, by
+`microsoft-learn-mcp` (`microsoft_docs_search`, then
+`microsoft_docs_fetch`), or with no
 server, `curl -sL -H 'Accept: text/markdown' <page URL>` (undocumented,
 read 2026-11-07). A live page that contradicts a line here wins: say so,
 act on the page, and route the fix by `capture-learning`, bar a dated
@@ -88,20 +93,29 @@ stop and say so. The `--query` path is untried against a real app
 az monitor diagnostic-settings list --resource <function-app-resource-id> --query "[].workspaceId" -o tsv
 ```
 
+**An App Service site's tables follow its diagnostic setting too**
+([monitor-app-service](https://learn.microsoft.com/azure/app-service/monitor-app-service),
+read 2026-12-03): the same command, on the site's resource ID.
+
 **Read no app settings to find it**: their values print in full.
 
 ## 2. Write the query and its body
 
 **Write the KQL with the Write tool to `<scratchpad>/query.kql`**, from
-a template in `references/queries.md` or whole. Then build the body:
+a template in `references/queries.md` or `references/app-service.md`,
+or whole. Then build the body:
 
 ```bash
-jq -b -n --rawfile q "<scratchpad>/query.kql" --arg t "PT1H" '{query: $q, timespan: $t}' > "<scratchpad>/body.json"
+b=; jq -b -n 1 >/dev/null 2>&1 && b=-b
+jq $b -n --rawfile q "<scratchpad>/query.kql" --arg t "PT1H" '{query: $q, timespan: $t}' > "<scratchpad>/body.json"
 ```
 
 **The KQL reaches no command line**, `jq`'s included, so its quotes and
 pipes need no escaping and its length meets no argument limit (observed
-2026-11-17, jq 1.8.2). `-b` stops native Windows `jq` writing CRLF.
+2026-11-17, jq 1.8.2). `-b` stops native Windows `jq` writing CRLF, and
+the first line passes it only to a jq that takes it, on any OS: jq added
+it in 1.7, and 1.6's option parser has none, so an older jq rejects it
+(jq's NEWS.md and 1.6's `src/main.c`, read 2026-12-03).
 
 **Always pass a `timespan`**: omitted, the query reads all data
 ([request-format](https://learn.microsoft.com/azure/azure-monitor/logs/api/request-format),
@@ -141,8 +155,9 @@ and `--resource` attaches the token to whatever host `--url` names
 ## 4. Read the result
 
 ```bash
-jq -b -r '.tables[0] | (.columns | map(.name)), .rows[] | @tsv' "<scratchpad>/result.json"
-jq -b -c '.error // empty' "<scratchpad>/result.json"
+b=; jq -b -n 1 >/dev/null 2>&1 && b=-b
+jq $b -r '.tables[0] | (.columns | map(.name)), .rows[] | @tsv' "<scratchpad>/result.json"
+jq $b -c '.error // empty' "<scratchpad>/result.json"
 ```
 
 The first prints a header and the rows, a tab or newline inside a cell
@@ -150,7 +165,16 @@ escaped as `\t` or `\n` (observed 2026-11-17, jq 1.8.2). The second
 prints nothing on a full result; **a `PartialError` arrives with a
 `200` and tables that may be incomplete**
 ([response-format](https://learn.microsoft.com/azure/azure-monitor/logs/api/response-format),
-read 2026-11-17): report it beside the rows.
+read 2026-11-17): report it beside the rows. After a `union
+isfuzzy=true`, read each `details[].innererror.message`: one reading
+`Failed to resolve table …` names a table the union dropped, as the
+workspace lacks it or the caller cannot read it
+([union operator](https://learn.microsoft.com/kusto/query/union-operator),
+read 2026-12-03), and any other entry is a real partial failure.
+**Neither a missing `error` nor entries that all name a table shows
+every parenthesized leg ran**: one with a bad column is dropped
+silently, so run alone a leg that returned nothing
+(`references/queries.md` § "summary").
 
 - **An empty `result.json` is a `204`, a workspace with no data, or an
   empty `200`**, a POST without its JSON body or `Content-Type`
@@ -170,7 +194,7 @@ read 2026-11-17): report it beside the rows.
   a table or column the workspace lacks (observed 2026-11-17, azure-cli
   2.90.0). `api.md`'s table has every code and what to do.
 
-## 5. A Function app's logs
+## 5. A Function app's logs, and an App Service site's
 
 **A workspace-based Application Insights resource writes `AppRequests`,
 `AppDependencies`, `AppTraces` and `AppExceptions`**, filtered by
@@ -193,6 +217,26 @@ classic-name map. Its templates, each run against the demo workspace:
 **Start a failure at `around` or `failures`, then follow an
 `OperationId` with `operation`**: the first two find the rows, the third
 tells their story.
+
+**An App Service site's restart, outage or slow start reads from three
+resource-log tables**, `AppServicePlatformLogs`, `AppServiceHTTPLogs`
+and `AppServiceConsoleLogs`, filtered by `_ResourceId` and present only
+where the site's diagnostic setting sends them.
+`references/app-service.md` holds the templates, which parsed against
+the demo workspace, whose three tables are empty, and what each table
+told in one estate:
+
+| Template | Answers |
+| --- | --- |
+| `start-durations` | how long each start took, over days; a plan's sites starting together is the sign of a platform move |
+| `restart-timeline` | the console's lines, the platform's starts and stops and the 499s, 502s and 503s around one restart, per site in order |
+| `status-per-minute` | status codes per minute, to see a gap or a burst |
+
+**Start a restart at `start-durations`, then read one start's minutes
+with `restart-timeline`**, and pair it with the activity log, as the
+reference says: no operation at that time points at the platform, not a
+deploy. **Project `AppServiceHTTPLogs`' columns by name**: its rows
+carry cookies and client IPs.
 
 ## 6. Constraints
 

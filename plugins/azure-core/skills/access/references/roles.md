@@ -142,13 +142,48 @@ triggers only, on a user-assigned identity, 2026-10-25: one observation.
 | `Microsoft.Authorization/roleAssignments/write` | Owner, User Access Administrator, Role Based Access Control Administrator | unconstrained, RBAC Administrator can "Assign themselves or others the Owner role" |
 | `Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write` | Managed Identity Contributor; Contributor and Owner through `*` | Managed Identity Operator holds read and `assign/action` only |
 | `Microsoft.Storage/storageAccounts/listkeys/action` | Owner, Contributor, Storage Account Contributor, Storage Account Key Operator Service Role, Reader and Data Access, Virtual Machine Contributor, and others across the built-in-role categories, among them VM Restore Operator, Disk Snapshot Contributor and Log Analytics Contributor | User Access Administrator "permits a security principal to assign any permissions to themselves and others" |
+| `Microsoft.Web/sites/config/list/Action` | Owner, Contributor, Website Contributor and Logic Apps Standard Contributor through `Microsoft.Web/sites/*`; Logic Apps Standard Developer by name | lists app settings and connection strings: Reader gets `AuthorizationFailed` from `az webapp config appsettings list`; a slot's is `sites/slots/config/list/Action` |
+| `Microsoft.Web/sites/publish/Action` | Owner, Contributor, Website Contributor and Logic Apps Standard Contributor through `Microsoft.Web/sites/*`; Logic Apps Standard Developer by name | opens Kudu, the app's `.scm.` site, by Entra sign-in: Reader's `az rest` to its `/api/vfs/` answers `Forbidden` |
 | `<namespace>/register/action` | Contributor and Owner, held on the subscription | |
 | A Key Vault's permission model | `Microsoft.KeyVault/vaults/write`, Contributor and Owner, per the default-model page, the portal also needing `roleAssignments/write`; the RBAC guide asks for unrestricted `roleAssignments/write` | the pages disagree, untested; Key Vault Data Access Administrator cannot |
 
 Role Based Access Control Administrator also reads "resources of all
 types, except secrets" (delegation overview). The storage-key holders
 come from the built-in-roles pages, which list more than the storage
-authorization page does (2026-11-03).
+authorization page does (2026-11-03). The App Service rows are from the
+Web and Mobile permissions and built-in-roles pages, and the Kudu row
+from the Kudu overview's RBAC section (2026-12-03).
+
+**A refused settings list has a read-only witness** where a template
+set the values. Reader read each parameter's value from the deployment
+record (observed 2026-12-03, azure-cli 2.90.0):
+
+```bash
+az deployment group show -g <resource-group> -n <deployment> --query properties.parameters
+```
+
+A `@secure()` or `securestring` parameter is missing from it: its value
+"isn't saved to the deployment history" (Data types in Bicep, read 2026-12-03).
+The record shows what that deployment wrote, not a later edit on the
+App Service's page, so say which of the two an answer rests on.
+
+**`az webapp show` fetches a credential, so Reader gets
+`AuthorizationFailed`** on `Microsoft.Web/sites/publishxml/Action`
+(observed 2026-12-03, azure-cli 2.90.0): that action gets the publishing
+profile (Web and Mobile permissions, read 2026-12-03), and "a publish
+profile is an app-level credential" (Deploy by using GitHub Actions,
+read 2026-12-03). Read a site's properties through ARM instead, which
+Reader may (observed 2026-12-03, azure-cli 2.90.0):
+
+```bash
+az resource show -g <resource-group> -n <app> --resource-type Microsoft.Web/sites --query properties.enabledHostNames -o tsv
+```
+
+The Kudu host is the `.scm.` name in that list. With a role holding the
+Kudu row's action, `az rest --method get --url
+"https://<scm-host>/api/vfs/site/wwwroot/" --resource
+"https://management.azure.com/"` lists the site's files read-only
+(observed 2026-12-03, azure-cli 2.90.0).
 
 ## Key Vault permission models
 
@@ -174,6 +209,14 @@ authorization page does (2026-11-03).
   `learn.microsoft.com/azure/role-based-access-control/built-in-roles/`
 - Role definitions:
   https://learn.microsoft.com/azure/role-based-access-control/role-definitions
+- Web permissions and the Website Contributor role:
+  https://learn.microsoft.com/azure/role-based-access-control/permissions/web-and-mobile#microsoftweb and
+  https://learn.microsoft.com/azure/role-based-access-control/built-in-roles/web-and-mobile#website-contributor
+- Kudu's RBAC permissions, and the publish profile as a credential:
+  https://learn.microsoft.com/azure/app-service/resources-kudu#rbac-permissions-required-to-access-kudu and
+  https://learn.microsoft.com/azure/app-service/deploy-github-actions
+- Secure parameters and deployment history:
+  https://learn.microsoft.com/azure/azure-resource-manager/bicep/data-types#secure-strings-and-objects
 - Delegating role assignment management:
   https://learn.microsoft.com/azure/role-based-access-control/delegate-role-assignments-overview
 - Container Registry ABAC repository permissions:

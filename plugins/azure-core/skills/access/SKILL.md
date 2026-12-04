@@ -228,6 +228,26 @@ deploy where the app runs before its roles, or run main once without the
 identity (*unverified*: reasoned from two templates, not run against an
 empty group, 2026-10-25).
 
+**A what-if by that Contributor passes where the create fails.** It
+exits 0 and lists each resource of a module holding role assignments as
+`Ignore`, under a `NestedDeploymentShortCircuited` diagnostic that
+blames an unevaluated `reference()` (observed 2026-12-03, az 2.90.0).
+`--validation-level ProviderNoRbac` checks read permission on each
+resource instead of write
+(Learn, "Bicep What-If: Preview Changes Before Deployment", read 2026-12-03),
+and previewed those modules in full (observed 2026-12-03, az 2.90.0).
+No level lets Reader run a what-if: what-if takes a deploy's
+permissions, `Microsoft.Resources/deployments/*` among them
+(same page, § "Required permissions", read 2026-12-03), and
+`ProviderNoRbac` keeps the deployment's own
+`Microsoft.Resources/deployments/whatIf/action` check
+(observed 2026-12-04, az 2.90.0), an action outside `*/read`
+(Learn, "Understand Azure role definitions", § "Actions", read 2026-12-04).
+Refused, az 2.90.0 reports `RuntimeError: The content for this response
+was already consumed`, the `AuthorizationFailed` only in its traceback
+(observed 2026-12-04, az 2.90.0). So read a what-if's `Ignore` count and
+diagnostics, never its exit code.
+
 **Role Based Access Control Administrator without conditions is close to
 Owner.** Learn lists it as able to "Assign themselves or others the
 Owner role". Delegate it with conditions limiting which roles and which
