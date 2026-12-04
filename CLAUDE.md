@@ -17,12 +17,15 @@ source repository in a file here.
 
 **The manifests are this repo's own, not the export's**: each
 `plugins/<name>/.claude-plugin/plugin.json` and its entry in
-`.claude-plugin/marketplace.json`. The export writes neither: it only
-reports each key whose value differs from the source's, for the owner
-to carry here or decline. So a stale description or keyword is fixed
-here by hand, in the export's pull request or one of its own. Read as
-exported content, a manifest stays stale, as azure-core's description
-was left after PR #23 (2026-12-04).
+`.claude-plugin/marketplace.json`. The export writes neither. It names
+a `plugin.json` key that holds behaviour, such as `dependencies`, in a
+`NOTE` where the source's differs, for the owner to carry here or
+decline, and never compares the identity and listing keys: `name`,
+`version`, `description`, `author`, `homepage`, `repository`, `license`
+and `keywords`. So on each export's pull request, check by hand that
+each plugin's `description` and `keywords` still cover what its skills
+now do, and fix them here. Read as exported content, a manifest stays
+stale, as azure-core's description was left after PR #23 (2026-12-04).
 
 **Nothing carries a `version`**, neither a marketplace entry nor a
 `plugin.json`, so installs track commits. Each plugin entry should list
