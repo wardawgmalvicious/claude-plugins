@@ -93,8 +93,11 @@
     and nothing else records it once the repo is gone. -Export reads it
     from GET /repos/{owner}/{repo}/hash-algorithm, the REST API that page
     names as the check, never from an object ID's length, which it warns
-    against; any failure there stops the read, as a snapshot without it is
-    the gap it closes. -Apply reports a mismatch as SKIP and leaves it as
+    against; any failure there stops -Export, as a snapshot without it is
+    the gap it closes. -Check and -Apply report a failed read as SKIP and
+    compare the rest, since the key never changes what -Apply writes and
+    a read the snapshot does not need must not cost the others. -Apply
+    reports a mismatch as SKIP and leaves it as
     drift: the repo has to be created again with the file's algorithm. A
     file older than the key records none, which is no drift against a
     sha1 repo, GitHub's default, so such a file still passes -Check, and
@@ -209,6 +212,8 @@ function Plan { param($m) Write-Host "  [drift] $m" -ForegroundColor Yellow }
 function Skip { param($m) Write-Host "  [SKIP]  $m" -ForegroundColor DarkYellow }
 function Fail { param($m) Write-Host "  [FAIL]  $m" -ForegroundColor Red; $script:Failures += $m }
 $script:Failures = @()
+# Set where the hash-algorithm read failed outside -Export; see the header.
+$script:HashUnread = $false
 
 #region gh helpers
 # One place that calls gh. Returns the exit code and the text; callers
@@ -292,12 +297,27 @@ function Get-LiveSetting {
     # GitHub's own spelling of the name, which -Repo matches case-insensitively.
     $settings = [ordered]@{ '_comment' = $script:Comment; '_repo' = $repoJson['full_name'] }
     # Fixed at creation, so recorded for a recreate and never applied; see the header.
-    $hashRead = Get-GhJson "repos/$Repo/hash-algorithm"
-    if ($hashRead -isnot [System.Collections.IDictionary] -or -not $hashRead.Contains('hash_algorithm') -or
-        $hashRead['hash_algorithm'] -notin @('sha1', 'sha256')) {
-        throw "gh api repos/$Repo/hash-algorithm named no hash algorithm, sha1 or sha256."
+    # A failed read stops -Export alone; -Check and -Apply skip the key.
+    $hashFailure = $null
+    $hashRead = Invoke-GhApi -Endpoint "repos/$Repo/hash-algorithm"
+    if ($hashRead.ExitCode -ne 0) {
+        $hashFailure = "gh api repos/$Repo/hash-algorithm failed: $($hashRead.Text)"
+    } else {
+        $hashJson = $null
+        try { $hashJson = $hashRead.Text | ConvertFrom-Json -AsHashtable } catch { $hashJson = $null }
+        if ($hashJson -isnot [System.Collections.IDictionary] -or -not $hashJson.Contains('hash_algorithm') -or
+            $hashJson['hash_algorithm'] -notin @('sha1', 'sha256')) {
+            $hashFailure = "gh api repos/$Repo/hash-algorithm named no hash algorithm, sha1 or sha256."
+        }
     }
-    $settings['hash_algorithm'] = $hashRead['hash_algorithm']
+    if ($null -eq $hashFailure) {
+        $settings['hash_algorithm'] = $hashJson['hash_algorithm']
+    } elseif ($Export) {
+        throw $hashFailure
+    } else {
+        $script:HashUnread = $true
+        Skip "The hash algorithm is not compared; -Export needs that read. $hashFailure"
+    }
 
     $repository = [ordered]@{}
     foreach ($key in $script:RepositoryKeys) {
@@ -459,6 +479,8 @@ function Compare-Setting {
             $same++
             continue
         }
+        # A read Get-LiveSetting could not make, already reported as SKIP.
+        if ($key -eq 'hash_algorithm' -and $liveValue -eq '<absent>' -and $script:HashUnread) { continue }
         if ($liveValue -ne $wantedValue) {
             $drift[$key] = [pscustomobject]@{ Live = $liveValue; Wanted = $wantedValue }
         } else {
