@@ -26,9 +26,13 @@ organization connectors since 2026-11-13, cited by kind. Past
 `.md` appended, by `curl`), claude.com's connector docs at
 `https://claude.com/docs/connectors/building/<page>.md` by `curl`,
 `https://code.claude.com/docs/en/mcp.md` by `curl` or the
-`claude-code-docs` server, and the SDK's `docs/` on GitHub
-(`modelcontextprotocol/typescript-sdk`, `main` for v2, `v1.x` for v1),
-raw by `curl`. A live page that contradicts a line here wins: say so,
+`claude-code-docs` server, the Skills extension's page (*MCP
+extensions*) at
+`https://modelcontextprotocol.io/extensions/skills/overview.md` by
+`curl`, and on GitHub, raw by `curl`, its specification (*ext-skills*),
+`specification/beta/skills.mdx` in `modelcontextprotocol/ext-skills`,
+and the SDK's `docs/` (`modelcontextprotocol/typescript-sdk`, `main` for
+v2, `v1.x` for v1). A live page that contradicts a line here wins: say so,
 act on the page, and route the fix by `capture-learning`, bar a dated
 measured line that names the page it overrules and the call that
 measured it, which a page changed since its date sends back to
@@ -53,7 +57,7 @@ ways outside OAuth, discovery, registration, tokens, the confused
 deputy, the SDK pieces, step-up, Entra),
 `testing.md` (the end-to-end suite, protocol probes, the server's
 record, a symptom table), `deployment.md` (what a host owes, the
-post-deploy checks, App Service, the connector rollout) and
+post-deploy checks, App Service, the rollout, served skills' reach) and
 `repo-layout.md` (what the server's repo carries for Claude).
 
 ## 1. Pick the era first
@@ -171,10 +175,11 @@ step.
   instances.
 
 **Two more ways in sit outside OAuth** (claude.com, *Authentication for
-connectors*, read 2026-11-21): a static credential, `static_headers`,
-in beta for a limited set of organizations, which an Owner enters once
-and Claude sends on every call from anyone in the organization, so it
-names the organization, never a person; and no authentication, `none`,
+connectors*, read 2026-12-05): a static credential, `static_headers`,
+which the person who adds a custom connector enters once, on any plan,
+and Claude sends on every call, an Owner entering it for everyone on
+Team and Enterprise, so there it names the organization, never a
+person; and no authentication, `none`,
 which lazy authentication splits into open tools and tools that ask for
 sign-in. `references/auth.md` opens with each.
 
@@ -222,7 +227,18 @@ Sanitize tool outputs" (MCP, *Tools*, read 2026-11-16).
   runs read-only calls in parallel (MCP schema; code.claude.com, *MCP*;
   read 2026-11-16). Mark a write `idempotentHint` only where repeating
   it with the same arguments is safe, as the page's `set_issue_status`
-  is; mark any other write neither.
+  is; set neither of those two `true` on any other write.
+- **Every tool declares both `readOnlyHint` and `destructiveHint`**:
+  "All MCP tools must declare both of these annotations", the first
+  saying the tool only reads, the second that it "can modify or delete
+  data" (claude.com, *Model Context Protocol (MCP)*, read 2026-12-05).
+  The directory checklist asks for a `title` too, with "the applicable
+  hint", `readOnlyHint: true` or `destructiveHint: true`. "Claude can
+  use these hints to decide when to ask the user for confirmation":
+  read-only tools can run without it on each call and destructive ones
+  can require it, though that can depend on the user's, the
+  organization's and the conversation's permission settings
+  (claude.com, *Connector pre-submission checklist*, read 2026-12-05).
 - **A write that got no answer is never retried**: it may have been
   saved (observed 2026-11-13, SDK 1.32.1). One client's server checks
   what it can before sending, ending a refusal "Nothing was sent.",
@@ -275,7 +291,7 @@ Sanitize tool outputs" (MCP, *Tools*, read 2026-11-16).
 ## 5. What Claude reads, and from where
 
 **A rule that must hold lives in the server, § 4; what Claude should
-know goes in one of four places**, by when it must be read and who
+know goes in one of five places**, by when it must be read and who
 changes it.
 
 - **Server instructions, for what holds across every tool.** Claude
@@ -283,11 +299,15 @@ changes it.
   session start, and cuts the instructions, and a tool description
   loaded upfront, past 4,096 characters, a description found by search
   past 16,384: put the words Claude would search for first
-  (code.claude.com, *MCP*, read 2026-12-02). One client's server builds
-  its instructions per deployment: which environment it is, so the
-  sandbox's figures are reported as test data, what it may write, and
-  that every call runs as the signed-in person
-  (observed 2026-12-02, SDK 1.32.1).
+  (code.claude.com, *MCP*, read 2026-12-02). A tool's
+  `_meta["anthropic/alwaysLoad"]` sets loading: `true` loads it upfront,
+  for one needed every turn, unless the person's `"alwaysLoad": false`
+  defers the server; `false` keeps a seldom-used one deferred under their
+  `true`, only on plugin, Agent SDK and `--mcp-config` servers, from
+  v2.1.285 (code.claude.com, *MCP*, read 2026-12-05). One client's server
+  builds its instructions per deployment: which environment it is, so the
+  sandbox's figures are reported as test data, what it may write, and that
+  every call runs as the signed-in person (observed 2026-12-02, SDK 1.32.1).
 - **Tool descriptions, for what each tool does.** A directory listing
   must "Describe what the tool does, and don't tell Claude how to
   behave", and is rejected where a description tells Claude to "pull
@@ -299,7 +319,20 @@ changes it.
   organization connector added by URL meets no directory review, and
   one client's server appends confirm-first and never-retried wording
   to every write tool itself, never trusting a tool's own text for it
-  (observed 2026-12-02, SDK 1.32.1).
+  (observed 2026-12-02, SDK 1.32.1). **For a write that must never run
+  unasked in Claude Code, the server has a lever besides wording**: set
+  `_meta["anthropic/requiresUserInteraction"]` to the JSON Boolean
+  `true` in the tool's `tools/list` entry, and Claude Code prompts on
+  every call, even in `acceptEdits`, `auto` and `bypassPermissions`
+  modes and past a matching allow rule, with no "don't ask again". **In
+  `dontAsk` mode, or a `-p` run with nothing to answer the prompt, it
+  denies the call**; an `allow` from `--permission-prompt-tool` becomes
+  a deny, the Agent SDK's `canUseTool` callback can approve, and Remote
+  Control shows the full prompt in place of its one-tap approval. The
+  page's use for it is a tool "whose permission prompt is itself the
+  point" (code.claude.com, *MCP*, read 2026-12-05). The page speaks of
+  Claude Code and the Agent SDK; no page read says claude.ai honours
+  the key.
 - **A companion plugin's skills, for workflow and domain knowledge.**
   "A connector on its own leaves Claude to work out your workflow from
   tool names. The skills are where you put the sequence of steps, the
@@ -311,6 +344,52 @@ changes it.
   calls, with no `.mcp.json`, as the organization connector already
   reaches Claude Code (observed 2026-12-02). Packaging and versions
   are `ship-plugin`'s.
+- **Skills the server serves, for workflow that ships with the server.**
+  With Skills over MCP, "a server can provide skills alongside its
+  tools", a claude.ai connector, a server you add and one from a plugin
+  alike, and Claude Code names each `<server>:<skill>`, a connector's
+  prefixed, as `claude_ai_Docs:pdf`
+  (code.claude.com, *MCP*, read 2026-12-05). The server implements the
+  Skills extension: it declares `resources` and
+  `io.modelcontextprotocol/skills` in `server/discover`, answers
+  `skills/list` and `skills/get` with each skill's frontmatter and a
+  manifest of every file's size and SHA-256 digest, and serves the files
+  by `resources/read`, on 2026-07-28 or later
+  (MCP extensions, *Skills*, read 2026-12-05). **Its reach is a beta's,
+  in Claude Code, as of 2026-12-05**: a terminal, JetBrains, the
+  desktop app's local sessions and, rolling out, the VS Code extension;
+  never cloud sessions, `claude -p` or the desktop app's own servers;
+  off under a Team or Enterprise `/login` until an Owner turns it on.
+  **How the server was added decides the scan**: Anthropic scans a
+  third-party Directory connector added on claude.ai, by `--web` too,
+  and a custom connector while an Enterprise organization keeps scanning
+  on, but no server `claude mcp add` writes to Claude Code's own config,
+  a Directory one included, so the scan's wait and limits follow the
+  route (code.claude.com, *MCP*, read 2026-12-05).
+  `references/deployment.md` § 6 has each session, sign-in, setting and
+  limit. No page read says a claude.ai chat loads them.
+  **Against a companion plugin's skills**, a
+  served skill changes with the server's deploy, once any scan passes,
+  with no plugin release, but a plugin enabled by settings also loads in
+  `-p` and CI runs
+  (code.claude.com, *Manage Claude Code plugins for your organization*, read 2026-12-05),
+  and the same format installs on claude.ai
+  (code.claude.com, *Plugins overview*, read 2026-12-05), so workflow
+  those need stays in the plugin. **Against a guide the server serves**,
+  it arrives as a skill, not a tool description sending Claude
+  elsewhere, and a guide built from the upstream's current definitions,
+  stable from list to read, can publish an ordinary manifest:
+  `"resources": "dynamic"` is for a skill "generated dynamically, such
+  that stable digests cannot be published", which a host may decline
+  (ext-skills, *Skills* specification, § "Resources", read 2026-12-05),
+  and no page read says whether Claude Code loads one. The cost is
+  approval: "A changed, added, or removed file revokes that approval"
+  (MCP extensions, *Skills*, read 2026-12-05), and Claude Code's
+  **Allow this version** holds "until the server changes the skill's
+  files" (code.claude.com, *MCP*, read 2026-12-05). So each upstream
+  change that alters the guide is approved again where a prompt shows,
+  and a scanned connector's waits for its scan; outside the beta's
+  reach the guide stays a tool.
 - **A guide the server serves, only where tools arrive without a
   release**, defined in the upstream: one client's server answers a
   `<prefix>_tool_guide` call with each such tool's guide, and the tool's
@@ -363,10 +442,24 @@ wrong connector, since production and sandbox sit side by side
   `153.61.208.0/20` (platform.claude.com, *IP addresses*, read
   2026-11-16). A server added by `claude mcp add` is reached from each
   person's machine, and one client's ingress had to admit its users'
-  machines too (observed 2026-11-13, SDK 1.32.1); whether an
-  organization connector used in Claude Code leaves from the machine or
-  the cloud, no page read says. An IP allowlist must admit both or stay
-  off, and the sign-in protects the data.
+  machines too (observed 2026-11-13, SDK 1.32.1). **A claude.ai
+  connector, organization or personal, connects from Anthropic's
+  servers wherever it is used, Claude Code included**; only a server in
+  the Claude Code configuration, by `claude mcp add` or `.mcp.json`,
+  connects from the machine. No page says the Claude Code case in one
+  sentence: `claude mcp add --web` has a message reading `claude.ai
+  connectors connect from Anthropic's servers`, its fix adding the
+  server by `--transport http` instead
+  (code.claude.com, *MCP*, read 2026-12-05), the troubleshooting page
+  sets "the CLI and `curl` connect from your machine" against claude.ai
+  connecting "from Anthropic's servers"
+  (claude.com, *Troubleshoot your connector*, read 2026-12-05), and a
+  self-hosted session's connector calls leave from Anthropic's
+  infrastructure, "through `api.anthropic.com`", not the runner
+  (code.claude.com, *Deploy self-hosted environments*, read 2026-12-05).
+  So an IP allowlist for a server used only as a connector admits
+  Anthropic's ranges; one also added by `claude mcp add` must admit each
+  person's machine too, or stay off. The sign-in protects the data.
 - **One deployment per environment**, each its own URL, credentials,
   store and connector, so a sandbox that may write and a production
   connector that may not share no setting (observed 2026-11-13, SDK

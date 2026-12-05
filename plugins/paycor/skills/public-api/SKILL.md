@@ -86,7 +86,12 @@ host, the body's fields shown in the guide's image
 (Guides § Acquire New Access Token, read 2026-12-04):
 
 ```python
+import logging
+
 import requests
+
+# urllib3 logs the token URL, key and all, below ERROR (below)
+logging.getLogger("urllib3").setLevel(logging.ERROR)
 
 
 def refresh(http, base, subscription_key, client_id, client_secret, held):
@@ -109,8 +114,17 @@ def refresh(http, base, subscription_key, client_id, client_secret, held):
             f"refresh failed before any answer: {type(error).__name__}"
         ) from None
     if response.status_code != 200:
-        # never raise_for_status(): its message carries the URL and key
-        raise RuntimeError(f"refresh answered HTTP {response.status_code}")
+        # never raise_for_status(): its message carries the URL and key.
+        # The body's "error", invalid_grant or invalid_client, holds no
+        # secret and decides who fixes it (below)
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        code = body.get("error") if isinstance(body, dict) else None
+        raise RuntimeError(
+            f"refresh answered HTTP {response.status_code}, error={code}"
+        )
     # access_token, expires_in, token_type, refresh_token
     return response.json()
 ```
@@ -130,6 +144,13 @@ So skip `raise_for_status()`, and catch `requests.RequestException`
 around the POST to raise a message naming the exception's type alone,
 `from None`, which keeps the original out of the traceback, as the
 sample does.
+**Keep `urllib3`'s logger at ERROR**, as the sample's first line does,
+whatever session the call runs on: its
+`connectionpool` logger writes each request line whole at DEBUG,
+`"POST /sts/v1/common/token?subscription-key=<key> HTTP/1.1" 400`, and
+at WARNING, the default, each retry a mounted `Retry` makes, `Retrying
+(...) after connection broken by ...: /sts/v1/common/token?subscription-key=<key>`
+(both observed 2026-12-04, requests 2.34.2, urllib3 2.8.0).
 Whether the endpoint checks the key at all was not established. Sent no
 key, a made-up key in the header and one in the query, with no
 credentials, it answered the same 400 each time,

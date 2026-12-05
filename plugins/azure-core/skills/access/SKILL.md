@@ -243,6 +243,12 @@ permissions, `Microsoft.Resources/deployments/*` among them
 `Microsoft.Resources/deployments/whatIf/action` check
 (observed 2026-12-04, az 2.90.0), an action outside `*/read`
 (Learn, "Understand Azure role definitions", § "Actions", read 2026-12-04).
+That action is the only gap: a custom role holding it alone, assignable
+on the target resource group, beside Reader, ran
+`az deployment group what-if --validation-level ProviderNoRbac` to the
+same counts as a Contributor's run, every nested module previewed, and
+was refused on that action without it (observed 2026-12-04, az 2.90.0,
+one client tenant). So a reviewer can preview with no write role.
 Refused, az 2.90.0 reports `RuntimeError: The content for this response
 was already consumed`, the `AuthorizationFailed` only in its traceback
 (observed 2026-12-04, az 2.90.0). So read a what-if's `Ignore` count and
@@ -388,6 +394,13 @@ anything.
    ```bash
    az role assignment list --assignee <principalId> --scope <resourceId> --include-inherited -o table
    ```
+
+   From Git Bash, a `<resourceId>` opening `/subscriptions/` is
+   rewritten into a path under the Git install, and az answers
+   `(MissingSubscription) The request did not have a subscription or a
+   valid tenant level resource provider.`: set
+   `MSYS2_ARG_CONV_EXCL='/subscriptions'` on the command, or run it from
+   PowerShell (observed 2026-12-04, az 2.90.0).
 
    `--include-inherited` defaults off, and without it a role granted on
    the resource group or the subscription is missing from the list;

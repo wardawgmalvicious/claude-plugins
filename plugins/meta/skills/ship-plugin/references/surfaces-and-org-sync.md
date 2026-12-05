@@ -18,24 +18,51 @@ rejects the whole plugin.
 | --- | --- | --- | --- |
 | Skills, `skills/<name>/SKILL.md` | loads | loads | loads |
 | Commands, `commands/*.md` | loads as a skill | loads, run as `/plugin-name:command` | loads |
-| Agents, `agents/*.md` | ignored | loads | loads |
-| Hooks, `hooks/hooks.json` | ignored | loads | loads |
-| Remote MCP server, `http` or `sse`, fixed URL | listed on the plugin's **Connectors** tab; works once connected there | loads; connect it on that tab | loads |
+| Agents, `agents/*.md` | ignored, except in a unified conversation (below) | loads | loads |
+| Hooks, `hooks/hooks.json` | ignored, except in a unified conversation (below) | loads | loads |
+| Remote MCP server, `http` or `sse`, fixed URL | listed under **Connectors** on the plugin's page; works once added or connected there | loads; connect it under **Connectors** on the plugin's page | loads |
 | Local MCP server, a command the app starts, `.mcpb` included | ignored | loads when the session runs on the user's computer | loads |
 | MCP server referencing `${user_config.*}` | ignored when the URL holds the reference | ignored when a referenced option has no default; never prompts | loads and prompts |
 | Executables in a top-level `bin/` | refused | refused | loads |
 | LSP servers, output styles, themes | ignored | ignored | loads |
 | Workflows, `workflows/*.js` | no page says | no page says | loads, run as `/<plugin>:<meta.name>` |
-| `settings`, a root `settings.json` or the manifest key | ignored | ignored | its `agent` key alone, deprecated (Claude Code `CHANGELOG.md`, read 2026-11-14); `SKILL.md` step 3 |
+| `settings`, a root `settings.json` or the manifest key | ignored | ignored | its `agent` key alone, deprecated (below) |
 
-**The hooks row's Chat cell is claude.com's, and may be stale on
-macOS**: Claude Desktop v7.37095.0 (2026-11-24) "changed how plugin
-hooks run on macOS in Cowork and Chat" and lets some hooks block what
-they did not before (Claude Desktop release notes, read 2026-11-30),
-which implies Chat runs hooks there, while `plugins/platform-support`
-still read "Ignored" for Chat that day. The cell stays until the page
-changes; whether Chat runs hooks on Windows or the web is unknown, and
-nothing here was run in Chat.
+**Claude Desktop can miss a command a marketplace entry defines by
+name**, in a plugin with no `plugin.json` of its own: to keep it, ship it
+as a file in the plugin's `commands/` folder
+(claude.com cowork/changelog v18.19841.1, read 2026-12-05).
+
+**Save a plugin's MCP file, such as `.mcp.json`, without a byte-order
+mark.** Claude Desktop loads no connectors from a file that starts with
+one, and the plugin's page names the file and says how to fix it; the
+exception is a plugin an organization provisions in a third-party
+deployment (claude.com cowork/changelog v18.35363.2, read 2026-12-05).
+Claude Code can't load such a file either, and before 2.1.336 `/plugin`
+showed no error for it
+(Claude Code `CHANGELOG.md` 2.1.336, read 2026-12-05).
+
+**A unified conversation is one in the new Claude experience, which
+merges chat and Cowork** with no mode to choose, and is the exception to
+chat ignoring agents and hooks (plugins/platform-support, read
+2026-12-05). It is rolling out gradually to Pro, Max and Ultra plans on
+web, desktop and mobile, and on Team and Enterprise plans is available
+where **Chat and Cowork unified** is turned on. A Pro, Max or Ultra
+account whose message box still shows **Chat** and **Cowork** options
+does not have it yet, and one that has it can't switch back
+(support.claude.com article 16761823, "Claude Cowork and chat are one
+Claude", read 2026-12-05). The article names neither agents nor hooks,
+and nothing here was run in such a conversation.
+
+**A plugin's `agent` setting is deprecated**: 2.1.323 deprecated it,
+warning at startup, in `claude plugin list` and in `claude plugin
+validate`, and removed the `subagentStatusLine` setting (Claude Code
+`CHANGELOG.md`, read 2026-11-14). Each form, a root `settings.json` or
+the manifest's `settings` key, still ran the plugin's agent as the main
+thread, its prompt and model (observed 2026-11-14, 2.1.325).
+code.claude.com no longer documents the component, so a page that covers
+it later wins. Build no new plugin on it: point users to their own
+`agent` setting or `--agent`, as the warning does.
 
 **The workflows row is code.claude.com's**, its `workflows` and
 `plugins/manifest-reference` pages (read 2026-11-30): claude.com's
@@ -60,6 +87,38 @@ name** and sets its plugins' options and secrets aside, which
 `--discard` deletes, from v2.1.321; the replacement waits while the
 declared source or `installed_plugins.json` cannot be read
 (plugins/cli-reference, plugins/troubleshooting, read 2026-11-21).
+
+**Managed `allowManagedPermissionRulesOnly` makes Claude Code ignore the
+`allowed-tools` field of a plugin's skills and commands**, unless the
+plugin's source is exempt: the plugin still loads, and developers can get
+permission prompts for tools it pre-approves. In v2.1.284 or later the
+setting applies to that field in plugins from every source except these
+(plugins/org, read 2026-12-05):
+
+- **Marketplaces in managed settings**: declared in
+  `extraKnownMarketplaces`, or matched by a `strictKnownMarketplaces`
+  entry other than a `hostPattern` or `pathPattern` one; an embedding
+  host's parent settings don't count.
+- **The organization's claude.ai marketplaces**: one it added, or a
+  default marketplace claude.ai hosts, while the developer is signed in
+  to that organization, with or without an `extraKnownMarketplaces`
+  entry. A marketplace of a member's own uploads doesn't count.
+- **Anthropic's**: built-in plugins, and an official marketplace
+  registered from Anthropic's GitHub organization with no `ref` or
+  `path`; in cloud sessions, synced plugins claude.ai marks official too.
+- **Session-only plugins**, such as `--plugin-dir`'s, which
+  `disableSideloadFlags` blocks, apart from the Claude Desktop and
+  `anthropic-skills` cases the `settings-reference` page's entry for the
+  setting lists (plugins/org, read 2026-12-05).
+
+To exempt your own marketplace's plugins, declare it in the managed
+`extraKnownMarketplaces`. Where `/status` lists a skill from it as
+ignored, check that the marketplace's entry meets the conditions for its
+type, for example: a `github` entry in `strictKnownMarketplaces` has the
+`path` the marketplace was added with, or both omit it; a marketplace
+defined by the `settings` source has no `command` plugin entries, and
+gives each `npm` entry a `registry` and a bare `package` name, with no
+version, URL or `npm:` alias in it (plugins/org, read 2026-12-05).
 
 ## Skills-directory plugins
 
@@ -139,10 +198,11 @@ or a `--plugin-dir` one wins over a skills-directory one, and the
 
 ## Organization sync
 
-Set up in **Organization settings > Plugins & skills**, **Add**, then
-**Sync from GitHub** or **Sync from GitLab**. It reads the default
-branch through the organization's GitHub App or GitLab token, so members
-need no access to the repository.
+Set up in **Organization settings**: **Add** on the **Plugins & skills**
+page, or **Add plugins** on the **Plugins** page, then **Sync from
+GitHub** or **Sync from GitLab** (plugins/org-sync, read 2026-12-05). It
+reads the default branch through the organization's GitHub App or GitLab
+token, so members need no access to the repository.
 
 The repository must pass these, or the plugin is rejected:
 
@@ -159,10 +219,15 @@ The repository must pass these, or the plugin is rejected:
   avoids the question: the sync packages it.
 - **No top-level `bin/`**: rejected with `Plugin contains a top-level
   bin/ directory`, by sync or upload; the rest of the marketplace syncs.
+  Check by validating the plugin's own folder: on a marketplace root
+  whose plugin sat in a subfolder with a file in `bin/`,
+  `claude plugin validate --strict` passed, where on that folder it
+  failed (observed 2026-12-05, 2.1.336).
 
-When it syncs: on **Re-sync**, or on each push to the default branch
-while **Sync automatically** is on, which needs the repository webhook.
-Nothing syncs on a schedule, and tags are not read.
+When it syncs: on **Re-sync**, or **Check for updates** where the button
+shows that instead (plugins/admin, read 2026-12-05), or on each push to
+the default branch while **Sync automatically** is on, which needs the
+repository webhook. Nothing syncs on a schedule, and tags are not read.
 
 In Claude Code a change arrives as each `<name>@synced` plugin syncs at
 the next session start, or, for a plugin installed from the marketplace
@@ -184,15 +249,24 @@ where (plugins/loading, read 2026-11-30):
 
 ## Availability and its limits
 
-Each plugin's **Default access**, labelled **Distribution**, **Audience**
-or **Group access…** elsewhere in the admin pages:
+Each plugin's **Default access**, labelled **Audience** in the table and
+**Group access…** for a user group. A menu may read **Available** and
+**Added by default**, the second label in their rows (plugins/admin,
+read 2026-12-05):
 
 | Setting | Members see | Can remove it |
 | --- | --- | --- |
-| **Not available** | nothing; hidden and unloaded, even where installed | not applicable |
-| **Available to install** | it under **Discover** | yes |
-| **Installed by default** | it installed | can turn it off |
+| **Not available** | nothing; hidden, can't be installed, unloaded even where installed; a Claude Tag add can still load (below) | not applicable |
+| **Available to install**, or **Available** | it listed to find, and install if wanted | yes |
+| **Installed by default**, or **Added by default** | it installed | can turn it off |
 | **Required** | it installed and always on | no |
+
+**A plugin an admin added in Claude Tag can still load when Claude works
+in a Slack channel, even Not available** (plugins/admin, read
+2026-12-05). A plugin in the organization's library on claude.ai is
+available to Claude, not active: it takes effect only where added in
+Claude Tag, and an add or removal applies to new threads only
+(claude-tag/admins/add-connections § "Attach plugins", read 2026-12-05).
 
 **Claude Code keeps a Required plugin on too**: it loads even where the
 member disabled it earlier, `claude plugin disable` refuses with `Plugin
@@ -210,19 +284,38 @@ it `required by your org` (plugins/loading, read 2026-11-30).
   or required, an Owner also adds its connector in **Organization
   settings > Connectors**, and members connect with their own accounts.
 - **A synced item cannot be reverted**; an uploaded one can, from
-  **Version history**. Fix forward in the repository and **Re-sync**,
-  with the plugin **Not available** meanwhile, and on Enterprise any
-  group with its own setting too.
+  **Version history**. Fix forward in the repository and **Re-sync** or
+  **Check for updates**, with the plugin **Not available** meanwhile, and
+  on Enterprise any group with its own setting too.
 - **Delete source** "permanently deletes every plugin in that
   marketplace for every member".
 - **Both routes at once**: a developer whose managed settings install the
   plugin and whose account syncs it gets the managed copy, and the synced
   copy reports as not loaded.
 - **Two switches stop synced plugins loading in Claude Code.** Turning
-  **Skills** off in **Organization settings > Plugins & skills >
-  Policy** stops it for the whole organization, and turns off plugins
-  and the organization's own skills in claude.ai too: members read
-  **Skills must be enabled in order to use plugins.** on **Customize >
-  Plugins**. `syncClaudeAiPlugins: false` in Claude Code managed
-  settings stops only the sync into Claude Code, leaving plugins on in
-  claude.ai and Cowork (admin, read 2026-11-07).
+  off the switch for plugins and skills stops it for the whole
+  organization. **Policy**, which holds it, is a tab where
+  **Organization settings** lists **Plugins & skills** or **Skills**,
+  else a page under **Library**. `syncClaudeAiPlugins: false` in Claude
+  Code managed settings stops only the sync into the command line and
+  Desktop's **Code** tab, leaving plugins on in claude.ai and Cowork
+  (plugins/admin, read 2026-12-05).
+- **The organization switch reaches past Claude Code** (plugins/admin
+  § "Turn plugins and skills off for everyone", read 2026-12-05):
+  - in claude.ai, members can't add or use plugins and the
+    organization's own skills are off, with a notice such as **Skills
+    must be enabled in order to use plugins.**;
+  - Cowork tasks on members' computers start without plugins, those a
+    member added to Cowork included, and without synced skills;
+  - Desktop's **Code** tab starts without synced plugins and skills,
+    while plugins installed by Claude Code on that computer still load;
+  - Claude Science stops getting the organization's plugins, and skills
+    from claude.ai;
+  - when a plugin stops loading, its hooks stop too,
+    even for a plugin you set to **Required**.
+- **Turning plugins and skills off can lose members' changes for good.**
+  Claude Desktop "may remove the synced plugins and skills it saved on
+  members' computers, along with any changes members made to them",
+  required ones and members' own installs and uploads included; turning
+  them back on downloads them again, "but the changes don't
+  come back" (the same section).

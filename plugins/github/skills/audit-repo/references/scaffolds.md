@@ -174,7 +174,7 @@ On a yes, in this order:
    this skill had scaffolded (2026-10-25). Keep the bullet where the
    audit's `Active rules on <branch>` section lists no `pull_request`
    among its `active:` types. Where it lists one, or reads classic
-   protection on, which the script does not audit, `main` may take no
+   protection on, whose settings it does not audit, `main` may take no
    fast-forward: ask how a brief lands there, offer a pull request, and
    write the answer in the bullet's place, this for a pull request, with
    the merge method the repo's settings allow:
@@ -199,6 +199,14 @@ On a yes, in this order:
    offer § "A pre-commit baseline" first, with `repo: local` hooks for
    the repo's own checks beside its two; under `core.hooksPath` a range
    run still takes it (2026-11-03).
+
+   **Run by hand, without the audit**, as `provision-board`'s step 4
+   and `file-issue`'s warning send a session, read the active rules from
+   `repos/<owner>/<repo>/rules/branches/<default>` and classic protection
+   from `branches/<default>/protection` alone, which needs admin rights
+   and answers 404 `Branch not protected` where it is off: the branch's
+   own `protected` flag reads `true` under a ruleset alone
+   ([profiles.md](profiles.md)).
 3. So root `CLAUDE.md` gains two lines, which is what reaches a session
    before any brief exists. Where the root holds `AGENTS.md` and no
    `CLAUDE.md`, they go into `AGENTS.md`; don't create a `CLAUDE.md` for
@@ -358,7 +366,7 @@ Each `identity-guard` entry runs the user's `identity-guard.sh` hook,
 config folder, against the user's identity denylist, and skips with
 exit 0 where the script is absent, so a co-developer's commit is not
 blocked; `lint-briefs` does the same without `triage-inbox` or `uv`.
-The repo this skill is authored in tests each entry both ways.
+Each entry is tested both ways.
 
 **Where `.github/workflows/` holds a workflow, offer the workflow
 linters with the baseline**, on the same yes or their own:
@@ -714,9 +722,8 @@ On a yes:
 plugin browser, **+** then **Add plugins** (plugins/install, read
 2026-12-03), beside the CLI line, though no run has installed a private
 catalog's plugin at project scope there, nor seen a `SessionStart`
-hook's `systemMessage` in a desktop session (2026-12-03). The repo this
-skill is authored in tests the script under dash and mawk, and under
-Git Bash and gawk.
+hook's `systemMessage` in a desktop session (2026-12-03). The script
+is tested under dash and mawk, and under Git Bash and gawk.
 
 ## Branch rulesets
 

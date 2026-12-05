@@ -8,7 +8,7 @@ Code, with the URL below; that entry is unprobed against this endpoint.
 
 | | |
 | --- | --- |
-| Learn | [Consume ontology (preview) as an MCP server](https://learn.microsoft.com/fabric/iq/ontology/how-to-use-ontology-mcp-server), listed as *Ontology MCP server* in [Choose a Microsoft Fabric MCP server](https://learn.microsoft.com/rest/api/fabric/articles/mcp-servers/fabric-mcp-servers-list) (both read 2026-10-20) |
+| Learn | [Consume ontology (preview) as an MCP server](https://learn.microsoft.com/fabric/iq/ontology/how-to-use-ontology-mcp-server), listed as *Ontology MCP server* in [Choose a Microsoft Fabric MCP server](https://learn.microsoft.com/rest/api/fabric/articles/mcp-servers/fabric-mcp-servers-list) (the page read 2026-12-05, the list 2026-10-20) |
 | Hosting | remote, Microsoft-hosted; HTTP |
 | Status | preview (Learn, 2026-10-20) |
 | Identity | a user; a service principal can't use it, a known issue (Learn, 2026-10-20) |
@@ -20,6 +20,12 @@ Code, with the URL below; that entry is unprobed against this endpoint.
 ```http
 https://api.fabric.microsoft.com/v1/mcp/dataPlane/workspaces/<workspace-ID>/items/<ontology-item-ID>/ontologyEndpoint
 ```
+
+**Learn says this URL is subject to change in future releases**, and
+that consumers should avoid hardcoding it in applications or
+integrations (the page's note, read 2026-12-05, with the form above
+still the one it gives). When a connection built on it fails, check the
+page for the current form.
 
 Both IDs are in the ontology's portal URL,
 `https://app.fabric.microsoft.com/groups/<workspace-ID>/ontologies/<ontology-item-ID>`.

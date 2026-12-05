@@ -52,7 +52,7 @@ set:
 | `runs` | `3` | runs per arm, 1 to 50 |
 | `max_turns` | `10` | turn cap, up to 200; hitting it is a run error |
 | `timeout_seconds` | `300` | wall clock per run, up to 3600 |
-| `allowed_tools` | `[]` | read-only tools the case may use, such as `[Read, Glob, Grep, Skill]` |
+| `allowed_tools` | `[]` | read-only tools the case may use, such as `[Read, Glob, Grep, Skill]`; these pre-approve reads in the run's workspace only, `context.add_dirs` aside (plugin-evals and permissions, read 2026-12-05) |
 | `disallowed_tools` | none | exact built-in tool names to remove from this case, such as `[Agent, TaskStop]`; omitting `Agent` from `allowed_tools` leaves it callable; Claude Code 2.1.299 or later (plugin-evals, read 2026-11-30) |
 | `plugins` | the nearest enclosing plugin | set `["../.."]` when the run finds no plugin |
 | `env` | `{}` | keys must match `EVAL_[A-Z0-9_]*` |
@@ -140,7 +140,7 @@ such as `"mcp__plugin_<plugin>_<server>__*"`.
 | `--case <glob>` | all | filter cases by name |
 | `--tag <tag...>` | all | keep cases with any of the tags |
 | `--max-cost-usd <usd>` | no ceiling | a list-price ceiling checked before each run; runs already started finish, so spend can pass it; exit 2 |
-| `--allow-tools <tools...>` | none | grants beyond the read-only set, for every case |
+| `--allow-tools <tools...>` | none | grants beyond the read-only set, for every case; pre-approve reads under another folder with `"Read(//<path>/**)"`, spelled `"Read(//c/<path>/**)"` for `C:\<path>` on native Windows (plugin-evals, read 2026-12-05) |
 | `--disallow-tools <tools...>` | none | remove these built-in tools from every case, by exact name; Claude Code 2.1.299 or later (plugin-evals, read 2026-11-30) |
 | `--scaffold` | off | run each case's `scaffold_script` |
 | `--trust-plugin` | off | skip the trust prompt, for a plugin the user would run |

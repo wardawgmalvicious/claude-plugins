@@ -6,8 +6,8 @@ landings**, as a `work-issue` session hands one to a lead: it commits on
 its own branch, checks and marks it, and pushes nothing, and the root
 session, the one the user started, lands each branch in turn (the user,
 2026-11-20). A child that works a board issue takes
-[side-session.md](side-session.md) instead, and a drift audit
-[audit-session.md](audit-session.md). Placeholders are
+[side-session.md](side-session.md) instead, and a drift audit runs as
+`lead-sessions`' headless worker, never as a side session. Placeholders are
 [preflight.md](preflight.md)'s; `<branch>` is a child's branch as
 `git branch --show-current` prints it, and `<root>` the root session's
 title as the sidebar shows it.
@@ -61,9 +61,8 @@ Each start takes:
 on 2026-11-20 it cut two children from a local `main` at least 26
 commits behind the parent's HEAD, the remote's default being another
 branch, and each child then read that `main`'s instructions. The `side-session-guard` hook refuses such a start, and one
-whose brief names neither the block's `landReady`, a drift audit's
-`audit-session.md` nor `no hand-back`, the words for a child the user
-asked to land its own work. **The app
+whose brief names neither the block's `landReady` nor `no hand-back`,
+the words for a child the user asked to land its own work. **The app
 names the branch `<prefix>/<branch_name>-<6 hex>`** (reported
 2026-11-20), the prefix a desktop setting, **Branch prefix** (desktop
 docs, read 2026-11-20), so the landing renames it.
@@ -85,7 +84,14 @@ commits.
 ```text
 Hand-back. The session titled <root> leads this run's landings: this
 session commits on its own branch and pushes nothing.
-1. Before any work, in this worktree: git fetch origin, then
+1. Before any other command, run
+   git rev-parse --path-format=absolute --git-dir --git-common-dir.
+   Two equal paths mean the app started this session in the project
+   folder, not a worktree: stop, write nothing, run no other step, and
+   end the turn with a report whose first line is
+   hand-back stopped: no worktree, then the folder, telling the user
+   that the app's Worktree location setting decides where it makes one.
+   Two unequal paths: git fetch origin, then
    git merge-base --is-ancestor <ref> HEAD. Exit 1 means the app cut
    this worktree behind <ref>: run git rebase <ref>, a refusal going to
    the user, then Read this worktree's CLAUDE.md again, since the copy
@@ -126,8 +132,22 @@ branches that edit the same files meet one at a time. This session
 hands its branch back by the mark in its task and lands nothing.
 ```
 
+**Step 1 stops a child the app started outside a worktree.** Since
+Claude Desktop v18.19841.1, a new local session whose worktree folder
+cannot be set up usually starts in the project folder instead, a notice
+saying so, and edits there on the folder's current branch
+([release notes](https://claude.com/docs/cowork/changelog.md),
+2026-12-01), where a clean tree is no sign of a worktree. The check
+is one plain read, and it makes no worktree of its own, since the
+start's `source_branch` reaches only one the app makes. **Worktree location** is under **Settings > Code** or
+**Settings > Claude Code**
+([desktop docs](https://code.claude.com/docs/en/desktop), read
+2026-12-05).
+
 **Then the parent reports and goes on.** Each child's note, as its
-turns end, opens with step 5's line, `hand-back <b>: marked <tip>`.
+turns end, opens with step 5's line, `hand-back <b>: marked <tip>`, or
+step 1's, `hand-back stopped: no worktree`: that child holds no branch
+to land, so pass it to the user and start none in its place unasked.
 
 ## The root's landing
 
@@ -215,8 +235,8 @@ parent reviewed ranges that moved under it.
   only when the second pull request read as conflicting. An
   intermediate parent may be closed by then.
 - **The same `landReady` mark a lead reads**, over a mark of its own:
-  a live lead takes these branches as it takes an audit child's, and
-  `lead-sessions`' queue is unchanged.
+  a live lead takes these branches as it takes a `work-issue`
+  session's, and `lead-sessions`' queue is unchanged.
 - **This file, the block and a hook**, over a rule or a skill: the
   sessions in that run ran neither `work-issue` nor `lead-sessions`,
   so the hook on `start_session` is what reaches a parent, and the
@@ -239,10 +259,17 @@ makes from its own controls, Branch `main`: the local branch as it
 stood, 8 commits ahead of `origin/main`, cut before the fetch the app
 then ran (app 6.28899.6, 2026-11-29), which the block's `<ref>`, local
 `<default>` on a fast-forward, matches; whether a `source_branch` start
-cuts the same way is below.
+cuts the same way is below. Step 1's check, run by hand on 2026-12-05
+in a Claude Code session's worktree, its guard allowing it: two unequal
+paths in a linked worktree, `.git/worktrees/<name>` then `.git`, and
+two equal ones in a repository's own checkout.
 
 **Not measured, each needing a desktop session**: a hand-back end to
 end; whether `source_branch` sets the base as given; whether an
 offer's `proposal_id` call reaches the hook, and with which fields; whether a root may land on a
-turn a child's note started; `startedBy` on the session list; and the block's `git rebase` and
-`git config` under a desktop worktree's guard.
+turn a child's note started; `startedBy` on the session list; the block's `git rev-parse`, `git rebase` and
+`git config` under a desktop worktree's guard; and whether a
+`start_session` start with `use_worktree` `true` takes the project
+folder fallback at all, which the release note gives for "a session
+that you start" and the desktop docs leave out (both read 2026-12-05),
+so step 1 checks either way.

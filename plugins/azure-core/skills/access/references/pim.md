@@ -44,6 +44,11 @@ az rest --url "https://management.azure.com/subscriptions/<sub>/providers/Micros
   activation had one.
 - **Instances are what is active now**; `roleAssignmentSchedules` adds
   what "will become active in the future".
+- **A deactivation lingers in the instances.** A minute after a
+  `SelfDeactivate`, `asTarget()` still listed the role, `Assigned`, its
+  `endDateTime` null, which reads as permanent, while the permissions
+  read (below) already showed it gone; a read minutes later listed
+  nothing (observed 2026-12-04, az 2.90.0). Trust the permissions read.
 
 ## Eligible roles
 
@@ -56,6 +61,16 @@ objects).
 **An eligibility at a parent can be activated at a child**, a resource
 group under an eligible subscription: Learn's Just-Enough-Access, whose
 `eligibleChildResources` API lists the children.
+
+**The portal's Add role assignment offers an eligibility first** on a
+PIM-managed scope: its Assignment type tab showed `Eligible
+(Recommended)`, time-bound for a year (observed 2026-12-04). For a role
+used routinely, choose `Active` and `Permanent`: "If you don't want to
+use the PIM functionality, select the Active assignment type and
+Permanent assignment duration options", and no eligibility can go to
+"applications, service principals, or managed identities"
+(role-assignments-portal, § "Step 6: Select assignment type", read
+2026-12-04).
 
 ## Activation is the user's
 
@@ -148,8 +163,18 @@ jq -b --arg a 'Microsoft.Authorization/roleAssignments/write' 'def m($p): ($a | 
   Contributor beside a reader and beside User Access Administrator
   (`jq` 1.8.2, 2026-10-30), not on a live response.
 - **The origin used it to wait out the lag**, polling until `true`.
-  Whether the permissions read lags in step with a deploy's own check is
-  *unverified*.
+  **It is no gate for a write at a child scope.** With User Access
+  Administrator activated at a subscription, the read for a resource
+  group listed `Microsoft.Authorization/*` from the first poll, while
+  `az role definition create` scoped to that group was refused
+  `AuthorizationFailed` at each try from 6 to 14 minutes after
+  activation, and `az role assignment create --scope <group>` from 16
+  to about 30, a fresh `az login` included. The same definition PUT by
+  `az rest` at the subscription, the group its assignable scope, and the
+  portal's Add role assignment on the group each went through at once
+  (observed 2026-12-04, az 2.90.0, one activation; cause unknown). So
+  under a fresh activation, write a custom role at the subscription and
+  assign at a child scope from the portal, rather than wait on the CLI.
 
 ## Pages
 
@@ -168,6 +193,8 @@ jq -b --arg a 'Microsoft.Authorization/roleAssignments/write' 'def m($p): ($a | 
   https://learn.microsoft.com/entra/id-governance/privileged-identity-management/pim-resource-roles-activate-your-roles
 - Privileged Identity Management APIs:
   https://learn.microsoft.com/entra/id-governance/privileged-identity-management/pim-apis
+- Assign Azure roles using the Azure portal, § Step 6:
+  https://learn.microsoft.com/azure/role-based-access-control/role-assignments-portal
 - Role definitions, `NotActions`, and custom roles' case rule:
   https://learn.microsoft.com/azure/role-based-access-control/role-definitions
   and

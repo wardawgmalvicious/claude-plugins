@@ -30,8 +30,24 @@ the app, then unarchived it, and it resumed in the main checkout with
 the worktree detached but still registered; there `git worktree remove`
 exited 255, `Permission denied`, yet unregistered it and emptied the
 directory, leaving the folder on a held handle, and the keyed
-`git branch -D` then ran. Whether archiving alone detaches the worktree
-is unmeasured.
+`git branch -D` then ran.
+
+**Archiving a session can delete its worktree**
+(code.claude.com/docs/en/desktop § "Keep uncommitted changes when a
+session is archived", read 2026-12-05). Files Git ignores, such as
+`.env`, do not count as changes, so Desktop can delete a worktree that
+holds nothing else uncommitted. Where it asks about uncommitted
+changes, **Archive anyway** discards them, and where the only changes
+are untracked files, it can delete them without asking once a pull
+request Claude opened in the session merges. In any other case with
+uncommitted changes the worktree stays on disk with them, and for a
+local session Desktop removes both about 30 days after the session is
+archived or last opened, whichever is later. The release notes
+(claude.com/docs/cowork/changelog.md, read 2026-12-05) record fixes for
+some cases of a worktree's work being lost on archive, delete or cleanup,
+in v18.19841.1 (2026-12-01) and v18.35363.2 (2026-12-04). Neither the
+page nor those two entries say whether archiving detaches a worktree it
+keeps.
 
 ## Before step 3: a generated branch name
 

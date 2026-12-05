@@ -231,15 +231,20 @@ the `cwd` string places a session: on 2026-10-16 (2.1.293) the suffix
 this line held, an `endswith` on the repo's former name, missed an idle
 session started in `skills\`, which this line placed in this tree.
 
-**`<session-id>` is this session's own id**: its transcript's filename
-less `.jsonl`, or its `claude` process's pid (below). Never the
+**`<session-id>` is this session's own id**: its `claude` process's pid
+(below), or its transcript's filename less `.jsonl` where that file is
+known some other way than the grep below. Never the
 directory above `scratchpad` in its scratchpad path: the two matched on
 2026-10-12, for an interactive session's row and a `-p` coordinator's,
 but on 2026-12-04 that folder was a short number matching no row's
 `sessionId`, in a desktop session (2.1.334) and a terminal one
 (2.1.337). A `grep -l` for that folder's name over the project folder's
 `*.jsonl` printed the terminal session's own transcript (observed
-2026-12-04, 2.1.337). Never leave this
+2026-12-04, 2.1.337), **but it proves nothing**: it matches any
+transcript naming that folder, as a lead's that read it does, and this
+session's own only once a tool call has named it, so one file printed
+can be the lead's, and taking its id leaves a live peer out. Take the
+process-ancestry pid below. Never leave this
 session's row out by name: a `claude --resume <id> -p` dropped its `-n`
 name, and the resumed coordinator was listed as the repo's former name
 suffixed `-15`.
@@ -247,7 +252,11 @@ Whether a resumed row keeps its `sessionId` is unmeasured; both
 coordinators that day found themselves by walking their process ancestry
 instead (`Get-Process -Id $PID`, then `.Parent`, up to the `claude`
 process), and that pid, passed as `<session-id>`, leaves out the same
-row. A list without that row stops the landing, with jq's `no row is
+row. Both were terminal sessions: whether a desktop session's walk up
+from its Bash tool's shell reaches a `claude` process is untested, and
+the desktop is where the scratchpad folder failed, so there a walk that
+finds no `claude` ancestor stops the landing as a wrong id does. A list
+without that row stops the landing, with jq's `no row is
 this session` and exit 5, as an empty read, output that is not JSON,
 `[]` and a wrong id each did on 2026-10-16; without the check, a list
 that read as nothing would show no one, and pass.

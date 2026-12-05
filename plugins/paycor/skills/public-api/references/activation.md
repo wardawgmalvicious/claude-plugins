@@ -30,8 +30,11 @@ The route for a company activating its own application.
 
 | Environment | URL |
 | --- | --- |
-| Production | `https://hcm.paycor.com/AppActivation/ClientActivation` |
-| Sandbox | `https://hcm-demo.paycor.com/AppActivation/ClientActivation` |
+| Production | `/AppActivation/ClientActivation` on the Paycor web app's sign-in host |
+| Sandbox | the same path on that host's `-demo` twin |
+
+Paycor's [Guides](https://developers.paycor.com/guides) give both URLs in
+full, under this section's name.
 
 1. The admin opens the URL and signs in. A 403 there means the person
    "does not have the proper HR/Payroll/Company Paycor Perform role".
@@ -55,8 +58,10 @@ For an application that receives the code at its own redirect URL.
 
 | Environment | Base URL |
 | --- | --- |
-| Production | `https://hcm.paycor.com/AppActivation/Authorize` |
-| Sandbox | `https://hcm-demo.paycor.com/AppActivation/Authorize` |
+| Production | `/AppActivation/Authorize` on the Paycor web app's sign-in host |
+| Sandbox | the same path on that host's `-demo` twin |
+
+The Guides give both in full, under this section's name.
 
 ```text
 ?client_id=<OAuth Client ID>
