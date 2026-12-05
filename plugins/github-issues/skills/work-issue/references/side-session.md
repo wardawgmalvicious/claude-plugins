@@ -33,7 +33,7 @@ own landing: a parent still in its worktree, as after a hand-off, may
 start the child there, where its preflight stops it. **Never on a turn
 another session's message or an automated event started**, such as a
 lead's `landed` reply: the app refuses `start_session` there
-(`docs/evidence/skills.md` § "lead-sessions", 2026-11-14). On
+(observed 2026-11-14). On
 either, name the issue in the report for the user to type
 `<cmd> <n>` in a session of their own. **A session Claude started
 starts at most 5 at once**: since desktop v5.11492.0 such a session
@@ -115,8 +115,8 @@ child asks the user to type `<cmd> <n>`, and waits.
   nothing to a bare-name call. Four drift-audit children proved the
   permit on 2026-11-14, each calling both typed-only audit skills in
   its first turn but one, whose second call came after an
-  auto-compaction and was refused (`docs/evidence/skills.md`
-  § "work-issue", 2026-12-05); no child has yet worked an issue end to
-  end this way.
+  auto-compaction and was refused (observed 2026-11-14, recorded
+  2026-12-05); no child has yet worked an issue end
+  to end this way.
 - **No `effort` on the start**: a start takes a level at or below the
   parent's, and the skill's pin covers the turn that claims.
