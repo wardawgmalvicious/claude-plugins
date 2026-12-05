@@ -100,6 +100,30 @@ On 2026-10-16 the first listed both accounts, and the identity root's
 took that account unprompted. A prompt blocks a tool call to its
 timeout, so settle this before pushing.
 
+## Match the local hash algorithm
+
+Git cannot push between repositories of different hash algorithms, and
+`gh repo create` has no option for a SHA-256 one (docs.github.com,
+"About SHA-256 repositories", in public preview, read 2026-12-05). So
+read the local repository's before creating:
+
+```bash
+git rev-parse --show-object-format   # sha1 or sha256
+```
+
+`sha1` takes the `gh repo create` line below as it stands. `sha256`
+replaces that line, and only that one, with a REST create:
+
+```bash
+gh api -X POST orgs/<org>/repos -f name=<repo> -f hash_algorithm=sha256 -F private=true -f description="<one line>"
+```
+
+A personal owner takes `user/repos` in place of `orgs/<org>/repos`,
+which creates for whichever account the call acts as. Keep `private`:
+left out, it is `false`, a public repository; `-F` sends it as a boolean
+(docs.github.com's REST reference for both endpoints and `gh api --help`
+at 2.104.0, read 2026-12-05).
+
 ## Create bare, then add the remote
 
 ```bash
@@ -136,3 +160,5 @@ repository, a new one included.
 
 - A PR opened before its base is pushed.
 - The `internal` visibility, and a personal owner.
+- The `sha256` create, and a push to the repository it makes: written
+  from the docs, never run.
