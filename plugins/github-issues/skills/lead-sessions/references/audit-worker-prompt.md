@@ -15,8 +15,9 @@ the folder made before its launch, by its full path in long form;
 `file-audit-findings`, each a `/` and the skill's name, as the repo or
 its plugin gives it. `<through>`, `<next-floor>` and `<run>` are a
 source's `docs/audits/ledger.md` row, each `—` where it has no row,
-and for a pair the ledger sentence is written once per id, as
-`work-issue`'s `references/audit-session.md` writes it. `<issues>` are
+and for a pair, `<partner>` and `<id>` each taking its own row, the
+ledger sentence is written once per id, naming it, as `Its
+fabric-iq-ontology row reads Through …`. `<issues>` are
 the deferred issues the launch table named as waiting on the source, or
 `none`.
 
@@ -155,7 +156,7 @@ search finds, is resumed with this same prompt and the new answer:
 - **"Where the skill says to run from the main checkout, run here"**:
   both skills say to, for the ledger and the board. The worktree was
   cut from `<default>`, and the filing prompt checks each row against
-  `<default>` before writing, as a desktop child's step 2 does.
+  `<default>` before writing.
 - **"end your turn there"**, not the tester's "go on": an audit's
   questions gate what follows, such as an unread board, and a table is
   the yes for every write after it.

@@ -32,9 +32,10 @@
 #     refusal, 2026-11-30).
 #   - a `source_branch` that names a branch, with a brief that says how the
 #     branch lands: allowed, in silence. The brief says so by `landReady`, the
-#     mark the hand-back block names; by `audit-session.md`, the file a drift
-#     audit's child reads to hand its branch to a lead; or by `no hand-back`,
-#     for a child the user asked to land its own work.
+#     mark the hand-back block names, or by `no hand-back`, for a child the
+#     user asked to land its own work. A drift audit's child, which named
+#     `audit-session.md`, passed too until lead-sessions' audits went
+#     headless alone (2026-12-05): such a brief is refused now.
 #   - a `source_branch` and no such brief: exit 2, naming the protocol to
 #     Read first. A parent that named the base may still have briefed no
 #     hand-back, and context handed back with the tool's result would come
@@ -130,8 +131,8 @@ fi
 
 RE='"source_branch"[[:space:]]*:[[:space:]]*"[^"]+"'
 if [[ $INPUT =~ $RE ]]; then
-    [[ $INPUT != *landReady* && $INPUT != *audit-session.md* && $INPUT != *'no hand-back'* ]] || exit 0
-    printf '%s\n' "side-session-guard: not started. This worktree start names its base, but its brief says nothing of how the branch lands, and a message sent after the start reaches the child only once its turn ends. Read $REF, put its hand-back block in the prompt, and start again: the child then commits on its own branch, marks it landReady and pushes nothing, and the session the user started lands it. A drift audit's brief, which names audit-session.md, passes as it is. Where the user asked for a child that lands its own work, write no hand-back in the brief, and it passes." >&2
+    [[ $INPUT != *landReady* && $INPUT != *'no hand-back'* ]] || exit 0
+    printf '%s\n' "side-session-guard: not started. This worktree start names its base, but its brief says nothing of how the branch lands, and a message sent after the start reaches the child only once its turn ends. Read $REF, put its hand-back block in the prompt, and start again: the child then commits on its own branch, marks it landReady and pushes nothing, and the session the user started lands it. Where the user asked for a child that lands its own work, write no hand-back in the brief, and it passes." >&2
     exit 2
 fi
 

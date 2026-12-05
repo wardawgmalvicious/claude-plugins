@@ -146,8 +146,8 @@ side session a Claude desktop session starts by the
 offers. It refuses a start that names neither a `source_branch` nor
 `use_worktree` `false`, since the app then picks the worktree's base,
 and a worktree start whose brief says nothing of how its branch lands:
-no `landReady`, the mark `work-issue`'s hand-back block sets, no
-`audit-session.md`, and no `no hand-back`. Each refusal names
+no `landReady`, the mark `work-issue`'s hand-back block sets, and no
+`no hand-back`. Each refusal names
 `work-issue`'s `references/hand-back.md` in the plugin's folder, for
 Claude to Read and start again with its block in the prompt. A start
 with `use_worktree` `false` passes in silence. It needs only `bash`,

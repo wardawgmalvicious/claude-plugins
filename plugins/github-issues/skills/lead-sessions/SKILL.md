@@ -19,7 +19,7 @@ each a **brief stem**, the filename less `.md`, or a board issue as
 issue's open sub-issues, as one chain, launching up to four workers at
 once, each in a fresh headless session. Given `test`, it retests the
 due stale skills, a headless tester each; given `audit`, it audits the
-due drift sources, a desktop or headless session each; bare, it only
+due drift sources, a headless worker each; bare, it only
 lands. The user stands by for the prompts the landings raise, all of
 which come to this session: that is where their attention goes instead
 of a session per brief.

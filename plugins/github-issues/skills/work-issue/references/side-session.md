@@ -35,9 +35,14 @@ another session's message or an automated event started**, such as a
 lead's `landed` reply: the app refuses `start_session` there
 (`docs/evidence/skills.md` § "lead-sessions", 2026-11-14). On
 either, name the issue in the report for the user to type
-`<cmd> <n>` in a session of their own. A
-session Claude started starts at most 5 at once, as
-[audit-session.md](audit-session.md) § "Starting the sessions" says.
+`<cmd> <n>` in a session of their own. **A session Claude started
+starts at most 5 at once**: since desktop v5.11492.0 such a session
+can start sessions in Auto mode with no approval, within "10 per
+message you type and 5 at once" (the Claude Desktop changelog,
+v5.11492.0, 2026-11-12, read 2026-11-15); no docs page states the
+limits, nor what a start past one does. Such a session is a child the
+app started, whose first message reads `Background: … Task: …`; the
+changelog states no limit for a session the user started.
 Each takes:
 
 | Field | Value |
@@ -107,9 +112,11 @@ child asks the user to type `<cmd> <n>`, and waits.
   the skills it reaches later, `commit-changes`, `review-code` and
   `file-issue`, are model-invocable. **Its `effort: xhigh` holds the
   first turn alone**, as it does when typed; its `model: inherit` loses
-  nothing to a bare-name call. The audit children proved the permit on
-  2026-11-14 ([audit-session.md](audit-session.md) § "Measured, and
-  not"); no child has yet worked an issue end to end this way.
-- **No `effort` on the start**, as for the audit children: a start
-  takes a level at or below the parent's, and the skill's pin covers
-  the turn that claims.
+  nothing to a bare-name call. Four drift-audit children proved the
+  permit on 2026-11-14, each calling both typed-only audit skills in
+  its first turn but one, whose second call came after an
+  auto-compaction and was refused (`docs/evidence/skills.md`
+  § "work-issue", 2026-12-05); no child has yet worked an issue end to
+  end this way.
+- **No `effort` on the start**: a start takes a level at or below the
+  parent's, and the skill's pin covers the turn that claims.

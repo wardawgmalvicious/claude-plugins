@@ -2,13 +2,11 @@
 
 `/github-issues:lead-sessions audit [days]` starts one session per due drift
 source, each running `audit-source-drift` and `file-audit-findings` for it,
-and lands each one's ledger rows from its own queue. Where this session can
-start a Claude desktop session, each is a desktop child, by
-`work-issue`'s
-[audit-session.md](../../work-issue/references/audit-session.md);
-where it cannot, as in a terminal, each is a headless `claude -p`
-worker in a worktree this session makes, whose questions this session
-asks (§ "A headless worker"). It runs in place of `SKILL.md` steps 2
+and lands each one's ledger rows from its own queue. Each is a headless
+`claude -p` worker in a worktree this session makes, whose questions
+this session asks (§ "A headless worker"), from a desktop session as
+from a terminal, as `test-mode.md`'s testers are. It runs in place of
+`SKILL.md` steps 2
 to 5; step 6 lands what each marks, and step 7 reports, as § "The
 report" adds. `$S` is the scratchpad; `<days>` is the number after
 `audit`, 7 where none is given; `<id>` is a registry id, the stem of
@@ -39,8 +37,8 @@ for ``^- `on-demand`: true`` and for ``^- `with`: ``, and take the
 waiting issues from the queue view's JSON, as `SKILL.md` § 2 runs it:
 each deferred issue whose `reopen_when` names an id's next audit,
 matching the longest id first, so that `fabric-iq-ontology` is not
-counted as `fabric`. **For a headless run, take each due source's open
-issues too**: each number in its row's **Issues** column that the view
+counted as `fabric`. **Take each due source's open issues too**: each
+number in its row's **Issues** column that the view
 lists Open or In flight, which `audit-source-drift` § 2 audits past
 only on the user's answer. **A precheck that exits non-zero or prints no
 JSON** leaves the sources unchecked upstream: say so in the launch
@@ -54,8 +52,9 @@ table with why:
 - **An on-demand source**: it runs only when named, as
   `audit-source-drift` with `--sources <id>`, typed.
 - **A source riding its partner**: one whose `with` line names
-  another, its partner. The two are one session, launched under the
-  partner's id with both in its brief, as `audit-session.md` says, so
+  another, its partner. The two are one worker, launched under the
+  partner's id with both in its prompts, as
+  [audit-worker-prompt.md](audit-worker-prompt.md) says, so
   the pair is due where either is, and the rider's line in the table
   names its partner.
 - **A source the precheck holds not due**: its `due` false, its `note`
@@ -65,16 +64,14 @@ table with why:
   audit owes the issue its re-check. A floor ahead holds either way,
   as an audit before it has nothing past it to read. Place the
   script's `due`, never re-derive it: it already gives a pair one.
-- **A source a child's branch already audits**: `git branch
+- **A source a worker's branch already audits**: `git branch
   --format='%(refname:short)' --list '*audit-*'` prints a name holding
-  `audit-<id>`, matched longest id first, as the app names a child's
-  branch `<prefix>/audit-<id>-<hex>` and this session a headless
-  worker's `worktree-audit-<id>`, a pair's by its partner's id.
-  **List every one, merged or not**: a child's branch sits at its base,
-  which `<default>` holds, until `file-audit-findings` commits its
-  ledger row at the end of its first turn, so `--no-merged` leaves out
-  a child still auditing, whose row a second child would overwrite
-  from the same base. A branch landed and not yet swept skips nothing
+  `audit-<id>`, matched longest id first, as this session names a
+  worker's branch `worktree-audit-<id>`, a pair's by its partner's id.
+  **List every one, merged or not**: a worker's branch sits at its
+  base, which `<default>` holds, until its filing turn commits its
+  ledger row, so `--no-merged` leaves out a worker still auditing,
+  whose row a second worker would overwrite from the same base. A branch landed and not yet swept skips nothing
   new at any `<days>` above 0: its row's **Run** is today, which the
   age rule skips already.
 
@@ -87,8 +84,7 @@ apply. **`unknown` is no skip**: such a source is due by its age.
 step 2's table: each due source, one with no row first, then the oldest
 **Run**, with its last run, its age in days, the precheck's verdict,
 the issues waiting on it and the source riding it; each skipped source
-with why; `<days>`; and the worker form the next section picks, with
-each child's model, `opus`. **A headless run's table adds the gate**:
+with why; and `<days>`. **It adds the gate**:
 each due source's open issues, and per source with any, whether to
 work them first, which leaves that source out of this run, or audit
 past them; and each worker's budget, `--max-budget-usd 20` across its
@@ -98,32 +94,6 @@ turn on the questions. A no launches nothing, and this session goes on
 as a bare lead. **With none due, ask nothing**: print the table and go
 on as a bare lead.
 
-## Starting the children
-
-**The worker form follows where this session runs.** With
-`mcp__ccd_session__start_session` among its tools, loaded or deferred,
-start one child per due source, a rider in its partner's, by
-`audit-session.md` § "Starting the sessions", every one at once, on the
-turn the user's yes opens or returns into: the app refuses a start on a
-turn another session's message or an automated event started
-(`side-session.md` § "Starting one"). That section's table passes
-`model` `opus`, and its `<issues>` are the launch table's. This
-session, which the user started, is not held to its 5 at once, which
-binds a session Claude started.
-
-**Without the tool**, as in a terminal session or a `claude -p`, run a
-headless worker per due source, by § "A headless worker". The
-environment is no guide: `CLAUDE_CODE_ENTRYPOINT` reads
-`claude-desktop` in the app (`claude/hooks/account-guard.sh`) and read
-`cli` in a terminal session, but a `claude -p` launched from a desktop
-session's shell inherits `claude-desktop` with no start tool (observed
-2026-11-21, 2.1.330); the tool decides.
-
-**The cap of four counts no child**: a child waits on the user's
-answers, not on this session, so every due source starts at once, as
-that section says. Whether the cap should count it is the first run's
-to settle (§ "Measured, and not").
-
 ## A headless worker
 
 **Each due source gets a `claude -p` worker in a worktree this session
@@ -131,8 +101,7 @@ makes**, as `test-mode.md` runs a tester, which runs three turns, each
 opening with its skill's slash command so that skill's pins run it:
 the audit, the table, and the filing on the user's answer.
 [audit-worker-prompt.md](audit-worker-prompt.md) holds the three
-prompts. A pair is one worker under its partner's id, as a desktop
-child is.
+prompts. A pair is one worker under its partner's id.
 
 **Launch what the cap allows, in the table's order**, while fewer than
 four workers' processes run: a worker counts while a turn runs, never
@@ -220,8 +189,7 @@ above 0 is not resumed: it stops. By the turn's `STATUS:` line:
 **The worker files on the board itself**, through `file-issue`, on the
 user's answer this session relays: the one exception to `SKILL.md`
 § 8's "every GitHub write is the coordinator's", since the drafts and
-the report live in the worker's conversation alone, as they do in a
-desktop child's.
+the report live in the worker's conversation alone.
 
 ## Landing a headless worker's branch
 
@@ -262,35 +230,19 @@ with `test-mode.md`'s three changes, since the worker has exited:
 - **Item 6 tells no one**, and item 7 sweeps the worktree and its
   branch at once.
 
-## While the children run
+## While the workers run
 
-**Each child hands its branch to this session**, by
-`audit-session.md` § "The child's steps": it commits its ledger rows on
-its own branch, marks it and sends `land-ready (no issue) <branch> …`,
-as `lead-hand-off.md`'s "A branch with no issue" says, its prep
-recording a `landReviewed` range. Step 6 lands it by its mark as any
-marked branch, item 4 reading `git range-diff` against that range and
-`review-code` only a patch it shows changed or new, and replies
-`landed <branch> <first>..<last>`. A `conflict` naming
-`docs/audits/ledger.md` is another source's row landed first: the child
-rebases and marks again, by its step 4. A child that stops for the
-user, on an audit's question or a refused call, stops its source alone.
-
-**A child's note is one line of the report**, as its turns end, its
-first line as the child wrote it (the child's step 5). Nothing polls: a
-mark's message wakes step 6, or a headless worker's exit its round, and
-the run ends once each child's or worker's branch has landed or it has
-stopped, this session staying the lead after it, as step 7 says.
+**Nothing polls**: each worker's exit starts its round, and the run
+ends once each worker's branch has landed or it has stopped, this
+session staying the lead after it, as step 7 says. A worker that stops
+stops its source alone.
 
 ## The report
 
 Step 7's, per source: landed, with its post-rebase SHAs and its
-child's note or its worker's last `STATUS:`; stopped, with its note or
-its resume command; skipped, and why. Then **this session's own cost**,
-as `test-mode.md` § "The report" measures it, and each child's, by the
-same script on the `sessionId` of the child's row in `claude agents
---json` where one lists it, which no run has tried for a desktop child:
-where none does, say so. **A headless worker's cost** is its latest
+worker's last `STATUS:`; stopped, with its resume command; skipped, and
+why. Then **this session's own cost**, as `test-mode.md` § "The report"
+measures it. **A worker's cost** is its latest
 turn's `total_cost_usd`, never a sum of its turns', since each resumed
 turn's already counts the turns before it (§ "A headless worker"):
 give each turn's own as the difference from the turn before it. Name
@@ -309,46 +261,45 @@ and the first turn's JSON to name it says when.
   `haiku` at `medium` and until then was read-only but for that one
   offer. Its due
   rule was its three picks less a source run today: no age, and no look
-  upstream. A lead lands the children's rows as well.
-- **Desktop children still**: the user likes answering each audit in a
-  session of its own, and works in the desktop app as much as in a
-  terminal. A terminal lead's form is the next bullet's.
-- **Headless workers where no child can start**, since the user
-  works as much in a terminal, where `/github-issues:lead-sessions audit`
-  launched nothing: a `claude -p` per source, as `test-mode.md`'s testers
-  are, whose lead was about a fifth of its first run's $76.50
-  (2026-11-17). **What it costs the user**: each audit's questions come
+  upstream. A lead lands the workers' rows as well.
+- **A headless worker wherever the lead runs**, the user's call of
+  2026-12-05, over a desktop child session per source where the lead
+  could start one, as it did from 2026-11-14: one route to keep in
+  step, not two, as `test-mode.md`'s testers already run from either
+  app. The two forms cost alike: the same nine sources took $51.63 in
+  workers under a lead on Fable 5.2 of at most $24.10 (2026-11-30), and
+  $59.63 in desktop children under leads on Opus 5.5 of $12.43
+  (2026-12-05). Each worker turn opens with its skill's slash, so its
+  pins run it, where a child's bare-name call ran on its session's
+  model, and one child read `file-issue`'s `SKILL.md` in place of
+  calling it. **What it costs the user**: each audit's questions come
   through this session, one table at a time, not in a session per
-  audit.
+  audit they can watch, and this session's context carries every
+  worker's table: 2026-11-30's lead peaked at 356k and compacted once.
 - **The gate in the launch table**: `audit-source-drift` § 2 audits no
   source past an open issue in its row without the user's answer, and
   the worker cannot ask, which first kept audits off `claude -p`
-  (`audit-session.md` § "Why each choice"). It is the one question an
-  audit asks that this session can foresee.
+  (2026-11-14). It is the one question an audit asks that this session
+  can foresee.
 - **Filing in a resumed turn**: `file-audit-findings` § 1 needs the
   report in its own conversation, so the worker that audited files, and
   its § 4 stops before the yes where no one can answer, the table left
   in a file for this session to ask.
 - **A slash opening each turn, and no `--model`**: the slash runs each
   turn on its skill's pins, as `test-mode.md`'s launch does, where a
-  desktop child's bare-name call leaves them to its session.
+  bare-name call, as a desktop child made, leaves them to its session.
 - **This session resolves a ledger conflict alone**, as `test-mode.md`
   does the stamp file's: the worker has exited, and a row a line away
   is no change of its.
 - **7 days by default**, a number after `audit` overriding it, the
   user's call of 2026-11-21.
-- **`model` `opus` on each start**: a child's bare-name call leaves the
-  two audit skills' `model: opus` unapplied, so a child runs on the
-  model it starts on, and the user's default became Fable on
-  2026-11-21. `audit-source-drift`'s frontmatter prices a typed run at
-  $7.07 on Fable against $2.15 on Opus 5.5 (2026-11-06).
 - **The precheck's `due` as given**: it holds a floor ahead and
   an unchanged source not due and gives a pair one `due`, as
   `report-backlog` § 1 places it too.
-- **A source a child's branch already audits waits**: two children of
+- **A source a worker's branch already audits waits**: two workers of
   one source write one row from one base, so the first to land makes
-  the second's row stale, which its step 2 stops on only after the
-  audit is paid for.
+  the second's row stale, which the filing prompt's ledger check stops
+  on only after the audit is paid for.
 
 ## Measured, and not
 
@@ -357,33 +308,26 @@ launch table and of a headless audit worker up to its table
 (observed 2026-11-21, 2.1.330): the due rows, each skip, the headless
 launch table with its gate, a repo with no registry going on as a bare
 lead, and, launched by hand, a worker's audit and table turns. The mode
-and its headless form were written that day from reading. **The
-desktop form then ran whole on 2026-11-21**: five due
-sources at `audit 7`, a child each, all five landed through the lead,
-one after a ledger-conflict bounce, their models, levels and costs in
-`audit-session.md` § "Measured, and not". Unmeasured:
+and its headless form were written that day from reading. **It then
+ran whole on 2026-11-30**, from a terminal lead on Fable 5.2 (CLI
+2.1.332): seven workers for nine sources, each launched by the lead,
+read by its JSON, its table asked by `AskUserQuestion` and filed on the
+board under auto mode with `--permission-prompts none`, and each
+branch landed through the lead. One filing turn stopped when the
+GitHub CLI went missing mid-run, and a fourth turn filed once it was
+back. Each worker cost $2.38 to $11.39 by its latest turn's
+`total_cost_usd`, $51.63 in all, and none compacted; the lead cost
+$24.10 at list prices, compacting once at 356k. Unmeasured:
 
-- this session's own launch and rounds: the lead's arms were denied
-  `git worktree add` and `claude -p`, and the workers ran by hand on
-  `stream-json`, so no lead has launched a worker, read its JSON or
-  asked a `table written` table;
+- a lead in a desktop session launching audit workers, as
+  `test-mode.md`'s testers are launched there;
 - an `unchanged` source kept due by an issue waiting on its next audit,
   since the live board held none on `code-review`;
-- the filing turn, which writes on GitHub, and its branch's landing; a
-  `DECIDE:` stop's resume, and a question asked beside `audited` with
-  the turn its answer resumes; and a source with findings, whose drafts
-  land under `<dir>/file-issue/drafts/`;
+- a question asked beside `audited`, with the turn its answer resumes;
 - whether a resumed `claude -p` turn whose stdin opens with a
   typed-only skill's slash runs on its `model` pin: it expands, on its
   `effort` pin, as a first turn's does (observed 2026-11-21, 2.1.330),
-  but that arm and
-  `file-audit-findings`' were already on `opus`;
+  and every 2026-11-30 worker's `modelUsage` named Opus 5.5 alone, but
+  under a default model of `opus`, so the pin went unseparated again;
 - what a resume costs after the user's answer took over an hour, when
-  the conversation's cache is written again;
-- whether auto mode under `--permission-prompts none` lets the worker's
-  `file-issue` write on GitHub, and each worker's `total_cost_usd`,
-  beside the desktop children's $3.57 to $10.43 of 2026-11-14;
-- whether `start_session` takes `model: opus` from a lead on Fable,
-  which `audit-session.md` § "Measured, and not" lists;
-- whether the cap of four should count a desktop child, which waits on
-  the user rather than on this session.
+  the conversation's cache is written again.
