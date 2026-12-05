@@ -9,7 +9,9 @@ desktop child per drift source now, and the `side-session-guard` hook
 refuses a brief that names only this file.
 
 The route as it stood, with its measured runs, is in this file's
-history, read from this skill's folder:
+history, where this skill sits in a git checkout of its repository,
+read from the skill's folder; an installed plugin's copy carries no
+history:
 
 ```bash
 git log --follow -p -- references/audit-session.md
