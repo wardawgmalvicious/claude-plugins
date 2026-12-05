@@ -118,6 +118,14 @@ defaults to the clone's origin.
   means `gh` is not reading them as an admin.
 - `-Check` prints a `[SKIP]` line when no social preview is uploaded.
   Note it: step 6 ends with that upload.
+- **The hash algorithm dies with the repo too**, and step 5 needs it.
+  GitHub fixes a repo's, `sha1` or `sha256`, when it is created, and git
+  cannot push between repos of different algorithms (GitHub's "About
+  repositories", § "About SHA-256 repositories", read 2026-12-05). The
+  snapshot records it as `hash_algorithm`, read from the REST API. A
+  snapshot older than that key records none: `-Check` passes it against
+  a SHA-1 repo and reports `[drift] hash_algorithm` against a SHA-256
+  one, so `-Export` there before the delete.
 
 ## 3. Clean the history locally
 
@@ -146,8 +154,8 @@ git for-each-ref --format='%(refname) %(contents)' | grep -i '<term>'         # 
 ```
 
 - **And the snapshot**: a description, topic or homepage naming the term
-  comes back in step 5, through `gh repo create --description` and
-  `-Apply` both. Edit it out of the file, and say so at step 4: `-Check`
+  comes back in step 5, through the create's description and `-Apply`
+  both. Edit it out of the file, and say so at step 4: `-Check`
   now reports that line as drift, and step 5 applies the edited value.
 
 ```bash
@@ -157,7 +165,8 @@ grep -i -c '<term>' <the snapshot>    # 0 is the pass
 ## 4. Checkpoint, then delete
 
 Report where things stand: the snapshot's path and `-Check`'s exit, the
-visibility recorded, the fork count, where the clean history is and that
+visibility and hash algorithm recorded, the fork count, where the clean
+history is and that
 `filter-repo` dropped `origin`, and that steps 5 and 6 follow. **Then
 wait.** The delete is the one irreversible write here — "Some deleted
 repositories can be restored within 90 days of deletion", but restoring
@@ -188,13 +197,39 @@ gh repo delete <owner>/<name> --yes    # the slug is required: without it --yes 
 
 ## 5. Create, re-add the remote, apply the snapshot
 
+First the algorithm the deleted repo had, from two records:
+
+```bash
+grep '"hash_algorithm"' <the snapshot>      # sha1 or sha256; nothing from a snapshot older than the key
+git rev-parse --show-object-format          # in the clean clone: its origin's, as a clone keeps it
+```
+
 ```bash
 export GH_TOKEN="$(command gh auth token --user <owner>)"
 [ -n "$GH_TOKEN" ] || { echo "no token for <owner>: not pinned"; exit 1; }
-gh repo create <owner>/<name> --<public|private> --description '<from the snapshot>'   # no --source --push: the hooks are not armed yet
+gh repo create <owner>/<name> --<public|private> --description '<from the snapshot>'   # sha1; no --source --push: the hooks are not armed yet
+gh api -X POST user/repos -f name='<name>' -F private=<true|false> -f description='<from the snapshot>' -f hash_algorithm=sha256   # sha256, in place of the line above
+gh api repos/<owner>/<name>/hash-algorithm -q .hash_algorithm   # must print the algorithm above
 git remote -v                                           # filter-repo removed origin; put it back:
 git remote add origin https://github.com/<owner>/<name>.git
 ```
+
+- **Create with the deleted repo's algorithm.** Where the snapshot and
+  the clone name different ones, stop and report; a snapshot with no
+  key leaves the clone to decide. Never judge by an object ID's length,
+  which GitHub's page warns against. A repo created with the wrong one
+  cannot be changed: step 6's push into it fails, as git cannot push
+  between algorithms, so delete it and create it again while it is
+  still empty.
+- **`sha256` takes the REST call**, since "GitHub CLI and GitHub Desktop
+  don't have an option to create SHA-256 repositories" ("About
+  repositories", read 2026-12-05). Its `hash_algorithm` is "in preview
+  and subject to change" (REST "Create a repository for the
+  authenticated user", read 2026-12-05). `gh repo create` sends the
+  name, description and visibility with issues and the wiki on (cli/cli
+  `pkg/cmd/repo/create/http.go` at v2.104.0, read 2026-12-05), and the
+  REST call's defaults turn both on, so it passes the rest; `-Apply`
+  then restores everything else the snapshot holds.
 
 ```powershell
 & "${CLAUDE_SKILL_DIR}/../audit-repo/scripts/repo-settings.ps1" -Apply -Path <the snapshot step 2 wrote> -Login <owner>

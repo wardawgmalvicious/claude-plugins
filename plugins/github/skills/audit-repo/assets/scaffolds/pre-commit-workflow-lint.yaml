@@ -6,10 +6,11 @@
 # template injection, dangerous triggers. A finding is fixed, or ignored on
 # its line with `# zizmor: ignore[<audit>] <why>`, never by dropping a hook.
 #
-# Each fetches its own pinned copy, so a clone and the CI job need no
-# install: actionlint is built by a Go that pre-commit downloads where none
-# is installed, which took about 3 minutes on a first run and about a second
-# after (pre-commit 4.7.0, 2026-11-20). zizmor's online audits run only with
+# Each fetches its own pinned copy, so a clone needs no install, nor does a
+# CI job running pre-commit, where the repo has one: actionlint is built by
+# a Go that pre-commit downloads where none is installed, which took about
+# 3 minutes on a first run and about a second after (pre-commit 4.7.0,
+# 2026-11-20). zizmor's online audits run only with
 # a token in GH_TOKEN, GITHUB_TOKEN or ZIZMOR_GITHUB_TOKEN. Both tags are
 # lightweight, so each rev: is the commit its tag names, the plain line of
 # `git ls-remote --tags <repo> '<tag>'`.

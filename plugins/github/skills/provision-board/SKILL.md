@@ -221,12 +221,32 @@ grep -c -E 'worktree lands (from the main checkout|by pull request)' <repo-root>
 **A `0` or `No such file or directory` is a warning beside the `todo:`
 lines, never a stop**: the board takes issues, but the first
 `work-issue` run on one stops at its preflight until the rule for briefs
-names a landing (2026-11-02). Name the fix,
-`audit-repo`'s handoff-queue step 2, which copies the bullet from its
-template for the repo's route.
+names a landing (2026-11-02).
 `file-issue`'s step 1 runs the same grep and says why it reads those
 words, so a change to either is made in both. With no checkout at hand,
 say the landing went unread.
+
+**Then offer to write the rule, on its own yes**, since nothing after
+this skill reaches it otherwise. `audit-repo`'s
+[references/scaffolds.md](../audit-repo/references/scaffolds.md)
+§ "The handoff queue" step 2 owns the route and its reasons: read it
+whole first, its by-hand paragraph naming the two reads, the default
+branch's active rules and its classic protection. **Where neither
+requires a pull request**, the yes copies the board's template as it
+stands, its fast-forward bullet and `<default>` kept as written:
+
+```bash
+mkdir -p <repo-root>/.claude/rules && cp "${CLAUDE_SKILL_DIR}/../audit-repo/assets/scaffolds/handoff-briefs-board.md" <repo-root>/.claude/rules/handoff-briefs.md
+```
+
+**Where either does**, ask how a brief lands there and write step 2's
+pull-request bullet in the fast-forward one's place. **A rule that
+exists and reads `0` is never overwritten**: Read it, since a landing
+written in other words reads as none, and offer the bullet alone as a
+diff. Either way, say step 2's caveats that apply, such as a repo with
+no `.pre-commit-config.yaml`, which step 7 leaves to `audit-repo`, and
+commit the rule by `commit-changes`. Copied so, after reading both,
+the grep read `1` (observed 2026-12-04, 2.1.337).
 
 ## 5. File the briefs, optionally
 
@@ -342,8 +362,15 @@ its repo and filter (browser-steps.md).
 ## 7. Report
 
 The board's URL, the account that wrote it, whether it was copied or
-built, the issues filed if any, the UI steps left, and a landing step 4
-found missing, with its fix. Nothing goes in a file.
+built, the issues filed if any, the UI steps left, and the landing step 4
+wrote, or found missing and left unwritten. Nothing goes in a file.
+
+**Then name `audit-repo` for the rest of the board's path**, run in the
+repo's checkout now the board exists: its step 8 offers what a board's
+repo still lacks, `references/scaffolds.md`'s handoff-queue steps 3, 5,
+6 and 7, the root instruction lines, the inbox folder, the worktree base
+and a `.worktreeinclude`, and its close-parent workflow, which this skill
+reaches none of.
 
 ## Constraints
 

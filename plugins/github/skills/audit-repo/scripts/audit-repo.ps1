@@ -71,7 +71,10 @@
     .github/workflows/actions.lock, onboards has its actions' commits
     recorded there, so an action's tag is context; a reusable workflow's
     is not, since the lockfile does not pin one, and an image's is not,
-    as the docs name none (GitHub docs, 2026-10-30).
+    as the docs name none (GitHub docs, 2026-10-30). A full SHA is 40 hex
+    characters, or 64 where the REST API reads the action's repository as
+    SHA-256; 64 anywhere else, or in a repository that read fails on, is
+    unpinned.
 
     FOUR THINGS ARE CONTEXT, NEVER A FINDING (the user's call, 2026-11-02):
     each Actions policy that applies, by name, enforcement and rule types;
@@ -613,11 +616,43 @@ if ($actionsRead.ExitCode -ne 0) {
 # lockfile's form of a local action, run "at the workflow's commit"
 # (GitHub docs, 2026-10-30). A SHA is matched in lower case, as git
 # prints one; how GitHub reads one in capitals was not checked, so it warns.
+# A full SHA is 40 hex characters, or 64 in a SHA-256 repository. No
+# Actions page found says whether uses: resolves a 64-hex ref (2026-12-05).
 function Test-PinnedUse {
     param([string]$Use)
     if ($Use.StartsWith('./') -or $Use.StartsWith('$/')) { return $true }
     if ($Use.StartsWith('docker://')) { return $Use -cmatch '@sha256:[0-9a-f]{64}$' }
-    return $Use -cmatch '@[0-9a-f]{40}$'
+    if ($Use -cmatch '@[0-9a-f]{40}$') { return $true }
+    # The owner and name go into an API path, so each is held to a name's
+    # characters, and a name of . or .., which a URL reads as a path step,
+    # is none.
+    if ($Use -cnotmatch '^(?<repo>[A-Za-z0-9_-]+/(?!\.{1,2}[/@])[A-Za-z0-9._-]+)(/[^@]*)?@[0-9a-f]{64}$') {
+        return $false
+    }
+    return Test-Sha256Repo -ActionRepo $Matches['repo']
+}
+
+# Whether an action's repo hashes with SHA-256, asked once a run. In a
+# SHA-1 repo 64 hex characters are a branch or tag name, which moves:
+# GitHub refuses a name that looks like an object ID at 40 alone ("Dealing
+# with special characters in branch and tag names", read 2026-12-05). An
+# ID's length tells no algorithm, so the REST API is asked ("About
+# repositories", same day). A failed read is said, and proves no pin.
+$script:Sha256Repos = @{}
+function Test-Sha256Repo {
+    param([string]$ActionRepo)
+    if (-not $script:Sha256Repos.ContainsKey($ActionRepo)) {
+        $read = Invoke-GhApi -Endpoint "repos/$ActionRepo/hash-algorithm"
+        $isSha256 = $false
+        if ($read.ExitCode -eq 0) {
+            $isSha256 = (Get-Key ($read.Text | ConvertFrom-Json -AsHashtable) 'hash_algorithm') -ceq 'sha256'
+        } else {
+            Info ("could not read the hash algorithm of ${ActionRepo}, so a 64-hex ref there " +
+                "counts as unpinned: $($read.Failure)")
+        }
+        $script:Sha256Repos[$ActionRepo] = $isSha256
+    }
+    return $script:Sha256Repos[$ActionRepo]
 }
 
 # The text of a contents API answer for a file, or $null where it carries
@@ -731,7 +766,7 @@ if ($actionsOn) {
                 -Why ('GitHub: "a tag can be moved or deleted if a bad actor gains access to the ' +
                     'repository storing the action"') `
                 -Fix ('pin each to the commit its tag names, the tag kept as a comment: ' +
-                    'uses: <action>@<40-hex SHA> # <tag>')
+                    'uses: <action>@<full-length SHA> # <tag>')
             $looseFiles++
         }
     }

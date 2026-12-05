@@ -86,6 +86,20 @@
         temporary interaction limits, which expire (read 2026-11-02).
       - Secrets and variables. Their values are not readable by design.
 
+    THE HASH ALGORITHM IS RECORDED, NEVER APPLIED. GitHub fixes a repo's,
+    sha1 or sha256, when it is created, and git cannot push between repos
+    of different algorithms (GitHub's "About repositories", section "About
+    SHA-256 repositories", read 2026-12-05). So a recreate must know it,
+    and nothing else records it once the repo is gone. -Export reads it
+    from GET /repos/{owner}/{repo}/hash-algorithm, the REST API that page
+    names as the check, never from an object ID's length, which it warns
+    against; any failure there stops the read, as a snapshot without it is
+    the gap it closes. -Apply reports a mismatch as SKIP and leaves it as
+    drift: the repo has to be created again with the file's algorithm. A
+    file older than the key records none, which is no drift against a
+    sha1 repo, GitHub's default, so such a file still passes -Check, and
+    drift against a sha256 one, which a recreate from it would make sha1.
+
     ACTIONS POLICIES AND PULL REQUEST LIMITS ARE RECORDED ONLY WHERE SET: a
     policy under actions.policies, and pull_request_limits on a public repo
     with its cap on or anyone on its bypass list. A private repo answers
@@ -277,6 +291,13 @@ function Get-LiveSetting {
 
     # GitHub's own spelling of the name, which -Repo matches case-insensitively.
     $settings = [ordered]@{ '_comment' = $script:Comment; '_repo' = $repoJson['full_name'] }
+    # Fixed at creation, so recorded for a recreate and never applied; see the header.
+    $hashRead = Get-GhJson "repos/$Repo/hash-algorithm"
+    if ($hashRead -isnot [System.Collections.IDictionary] -or -not $hashRead.Contains('hash_algorithm') -or
+        $hashRead['hash_algorithm'] -notin @('sha1', 'sha256')) {
+        throw "gh api repos/$Repo/hash-algorithm named no hash algorithm, sha1 or sha256."
+    }
+    $settings['hash_algorithm'] = $hashRead['hash_algorithm']
 
     $repository = [ordered]@{}
     foreach ($key in $script:RepositoryKeys) {
@@ -432,6 +453,12 @@ function Compare-Setting {
     foreach ($key in @($wantedFlat.Keys) + @($liveFlat.Keys | Where-Object { -not $wantedFlat.Contains($_) })) {
         $liveValue = if ($liveFlat.Contains($key)) { $liveFlat[$key] } else { '<absent>' }
         $wantedValue = if ($wantedFlat.Contains($key)) { $wantedFlat[$key] } else { '<absent>' }
+        # A file older than the key records no algorithm: no drift on a sha1
+        # repo, GitHub's default, and drift on a sha256 one (see the header).
+        if ($key -eq 'hash_algorithm' -and $wantedValue -eq '<absent>' -and $liveValue -eq '"sha1"') {
+            $same++
+            continue
+        }
         if ($liveValue -ne $wantedValue) {
             $drift[$key] = [pscustomobject]@{ Live = $liveValue; Wanted = $wantedValue }
         } else {
@@ -696,6 +723,13 @@ if ($drift.Contains('actions.policies')) {
 
 if ($drift.Contains('rulesets')) {
     Skip 'rulesets differ, and applying rulesets is not implemented -- change them in the UI, then -Export'
+}
+
+if ($drift.Contains('hash_algorithm')) {
+    $d = $drift['hash_algorithm']
+    Skip ("the hash algorithm is live $($d.Live), file $($d.Wanted), and GitHub fixes it when a repo is " +
+        "created -- no -Apply can change it: create the repo again with the file's, or, where the file " +
+        'records none, -Export it before any delete')
 }
 
 Step 'Re-checking'
