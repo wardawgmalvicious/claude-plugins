@@ -48,6 +48,40 @@ the 'Azure role-based access control' permission model."
 | Key Vault Contributor | control plane only: "does not allow you to access secrets, keys, or certificates" |
 | Key Vault Data Access Administrator | assigns the Key Vault data roles only, by a built-in condition; cannot change the permission model |
 
+**A caller that rotates a credential it keeps here writes it back each
+run**, which Secrets User cannot: an OAuth refresh token the provider
+replaces at each refresh, or any self-rotating secret. Give it a
+standing Key Vault Secrets Officer on that secret alone,
+`--scope <vault id>/secrets/<name>`, and Secrets User at the vault for
+the static secrets beside it; an unattended caller never takes a PIM
+eligibility, which lapses between runs. Learn calls a role on one secret
+"not recommended", bar where "Individual secrets must be shared between
+multiple applications" (rbac-guide, § "Best Practices for individual
+keys, secrets, and certificates role assignments", read 2026-12-04), as
+a token a wrapper and a pipeline both refresh is. **Learn disagrees
+with itself on the write**: rbac-guide's walkthrough assigns Secrets
+Officer at a secret's scope and tests editing that secret by it (§
+"Secret scope role assignment"), where "Secure your Azure Key Vault"
+says "Object-scope assignments only support read operations" (§
+"Identity and access management"; both read 2026-12-04), and no write
+at that scope was tested here. So test it on a scratch secret, never
+the live one: give the caller Officer on a throwaway secret in the same
+vault, under a name no real secret will take, write a test value there
+by the caller's own identity, then remove that assignment and delete
+the secret. A deleted secret stays soft-deleted, its name taken, for
+the vault's retention, "90 days by default", and purge protection, where
+on, bars purging it sooner (soft-delete-overview, § "Soft-delete
+behavior"; key-vault-recovery; both read 2026-12-04). A 403 sends the token to a vault holding it alone
+only once three causes Learn names are ruled out: a new assignment not
+yet applied, which "periodic retry" outlasts; a caller "not using the
+client ID that the customer thinks it is", so check the token's object
+id against the assignee (rest-error-codes, § "HTTP 403: Insufficient
+Permissions"); and the firewall, whose inner code is
+`ForbiddenByFirewall` (private-link-diagnostics; both read 2026-12-04).
+Compare before writing: one provider returned the same refresh token at each of seven
+refreshes, so a write per run only stacked versions (observed
+2026-12-04, a client repo).
+
 ### Storage
 
 | Role | Grants |
@@ -145,6 +179,7 @@ triggers only, on a user-assigned identity, 2026-10-25: one observation.
 | `Microsoft.Web/sites/config/list/Action` | Owner, Contributor, Website Contributor and Logic Apps Standard Contributor through `Microsoft.Web/sites/*`; Logic Apps Standard Developer by name | lists app settings and connection strings: Reader gets `AuthorizationFailed` from `az webapp config appsettings list`; a slot's is `sites/slots/config/list/Action` |
 | `Microsoft.Web/sites/publish/Action` | Owner, Contributor, Website Contributor and Logic Apps Standard Contributor through `Microsoft.Web/sites/*`; Logic Apps Standard Developer by name | opens Kudu, the app's `.scm.` site, by Entra sign-in: Reader's `az rest` to its `/api/vfs/` answers `Forbidden` |
 | `<namespace>/register/action` | Contributor and Owner, held on the subscription | |
+| `Microsoft.Insights/actionGroups/write` | Monitoring Contributor and Monitoring Policy Contributor through `actiongroups/*`; Contributor and Owner through `*` | both Monitoring roles also hold `metricalerts/*`, the alert rules that name a group |
 | A Key Vault's permission model | `Microsoft.KeyVault/vaults/write`, Contributor and Owner, per the default-model page, the portal also needing `roleAssignments/write`; the RBAC guide asks for unrestricted `roleAssignments/write` | the pages disagree, untested; Key Vault Data Access Administrator cannot |
 
 Role Based Access Control Administrator also reads "resources of all
@@ -152,7 +187,8 @@ types, except secrets" (delegation overview). The storage-key holders
 come from the built-in-roles pages, which list more than the storage
 authorization page does (2026-11-03). The App Service rows are from the
 Web and Mobile permissions and built-in-roles pages, and the Kudu row
-from the Kudu overview's RBAC section (2026-12-03).
+from the Kudu overview's RBAC section (2026-12-03); the action-group row
+is from the Monitor built-in-roles page (2026-12-04).
 
 **A refused settings list has a read-only witness** where a template
 set the values. Reader read each parameter's value from the deployment
@@ -205,7 +241,8 @@ Kudu row's action, `az rest --method get --url
 
 ## Pages
 
-- Built-in roles, privileged, security, storage, containers, identity:
+- Built-in roles, privileged, security, storage, containers, identity,
+  monitor:
   `learn.microsoft.com/azure/role-based-access-control/built-in-roles/`
 - Role definitions:
   https://learn.microsoft.com/azure/role-based-access-control/role-definitions

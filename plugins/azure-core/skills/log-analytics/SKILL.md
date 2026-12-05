@@ -90,12 +90,18 @@ stop and say so. The `--query` path is untried against a real app
 (2026-11-17):
 
 ```bash
-az monitor diagnostic-settings list --resource <function-app-resource-id> --query "[].workspaceId" -o tsv
+az monitor diagnostic-settings list --resource <function-app> --resource-group <rg> --resource-type Microsoft.Web/sites --query "[].workspaceId" -o tsv
 ```
+
+**Name the app, not its resource ID**, from Git Bash: the ID's leading
+`/` is rewritten into a path under the Git install, and az answers
+`ERROR: usage error: --resource ID | --resource NAME ...`, naming no
+path (observed 2026-12-04, azure-cli 2.90.0).
+`MSYS2_ARG_CONV_EXCL='/subscriptions'` on the command keeps the ID whole.
 
 **An App Service site's tables follow its diagnostic setting too**
 ([monitor-app-service](https://learn.microsoft.com/azure/app-service/monitor-app-service),
-read 2026-12-03): the same command, on the site's resource ID.
+read 2026-12-03): the same command, on the site's name.
 
 **Read no app settings to find it**: their values print in full.
 
