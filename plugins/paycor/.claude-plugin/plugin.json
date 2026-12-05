@@ -1,0 +1,12 @@
+{
+  "name": "paycor",
+  "description": "Paycor's Public API on the read path: the sign-in a backend runs by an admin's activation per legal entity, the token refresh and its yearly deadlines, scopes and Data Access, paging at 100 records, the rate limit, retries, and keeping personal data out of output.",
+  "author": {
+    "name": "wardawgmalvicious",
+    "url": "https://github.com/wardawgmalvicious"
+  },
+  "homepage": "https://github.com/wardawgmalvicious/claude-plugins",
+  "repository": "https://github.com/wardawgmalvicious/claude-plugins",
+  "license": "MIT",
+  "keywords": ["claude-code", "paycor", "hr", "payroll", "rest-api", "oauth"]
+}

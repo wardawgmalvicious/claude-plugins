@@ -134,6 +134,14 @@
       "skills": [
         "./skills/remote-server"
       ]
+    },
+    {
+      "name": "paycor",
+      "source": "./plugins/paycor",
+      "category": "development",
+      "skills": [
+        "./skills/public-api"
+      ]
     }
   ]
 }

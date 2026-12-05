@@ -231,9 +231,15 @@ the `cwd` string places a session: on 2026-10-16 (2.1.293) the suffix
 this line held, an `endswith` on the repo's former name, missed an idle
 session started in `skills\`, which this line placed in this tree.
 
-**`<session-id>` is this session's own id**, the directory above
-`scratchpad` in its scratchpad path. Both checked on 2026-10-12 matched:
-an interactive session's row and a `-p` coordinator's. Never leave this
+**`<session-id>` is this session's own id**: its transcript's filename
+less `.jsonl`, or its `claude` process's pid (below). Never the
+directory above `scratchpad` in its scratchpad path: the two matched on
+2026-10-12, for an interactive session's row and a `-p` coordinator's,
+but on 2026-12-04 that folder was a short number matching no row's
+`sessionId`, in a desktop session (2.1.334) and a terminal one
+(2.1.337). A `grep -l` for that folder's name over the project folder's
+`*.jsonl` printed the terminal session's own transcript (observed
+2026-12-04, 2.1.337). Never leave this
 session's row out by name: a `claude --resume <id> -p` dropped its `-n`
 name, and the resumed coordinator was listed as the repo's former name
 suffixed `-15`.

@@ -211,13 +211,21 @@ reach (declined 2026-12-03).
 ## A clone without its pre-commit hooks
 
 **Where the project's root holds `.pre-commit-config.yaml` and the
-clone has no `pre-commit` git hook, the session-start message says so**,
+clone lacks any of the git hooks `pre-commit install` installs for it,
+the session-start message says so**,
 since once a repo carries the config every clone owes the install, and
-until then only CI checks its commits. It names:
+until then a missing hook's stage runs only where CI names it, which a
+plain `pre-commit run --all-files` does for `pre-commit` alone. It
+names:
 
 ```bash
 pre-commit install --install-hooks
 ```
+
+with a `-t <type>` for each missing type, such as
+`-t pre-push -t commit-msg`, where any but `pre-commit` is missing, as
+`pre-commit` before 2.18.0 ignores `default_install_hook_types` and
+installs the `pre-commit` hook alone (its changelog, read 2026-12-04).
 
 Where `pre-commit` is not on your `PATH` either, it names
 `uv tool install pre-commit` first, and `uv tool update-shell` where uv
@@ -228,14 +236,28 @@ Python `pre-commit` was installed with, so it checks each commit with
 `pre-commit` off `PATH` too. On Windows that line counts toward the
 setup script's closing line, as the script installs `pre-commit`.
 
-The check reads files only, so a clone with its hook pays nothing: a
-linked worktree's hooks, in the main clone's `.git`, count as its own.
-Only where the hook is missing does it run `git`, once, to read
-`core.hooksPath`: while that is set, `pre-commit install` refuses to
-run, so a `pre-commit` hook in that folder keeps the message away, and
-none makes it name the setting instead. Whether to unset it is the
-repo's call. Only the `pre-commit` hook is looked for, not the
-`commit-msg` or `pre-push` hooks a config may add.
+Those hooks are the types the config's `default_install_hook_types`
+lists, or `pre-commit` where it lists none, and only every one of them
+in place keeps the message away: a config that installs only `pre-push`
+never gets a `pre-commit` hook, and a clone made before the config
+added `pre-push` holds `pre-commit` alone. Every listed type in the
+hooks folder is the only way to quiet it: a clone that skips one on
+purpose, by `pre-commit install -t pre-commit`, hears it each session.
+An explicit `[]` installs nothing, so nothing is owed. A type other
+than `pre-commit` counts in `.git/hooks` only where `pre-commit`
+wrote it, as `git lfs install` writes a `pre-push` hook of its own. In
+a project with the config, the check runs `git` once, to read
+`core.hooksPath`, as git runs no hook from `.git/hooks` while that is
+set. Unset, the hooks folder is `.git/hooks`, and a linked worktree's
+hooks, in the main clone's `.git`, count as its own. Set,
+`pre-commit install` refuses to run, so a hook there counts, whoever
+wrote it, where it names `pre-commit` outside a comment: one that never
+does, such as `git lfs`'s own, or a husky stub whatever the script it
+hands to runs, is named. Every
+listed type in that folder keeps the message away; one missing makes it
+name the setting instead, its install line with a `-t` for every listed
+type, as `.git/hooks` takes over once the setting is unset.
+Whether to unset it is the repo's call.
 
 ## Turning the downloads off
 
