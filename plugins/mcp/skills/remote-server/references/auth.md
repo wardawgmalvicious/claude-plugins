@@ -7,18 +7,18 @@ Every section below but § 9 applies to the second; § 1 to § 3, § 7 to
 § 9 and § 4's first two bullets to the first as well.
 
 **Two ways in sit outside OAuth** (claude.com, *Authentication for
-connectors*, read 2026-11-21):
+connectors*, read 2026-12-05):
 
-- **A static credential, `static_headers`, in beta for a limited set of
-  organizations**: an organization Owner enters an API key or bearer
-  token once when adding the connector, and Claude sends it as a request
-  header on every call from anyone in that organization. So it names the
-  organization, never a person: a tool that acts as the person needs
-  OAuth. `authorization`, `x-api-key` and `x-auth-token` work for every
-  connector, and any other header name needs approval from
-  `mcp-review@anthropic.com` before Owners can save it; never read it
-  from the URL. An Owner whose organization lacks the beta sees no
-  **Request headers** section when adding a connector.
+- **A static credential, `static_headers`, on custom connectors on
+  Free, Pro, Max, Ultra, Team and Enterprise plans**: the person who
+  adds the connector enters an API key or bearer token once, and Claude
+  sends it as a request header on every call. On Team and Enterprise an
+  Owner adds the connector and enters it for everyone in the
+  organization, so every member's requests carry the same key: it names
+  the organization, never a person, and a tool that acts as the person
+  needs OAuth. `authorization`, `x-api-key` and `x-auth-token` work for
+  every connector, and any other header name needs approval from
+  `mcp-review@anthropic.com` first; never read it from the URL.
 - **No authentication, `none`**: anyone with the URL is let in. To
   leave some tools open and ask for sign-in on the rest, lazy
   authentication answers a protected call with § 1's 401.
@@ -85,7 +85,13 @@ connectors*, read 2026-11-21):
   selects CIMD only when your authorization server metadata advertises
   both `"client_id_metadata_document_supported": true` and `"none"` in
   `token_endpoint_auth_methods_supported`, and otherwise falls back to
-  DCR" (claude.com, *Authentication*, read 2026-11-16). The 2026-07-28
+  DCR" (claude.com, *Authentication*, read 2026-11-16). **Where the
+  metadata lists `private_key_jwt`, CIMD can be a confidential client**:
+  Claude can present a second metadata document, its URL ending
+  `/confidential_client`, and authenticate with a signed client
+  assertion, on Enterprise Managed Auth exchanges even with `"none"`
+  unlisted, and on other sign-ins **only for some servers**
+  (claude.com, *Authentication*, read 2026-12-05). The 2026-07-28
   spec deprecates DCR for new implementations.
 - **DCR registers a client on every fresh connection** (same page), so
   registrations need an expiry: one client's server drops a client
