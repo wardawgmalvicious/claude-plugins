@@ -12,10 +12,14 @@ Time travel extended to the **SQL analytics endpoint** in June 2026 (preview) �
   [New metadata sync](https://learn.microsoft.com/fabric/data-engineering/sql-analytics-endpoint-metadata-sync#new-metadata-sync)**
   turned on (Workspace settings → Data Warehouse). Endpoints on legacy
   metadata sync don't get time travel. Whether a legacy endpoint
-  upgraded to V2 gets it is unstated: Learn's
+  upgraded to V2 gets it is unsettled. Learn's
   [time travel](https://learn.microsoft.com/fabric/data-warehouse/time-travel#limitations)
-  page still says "created with", though the metadata sync page now
-  upgrades existing endpoints (both read 2026-11-21).
+  page still says "created with", though the metadata sync page upgrades
+  existing endpoints (both read 2026-12-05). Microsoft's blog post on the
+  upgrade APIs (preview) lists time travel among what an upgraded
+  endpoint gains
+  (reported: Fabric blog `ba-p/5446936`, 2026-12-03).
+  Go by Learn's "created with" until Learn changes it.
 - **Retention is NOT the Warehouse 1–120 day window.** For a Lakehouse SQL analytics endpoint the time-travel window is governed **per table by Delta VACUUM retention** (`delta.logRetentionDuration`, default 30 days; VACUUM keeps unreferenced files 7 days by default) — controlled through Lakehouse table maintenance, not warehouse `data-retention`. Aggressive VACUUM shortens how far back you can travel even if a version still shows in table history.
 - **Read-only only** — no DML time-travel variants (SQLEP has no DML anyway).
 - Same CLS / RLS / DDM enforcement, single-hint-per-`SELECT`, current-schema, and view limitations as Warehouse.
