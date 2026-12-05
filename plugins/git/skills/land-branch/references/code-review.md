@@ -45,6 +45,22 @@ for this head, in a repo that runs one: [§ "After fix commits: `@claude
 review`"](#after-fix-commits-claude-review). Anything else after 50 is
 no verdict.
 
+**The loop stays, though gh's hints offer `gh event listen`**: the
+`claude` app's check suite sends one event as the review completes,
+about 1 s after the run's `completed_at` (observed 2026-12-04, gh
+2.106.0), but a wait on it needs a reader on the stream that reads the
+run again each time the stream attaches, since nothing is replayed
+(`gh event listen --help`, gh 2.106.0, read 2026-12-04), and that kills
+the listen as it stops, as `--follow` keeps it alive past the reader.
+In a worktree session, Bash refuses each inline form of that reader
+tried, a pipe, `<(…)`, `$(…)` or `(( ))` beside the letters `git` the
+event's name holds: "names git in a form too complex to verify"
+(observed 2026-12-04, 2.1.337); a listen by `--subscription <id>`,
+which leaves the name out, was not tried. The loop lags the review's
+end by 15 s on average, against runs of 2.5 to 10.5 minutes (observed
+2026-11-18 and 2026-12-04), and spends no tokens in the background (the
+user's call, 2026-12-04).
+
 **Where the session's own instructions forbid polling CI**, as the
 Claude desktop app's do, naming `gh` polling and saying Auto-fix sends
 an event when something needs attention (reported: a desktop session's
