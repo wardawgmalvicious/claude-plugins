@@ -352,10 +352,10 @@ which would run the repo's code and its formatters:
   matcher sees and no permission rule reaches: Claude Code skips an
   `mcp__` rule with parentheses, and a bare one asks on every command
   (permissions docs § "Match by input parameter", read 2026-11-14). So
-  answer a `Bash(...)` or `PowerShell(...)` rule there with a
-  `PreToolUse` hook on the tool that returns `permissionDecision` `ask`
-  or `deny`; a matcher naming the tool fired in a live Desktop session
-  (observed 2026-11-14, 2.1.321).
+  answer a `Bash(...)` or `PowerShell(...)` rule with a `PreToolUse` hook
+  on the tool returning `permissionDecision` `ask` or `deny` (observed
+  2026-11-14, 2.1.321), unless the user runs one reading the repo's
+  settings files, as `terminal-tool-guard` does under `CLAUDE_PROJECT_DIR`.
 - **A declared server's tools.** Azure MCP's
   `appservice webapp settings get-appsettings` is annotated Secret, its
   values able to include connection strings (Learn, 2026-10-21): a rule
