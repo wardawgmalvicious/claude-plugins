@@ -183,6 +183,7 @@ Database-level policies (`.alter database MyDB policy ...`) act as defaults; tab
 
 // Lifecycle
 .show materialized-view EventCounts statistics
+.alter materialized-view EventCounts folder "Name"
 .disable materialized-view EventCounts
 .enable materialized-view EventCounts
 .drop materialized-view EventCounts
@@ -211,6 +212,30 @@ query, and accept only `Held >= Expected`:
 ```kql
 print Held = toscalar(EventCounts | count), Expected = toscalar(<the view's query> | count)
 ```
+
+**A view's folder belongs to the object, and leaving it out resets
+nothing** (observed on a Fabric Eventhouse, 2026-12-05):
+
+- `.alter … folder` moves a view with no rebuild. Learn says the folder
+  "doesn't change the way in which the view works or is referred to in
+  queries", and takes a nested one as a backslash path, `@"Top\Sub"`
+  (read 2026-12-05); one run in a client estate moved 34 live views so,
+  each call synchronous, with no backfill and their rows untouched.
+- A `.create-or-alter materialized-view` naming no folder leaves an
+  existing view's as it was, where Learn lists `folder` for an existing
+  view and says nothing of one left out (one scratch view, its query
+  unchanged; an alter that changes the query is unmeasured). So a
+  `DatabaseSchema.kql` naming none replays harmlessly, and a check
+  before a publish need fail only on a file naming a different folder.
+- A drop-then-rename swap keeps the folder of the view renamed in: with
+  `EventCounts_rebuild` renamed over a dropped `EventCounts`, the view
+  read the rebuild's folder (one scratch pair). Give a replacement its
+  folder in its `.create`.
+- `.show database schema as csl script` writes a view's properties as
+  `with (DocString = "…", Folder = "…")` and a function's as
+  `folder = "…", docstring = "…"`, and `DatabaseSchema.kql` matches it
+  less the script's `.add materialized-view <view> admins (…)` line per
+  view. Read property names case-blind.
 
 
 ## Stored Functions and Update Policies

@@ -2,7 +2,7 @@
 name: deploy
 description: "Use when deploying, promoting or releasing Microsoft Fabric or Power BI items between workspaces — dev → test → prod, CI/CD — by any route: the fabric-cicd Python library (`FabricWorkspace`, `publish_all_items`, `parameter.yml`, `config.yml`), `fab deploy`, Git integration's Update From Git, or a deployment pipeline, scripted or run from Azure DevOps or GitHub Actions. Also a Fabric app (Rayfin, the `AppBackend` item): `npx rayfin up` across workspaces, its Git and pipeline route, and linking its scaffold's `.agents/skills/` into Claude Code. Picks the route, checks the identity, shows the plan and stops before writing to a later stage, then verifies the deploy."
 when_to_use: "Use when asked to deploy, promote or release a workspace or its items, set up a release pipeline for one, deploy a Fabric app or open a Rayfin project, create a deployment pipeline or assign a workspace to a stage, or debug a deploy: a 403 that is a missing pipeline role rather than a workspace role, an item duplicated instead of overwritten, a report that lost its semantic model, rules that didn't apply, a parameter.yml value not substituted, or a greyed-out deploy-to-previous-stage button."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---

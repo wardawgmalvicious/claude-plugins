@@ -2,7 +2,7 @@
 name: rti-items
 description: "Use for Microsoft Fabric Real-Time Intelligence items, in Git or by REST, `fab` or a script: an Eventhouse or KQL database (`.Eventhouse`, `.KQLDatabase`, `/eventhouses`, `/kqlDatabases`, KQL management commands, `.create-merge`, ingestion, materialized views, update policies, OneLake availability, KQL graph operators, its remote MCP server, workspace monitoring); an Eventstream (`.Eventstream`, `/eventstreams`, CDC, Event Hubs or Kafka sources, destinations, publish, pause and resume, a schema-associated custom endpoint and its CloudEvents producer format); an Event Schema Set (`.EventSchemaSet`, `EventSchemaSetDefinition.json`, Avro schemas, what mints a version); Activator, the Reflex item (`.Reflex`, `/reflexes`, `ReflexEntities.json`, rules and alerts); a Real-Time Dashboard, RTDB or KQL dashboard (`.KQLDashboard`, `RealTimeDashboard.json`, tiles, base queries); and a KQL queryset (`.KQLQueryset`, `RealTimeQueryset.json`, `/kqlQuerysets`). Picks the item, then reads its reference."
 when_to_use: "Use before a Read, edit or REST call on an item of type Eventhouse, KQLDatabase, Eventstream, EventSchemaSet, Reflex, KQLDashboard or KQLQueryset; before writing KQL for a Fabric KQL database; or when events are accepted and then dropped, an eventstream needs republishing, a schema version did or did not bump, an Activator rule does not fire, or a dashboard tile fails to load."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---

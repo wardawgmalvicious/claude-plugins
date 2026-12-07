@@ -2,7 +2,7 @@
 name: data-items
 description: "Use for Microsoft Fabric data items, in Git or by REST, `fab` or a script: a Data Pipeline (`.DataPipeline`, `pipeline-content.json`, `.schedules`, activity JSON, `/dataPipelines`); a Dataflow Gen2 (`.Dataflow`, `mashup.pq`, `queryMetadata.json`, `/dataflows`, its execute job, Gen1 upgrade); Spark: a notebook (`.Notebook`), PySpark or Spark SQL, a plain Python notebook with no Spark, a lakehouse and its tables, a Spark job definition or environment, a Spark job slow, queued or failed, Livy, a materialized lake view, AI Functions; a Warehouse or SQL analytics endpoint (`.Warehouse`, `/warehouses`, `/sqlEndpoints`, its T-SQL surface and unsupported types, schema evolution, MERGE, Time Travel, snapshots, monitoring); a Fabric SQL Database (`.SQLDatabase`, `/sqlDatabases`), the Azure SQL engine, which Warehouse's limits do not bind; and a User Data Functions item (`.UserDataFunction`, `function_app.py`, a function set's data function, not a Spark or DAX UDF). Picks the item, then reads its reference."
 when_to_use: "Use before a Read, edit or REST call on an item of type DataPipeline, Dataflow, Notebook, Lakehouse, SparkJobDefinition, Environment, Warehouse, SQLEndpoint, WarehouseSnapshot, SQLDatabase or UserDataFunction; before writing T-SQL for a Warehouse or SQL Database, PySpark in a notebook, or a function for a report's write-back; or when tracing a Warehouse query (labels, queryinsights, DMVs, KILL, a Capacity Metrics spike, result set caching, a stale SQL endpoint) or a Spark job."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---

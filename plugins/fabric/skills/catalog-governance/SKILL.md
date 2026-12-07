@@ -1,7 +1,7 @@
 ---
 name: catalog-governance
 description: "Audit and remediate Microsoft Fabric governance posture through the REST APIs — what the OneLake catalog Govern tab reports, done by API. Covers domains and subdomains, workspace-to-domain and workspace-to-capacity assignment, domain roles, sensitivity-label coverage and bulkSetLabels, tags, description and endorsement coverage, item ownership, and which Fabric policy set is active and what it allows (preview), split by caller tier: Fabric administrator (/v1/admin/*, scanner API) versus data owner (Core API plus workspace, domain or capacity roles). Use when asked to audit governance, find unlabeled, undescribed or unendorsed items or workspaces with no domain, bulk-assign workspaces to a domain, change labels in bulk, or say who can fix a finding. Gates every irreversible write and names the fixes that have no API. For catalog search use rest-api (fab find); for workspace roles and OneLake security use security."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: max   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---

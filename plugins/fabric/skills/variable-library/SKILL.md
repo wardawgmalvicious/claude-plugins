@@ -2,7 +2,7 @@
 name: variable-library
 description: "Use for a Microsoft Fabric Variable Library (`.VariableLibrary`, `/variableLibraries`), config-as-code that parameterizes notebooks and pipelines per environment, in Git or by REST, `fab` or a script. Covers definition parts (variables.json, settings.json, valueSets/{name}.json; omit `format`), variable types (String, Boolean, Number, Integer, DateTime, Guid, ItemReference, ConnectionReference), notebook reads by `notebookutils.variableLibrary.getLibrary('Lib').Var` (NOT `.get('lib','var')`) or `get(\"$(/**/Lib/Var)\")`, runtime limits (same workspace, no SPN, active value set), the ItemReference kernel shape (`.value()` AttributeErrors), the `bool('false')` → True trap, the pipeline `libraryVariables` block (three keys, no `libraryId`), its type mapping (Number unsupported, references → Object), Expression-object wrapping and the runtime-ID rule."
 when_to_use: "Use before a Read, edit or REST call on an item of type VariableLibrary, or when Git sync fails `InvalidContent (ValueMismatch)`."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---

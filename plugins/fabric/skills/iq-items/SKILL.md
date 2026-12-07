@@ -2,7 +2,7 @@
 name: iq-items
 description: "Use for Microsoft Fabric IQ items, in Git or by REST, `fab` or a script: an ontology (`.Ontology`, `/ontologies`: entity types, properties, relationships, data binding, semantic enrichment, its MCP server), a graph model or graph queryset (`.GraphModel`, `/graphModels`, `.GraphQuerySet`, `/graphQuerySets`: GQL over a labeled property graph), a data agent (`.DataAgent`, `/dataAgents`: natural-language Q&A over Fabric data, its MCP server, evaluation) or an operations agent (`.OperationsAgent`, `/operationsAgents`, `Configurations.json`: watches live data and acts on it). Picks the item, then reads its reference."
 when_to_use: "Use before a Read, edit or REST call on an item of type Ontology, GraphModel, GraphQuerySet, DataAgent or OperationsAgent, or before writing GQL for a Fabric graph model."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---

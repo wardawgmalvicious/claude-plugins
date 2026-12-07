@@ -9,7 +9,7 @@ The 3 highest-leverage entry points (Authenticate to Azure CLI, MSAL overview, E
 - [Microsoft identity platform overview](https://learn.microsoft.com/entra/identity-platform/) — authoritative entry point for the Microsoft Entra developer surface (apps, scopes, tokens, flows).
 - [Microsoft Authentication Library (MSAL) overview](https://learn.microsoft.com/entra/msal/overview) — language-agnostic MSAL primer; supported platforms (.NET, Python, Node.js, Java, JS, mobile), application scenarios, token-cache and refresh handling.
 - [Authentication in Microsoft Fabric (overview)](https://learn.microsoft.com/fabric/security/security-overview#authenticate) — Fabric-side framing: every Fabric request is authenticated with Microsoft Entra ID.
-- [Microsoft Entra authentication as alternative to SQL authentication in Fabric](https://learn.microsoft.com/fabric/data-warehouse/entra-id-authentication) — TDS connection auth: Entra-ID-only (no SQL auth), benefits, MFA / Conditional Access integration, role assignment via Entra groups.
+- [Microsoft Entra authentication as alternative to SQL authentication in Fabric](https://learn.microsoft.com/fabric/data-warehouse/entra-id-authentication) — TDS connection auth: Entra-ID-only (no SQL auth), benefits, MFA / Conditional Access integration, role assignment through groups in Entra.
 
 ## Fabric REST API auth
 
