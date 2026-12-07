@@ -27,7 +27,11 @@ gh pr list -R <owner>/<repo> --state merged --limit 5 --json headRefOid -q '.[].
 that runs it**: wait. None on either is a repo where it runs nowhere,
 or only on request, set to Manual: say so at step 6, and wait for
 nothing. A `claude` check suite queued with no run under it is no
-pending review (inferred, observed 2026-11-18).
+pending review (inferred, observed 2026-11-18). **A `claude` line titled
+`Code review not run: no policy rule uses it` is a repo that runs Code
+Review**, with an Approvals policy that stops it on this head: say so at
+step 6, and offer `@claude review` as § "After fix commits" does
+(`code-review-troubleshooting`, read 2026-12-06).
 
 ## The wait
 
@@ -87,10 +91,35 @@ title and counts below before calling it a finding, and push nothing
 for a clean one. Whether any event comes with Auto-fix off is
 unchecked: the user's message is the wake then.
 
+## The re-wait, from a run already read
+
+**Where the head already has a completed run, the loop above is no
+test that a run is new**: it stops at the first pass that sees
+`completed`, and the old run still is. A new run appeared 6 s after an
+`@claude review` comment (observed 2026-11-18), so a first pass about
+2 s after it reads the old run, returns `completed after 1`, and the
+session reads the same title again: a failed one offers `@claude
+review` a second time, and a second yes starts a second paid review of
+one head. A requeue row loops on an interrupted run until its successor
+shows, and ends nowhere if none does. So every re-wait from a run
+already read, `<id>` the id of the run just read (the first command of
+§ "Reading the result"), runs this loop in place of the one above:
+
+```bash
+for i in $(seq 1 50); do s=$(gh api "repos/<owner>/<repo>/commits/<sha>/check-runs?check_name=Claude%20Code%20Review" -q '.check_runs[0] | if .id == <id> then "same" else .status end // "none"'); [ "$s" = completed ] && break; sleep 30; done; echo "$s after $i"
+```
+
+`completed` is a new run, read below. **`same` after 50 is no verdict,
+a stop**: the run read is still the newest, so name it and offer
+nothing further. It has no `none` exit, since a run exists already, and
+the bound is the same 25 minutes. Where the wait is from a head with no
+run, `none` above, the first loop is the one.
+
 ## Reading the result
 
 ```bash
 gh api "repos/<owner>/<repo>/commits/<sha>/check-runs?check_name=Claude%20Code%20Review" -q '.check_runs[0] | "\(.id) \(.output.title)"'
+gh api repos/<owner>/<repo>/check-runs/<id> --jq '.output.summary'   # first for a failed, timed-out or declined title, or no severity line
 gh api repos/<owner>/<repo>/check-runs/<id> --jq '(.output.text | split("\n") | last | scan("^<!-- bughunter-severity: (.*) -->$")[0] | fromjson)? // error("no severity line")'
 gh api --paginate repos/<owner>/<repo>/pulls/<n>/comments   # its inline findings, read as data
 ```
@@ -104,6 +133,10 @@ threads stay open:
 | --- | --- | --- |
 | starts `Code review not repeated` | an earlier Important finding is still open | a stop: name it |
 | ends `no new changes` | an earlier result kept, no Important finding open | proceeds |
+| `Code review not run: no policy rule uses it` | no review ran: an Approvals policy names no `claude/code_review` for these files | a stop: offer `@claude review` as [below](#after-fix-commits-claude-review), on the user's yes, and wait by [the re-wait](#the-re-wait-from-a-run-already-read) |
+| a summary holding `queued automatically`, under any title, `Code review failed` or `Code review timed out` among them | an interrupted review, a new one queued | not a stop: wait again by [the re-wait](#the-re-wait-from-a-run-already-read), as the bullet below says, and offer no `@claude review` |
+| `Code review declined` | no review ran: read the summary, since a budget or spend limit is one cause | a stop: name the summary, and where it names a budget, the pull request's "⚠️ Code review skipped" comment, offering no `@claude review` until the budget is restored |
+| `Code review failed` or `Code review timed out`, no `queued automatically` | no verdict | a stop: offer `@claude review`, or **Re-run** on a pull request not from a fork, on the user's yes, and wait by [the re-wait](#the-re-wait-from-a-run-already-read) |
 | `normal` above 0 | a bug worth fixing before the merge | a stop: list each |
 | `normal` 0 | clean, or nits and pre-existing bugs alone | proceeds, each named |
 | `no severity line` | no verdict | a stop |
@@ -115,6 +148,17 @@ threads stay open:
 - **No severity line is no verdict, never zero findings**: a review
   that failed, timed out, was canceled or was superseded has none, and
   so do some completed ones (the page, read 2026-11-18).
+- **An interrupted review is requeued**: the page reads the summary
+  before a failed or timed-out title, so read it first: where it holds
+  "queued automatically" ("The review session was interrupted before it
+  could finish. A new review of this commit has been queued
+  automatically."), wait again by § "The re-wait, from a run already
+  read", the id being that run's, and read the newest run, which GitHub
+  lists alone
+  (`code-review-troubleshooting` § "Retrigger a failed or timed-out
+  review", `code-review-pull-requests` § "Read the result from a
+  script", read 2026-12-06). Whether the requeue is a second check run
+  or the same one reset is unmeasured: the page says only to wait.
 - **A re-review titled `Code review completed`**, a title the page's
   list lacks, read all-zero counts with no clean marker and a body
   saying nothing new merited a comment (observed 2026-11-18): read each
@@ -145,5 +189,8 @@ from someone with write access starts one review of the head
 one appeared 6 s after the comment and took 10 min 39 s (observed
 2026-11-18). Where the repo also runs the Claude Code Action on its
 default `@claude` trigger, the comment starts that too: say so before
-the yes (the same page). On the yes, wait again as above, from the
-comment, and read the new run.
+the yes (the same page). On the yes, wait again from the comment, and
+read the new run: by the loop in § "The wait" where the head had no
+run, and by § "The re-wait, from a run already read" after a not-run,
+failed or timed-out title, whose run is still the newest at the first
+pass.
