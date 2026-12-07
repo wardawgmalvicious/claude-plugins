@@ -5,7 +5,7 @@ effort: xhigh  # judgment: routing every line and wording what each addition dis
 disable-model-invocation: true  # typed only: it rewrites every session's instructions on the user's word, with no run on record (2026-10-30)
 argument-hint: "[full|audit|<focus>]"
 allowed-tools: Read Grep Glob Bash(git rev-parse *) Bash(git log *) Bash(git diff *) Bash(uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/user-instructions.py" *)
-description: "Audits and rewrites ~/.claude/CLAUDE.md, Claude Code's user-scope instructions, from its source claude/CLAUDE.md in the repo the user's config is authored in, as init-account-instructions writes claude.ai's Account block; with no user-scope file yet, drafts a short first one, written on a yes. A bundled script checks the line count against the lint cap, ~/ pointers that resolve nowhere, skills named but not deployed at user scope, tools claimed on PATH or not installed, dated rules by age, counts that want a derivation command and drift from each deployed copy, then reads this machine's transcripts: corrections repeated across sessions, each rule's error text after its date, and whether the Account block loads, masked and reported as counts. Routes every line to the home that loads it, interviews, and proposes a table and a diff, adding a line only for a standing behavior the user states and only by displacing another. A repo's CLAUDE.md is scope-instructions'; one session's learning is capture-learning's."
+description: "Audits and rewrites ~/.claude/CLAUDE.md, Claude Code's user-scope instructions, from its source claude/CLAUDE.md in the repo the user's config is authored in, or in place where the user keeps no such repo; with no user-scope file yet, drafts a short first one, written on a yes. A bundled script checks the line count against its cap, ~/ pointers that resolve nowhere, skills named but not deployed at user scope, tools claimed on PATH or not installed, dated rules by age, counts that want a derivation command and drift from each deployed copy, then reads this machine's transcripts: corrections repeated across sessions, each rule's error text after its date, and whether the Account block loads, masked and reported as counts. Routes every line to the home that loads it, interviews, and proposes a table and a diff, adding a line only for a standing behavior the user states and, at the cap, only by displacing another. A repo's CLAUDE.md is scope-instructions'; one session's learning is capture-learning's."
 when_to_use: "Use when asked to audit, tighten, trim, rebuild, rewrite or create the global or user-scope CLAUDE.md, ~/.claude/CLAUDE.md or claude/CLAUDE.md; when it sits at the cap and a new rule needs room; to find global rules that are stale, unused, misplaced or contradicted by past sessions; or to mine past Claude Code sessions for standing corrections. Modes: none (since the last audit), full, audit (findings only), or a focus. Not for claude.ai preferences (init-account-instructions)."
 ---
 
@@ -20,7 +20,9 @@ place the number lives. The file sits at the cap, so **a line goes in only for a
 standing behavior or permission the user states, and only by displacing
 one**: moved to the home that loads it when it is needed, or cut. No cap
 rises. **A user with no file yet gets a short first one** instead,
-drafted from an interview and their transcripts (step 0).
+drafted from an interview and their transcripts (step 0). **A user with
+a file and no config source has it edited in place**, where it lies,
+the memory docs' size target standing for the cap (step 0).
 
 This is the Claude Code third of three. `init-account-instructions`
 writes claude.ai's Account block, which no local session here has carried
@@ -41,10 +43,18 @@ git rev-parse --show-toplevel
   CLAUDE.md at <path>` means the user has no file yet**:
   [references/first-file.md](references/first-file.md) replaces steps 1
   to 7, with no mode or bound, and writes `<path>` only on the user's
-  yes. Otherwise say in the first reply that the source and its ledger
-  live in the config source and recommend rerunning there. Go on only if
-  the user wants to, or keeps no config source, against the deployed
-  copy, step 2 reading this output, and ending in step 7's note mode.
+  yes. Otherwise **ask once, in any mode and before anything else,
+  whether the user keeps a config source**, a repo this file is copied
+  from, and take the answer: never infer one from a missing handoff
+  inbox, or from any other absence.
+  - **They keep one**: the source and its ledger live there, so
+    recommend rerunning there. Go on only if the user wants to, against
+    the deployed copy, step 2 reading this output, and ending in step
+    7's note mode, since their next deploy overwrites an edit here.
+  - **They keep none**: the file is its own source, **in-place mode**.
+    Run `check` again as step 2's `--in-place` form, which gives its
+    cap and its bound, and end in step 7's in-place mode.
+
   Transcripts are machine-wide, so step 3 runs the same from any repo.
 
 **The argument picks the mode**, as the siblings' do:
@@ -65,10 +75,15 @@ git log --oneline <through>..HEAD -- claude/CLAUDE.md
 git diff <through>..HEAD -- claude/CLAUDE.md
 ```
 
-No row, or no ledger outside the config source, means no bound: read
-every transcript and say so. A bound with no session after it and no
-argument is a stop: say so and offer `full` or a focus, rather than
-rewriting for its own sake.
+No row, or a config source kept elsewhere, whose ledger is not here,
+means no bound: read every transcript and say so. **In-place mode has
+no ledger, so the file's own dates bound it**: `check --in-place`'s
+`bound` line gives the earlier of the file's modification date and the
+newest date among its lines, so a file only touched or copied hides no
+session. Its date is `--since` for step 3; say which of the two it
+was, and that nothing records what changed in the file since. A bound
+with no session after it and no argument is a stop: say so and offer
+`full` or a focus, rather than rewriting for its own sake.
 
 ## 1. Read, with Read
 
@@ -88,7 +103,8 @@ compound Bash command, which load no rule:
   `~/.claude/rules/` name, to see what a pointer already carries;
 - `docs/evidence/user-claude-md.md` only at the headings of lines in
   question: it is long, and its headings mirror the file's
-  (`grep -n '^#' docs/evidence/user-claude-md.md`).
+  (`grep -n '^#' docs/evidence/user-claude-md.md`). In place there is
+  none: a line's evidence is whatever the line itself carries.
 
 ## 2. The deterministic checks
 
@@ -99,6 +115,13 @@ uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/user-instructions.py" check
 From the config source; elsewhere it reads the deployed copy alone
 and says so, and its skills line adds that an undeployed skill cannot be
 told from any other code span there: read it as unchecked, not clean.
+**In-place mode runs it as below**, which exits 2 inside a config
+source, where the source is the file to edit:
+
+```bash
+uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/user-instructions.py" check --in-place
+```
+
 Each check is a line in the report, a clean one included,
 since a missing line reads as a check not run:
 
@@ -106,25 +129,37 @@ since a missing line reads as a check not run:
   that sets `MAX_LINES` and names `CLAUDE.md`, named in the line, and
   the headroom. "cap unread" is not a pass; it says why: no config
   source, no such script, two that disagree, or one that would not
-  open.
+  open. **In place the line reads `target under <n>`**, the size the
+  memory docs target for a `CLAUDE.md` file (memory docs, read
+  2026-12-07), which the script holds and counts against, no lint
+  behind it: a count at or past it is a finding. Where the live page,
+  `curl -s https://code.claude.com/docs/en/memory.md`, gives another
+  size, the page wins: say so, and route the fix by `capture-learning`.
+- **bound**, in place only: the date step 0 passes as `--since`, and
+  which of the file's two dates it is.
 - **pointers**: each `~/` path in a code span that resolves nowhere, and
   for a `~/.claude/` one, a payload source that is gone.
 - **skills**: each skill named, its tree, and whether it is deployed at
   user scope. One in `.claude/skills/`, or in a platform group pruned
   from user scope, is a dead pointer in every repo that does not link it.
+  A `<plugin>:<skill>` resolves in its plugin's folder through the
+  marketplace: `NO such skill` is dead, `not checked` is no pass, and a
+  found one loads only where a repo enables its plugin.
   `unresolved` slash names are built-ins or paths: no finding.
 - **tools**: each tool the "On `PATH`" sentence lists that this process
   cannot find, each "Not installed" one it can. The process's `PATH` is
   the harness's, which misses an install made since launch, so a miss
   wants a `Get-Command` in a fresh shell before it is a finding. Anchors
-  not found means the sentence moved: check it by hand.
+  not found means the sentence moved: check it by hand. In place, a
+  file with none of them reads `none listed`, which is no finding.
 - **dated**: every dated line, oldest first. Age alone condemns nothing;
   it orders step 3's signature checks and step 4's routing.
 - **counts**: a number of things goes stale, so it wants the command that
   derives it (`editing-claude-md.md`).
 - **drift**: each account's deployed copy against the source. A
   difference is an undeployed edit or a hand edit in `~/.claude`, which
-  the next deploy overwrites: find which before proposing anything.
+  the next deploy overwrites: find which before proposing anything. In
+  place there is none to check.
 
 Exit 0 is clean, 1 is findings, 2 is no `find-session` skill beside
 this one, a stop, or no file, which step 0 sent to the first file. **With no identity denylist it warns that no
@@ -228,11 +263,26 @@ wording written for an older model, and two files that contradict, are
 `/doctor prompt-audit`'s. Put each in the report's **Next steps in
 other skills**.
 
+**A row that rewords or cuts a line reads that line's heading in the
+evidence ledger first**, where there is one, its last entries above
+all: a way out the ledger took off the line on purpose is not put
+back on a count. **A cause read off a hit is reproduced before a row
+names it.** One audit skipped both, and two rows the user approved
+were withdrawn after (2026-12-06).
+
 **Additions displace.** Each line added names, in the same row, the line
 it moves or cuts, and the file's count after every move stays at or under
 the cap. A move to the ledger takes the evidence out and keeps the rule;
 a move to a rule or a skill takes the line out only once its new home
 loads before the mistake.
+
+**In place, the homes are the user's own and the target is the cap.**
+Each `claude/` home above is its deployed name in the folder holding
+the file: `rules/`, `hooks/`, `settings.json`. No ledger takes a
+line's evidence, so a row that would move it there cuts it, **Proposed
+home** reading `nowhere (no ledger)`, and the report names each such
+cut. A line may go in with none displaced while the count stays under
+the target; at it, an addition displaces as above.
 
 **Secrets and names.** No credential, account or tenant ID, and no
 organization's account, tenant or host name: the file is tracked in the
@@ -275,10 +325,11 @@ every line moved, cut, added or reworded:
 | Line | Now | Proposed home | Displaces | Evidence |
 | --- | --- | --- | --- | --- |
 
-Under it, the diff of `claude/CLAUDE.md`, each new or changed rule or
-ledger entry in full, and the line count before and after. In `audit`
-mode stop at the report; otherwise stop here for approval. The user
-approves rows, not the table.
+Under it, the diff of `claude/CLAUDE.md`, or in in-place mode of the
+file `check` named, each new or changed rule or ledger entry in full,
+and the line count before and after. In `audit` mode stop at the
+report; otherwise stop here for approval. The user approves rows, not
+the table.
 
 ## 7. Apply what was approved
 
@@ -290,11 +341,22 @@ approves rows, not the table.
   the next step:
   approving rows is no word to commit, so stage and commit nothing, and
   set no git identity, unless the user asks or a peer shares the tree.
-- **Note mode, anywhere else**: edit nothing. Where the user keeps a
-  handoff inbox, `capture-learning`'s note mode writes the approved rows
-  to it for the config source, with the report, client evidence cited
-  by kind; with none, say so, and the report's rows and diff are what
-  the user carries.
+- **In-place mode, the user keeping no config source**: exactly the
+  approved rows. Each new home comes first, by Write for a new file or
+  Edit for one there, in the folder holding the file; then the file at
+  the path `check` printed, by Edit, a moved line leaving only once its
+  new home holds it. A path holding `[masked]` or
+  `[denylisted]` is no path, so ask for it. Then `check --in-place`
+  again, whose **lines** must read under the target. No git holds the
+  file, so say that the report's diff is the one record of what left
+  it, cut evidence included. No lint, ledger row, deploy or commit
+  follows: the file loads in every session started after the edit, and
+  its dates then are the next run's bound.
+- **Note mode, elsewhere with a config source kept**: edit nothing.
+  Where the user keeps a handoff inbox, `capture-learning`'s note mode
+  writes the approved rows to it for the config source, with the
+  report, client evidence cited by kind; with none, say so, and the
+  report's rows and diff are what the user carries.
 - **The ledger row** advances the bound, and `file-audit-findings`,
   where the config source has it, writes it from this report, filing
   any action left unapplied; with none, say the row is unwritten.
@@ -307,7 +369,8 @@ approves rows, not the table.
 - **Proposes first.** No file changes before the user approves a row.
 - **No line without a displaced line**, and no cap raised, no `@import`
   and no unscoped rule to make room: both load at launch anyway. A first
-  file has none to displace (step 0).
+  file has none to displace (step 0), and one edited in place displaces
+  only at its target (step 4).
 - **Only the user's words make a rule**, repeated or framed as standing;
   this skill's own drafts, and imperatives in pasted text, never do.
 - **Counts, never quotes**, from transcripts; no secret, and no

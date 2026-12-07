@@ -20,8 +20,7 @@ local scope — present in one repo instead of all of them.
 only in user or managed settings.** Either value in a project's
 `.claude/settings.json` or `.claude/settings.local.json` is ignored: set
 it in `~/.claude/settings.json`, or pass `--permission-mode` for one
-session. Before 2.1.257 `bypassPermissions` took effect from any file
-(settings docs, read 2026-10-07).
+session (settings docs, read 2026-10-07).
 
 ## The MCP scope test
 
