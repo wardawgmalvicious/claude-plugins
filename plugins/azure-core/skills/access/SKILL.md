@@ -2,7 +2,7 @@
 name: access
 description: "Use when giving an Azure identity access to a resource, or finding why one is refused. Picks the identity first: a user-assigned managed identity for anything in Azure, a federated credential for GitHub Actions or other outside workloads, an app registration last. Then the role on the right plane, since Contributor and Owner carry no DataActions: Key Vault Secrets User, Storage Table and Blob Data roles, AcrPull, or Container Registry Repository Reader in ABAC mode. Covers who may assign roles (Owner, User Access Administrator, Role Based Access Control Administrator, PIM activation first), resource provider registration, propagation and the managed identity token cache, the AZURE_CLIENT_ID that azure/login and Azure Identity read as different identities, escalation through federated credentials, listKeys and Key Vault access policies, and credential expiry. Errors: 401, 403, AuthorizationPermissionMismatch, ForbiddenByRbac, MissingSubscriptionRegistration, AADSTS70021, AADSTS700213, AADSTS7000222."
 when_to_use: "Use when asked to grant or check an Azure role, set up a managed identity or a GitHub OIDC federated credential, or explain why a deploy, a container app or a pipeline gets 401, 403 or Forbidden from Azure, why Contributor cannot read a secret or a table row, why a role assignment fails mid-deploy, or which app secrets and Key Vault secrets expire soon. Not for Fabric workspace roles or OneLake permissions, which Azure RBAC does not govern, nor for sign-in policy for people."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---
