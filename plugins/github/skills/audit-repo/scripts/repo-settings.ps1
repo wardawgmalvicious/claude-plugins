@@ -90,18 +90,30 @@
     sha1 or sha256, when it is created, and git cannot push between repos
     of different algorithms (GitHub's "About repositories", section "About
     SHA-256 repositories", read 2026-12-05). So a recreate must know it,
-    and nothing else records it once the repo is gone. -Export reads it
-    from GET /repos/{owner}/{repo}/hash-algorithm, the REST API that page
-    names as the check, never from an object ID's length, which it warns
-    against; any failure there stops -Export, as a snapshot without it is
-    the gap it closes. -Check and -Apply report a failed read as SKIP and
-    compare the rest, since the key never changes what -Apply writes and
-    a read the snapshot does not need must not cost the others. -Apply
-    reports a mismatch as SKIP and leaves it as
-    drift: the repo has to be created again with the file's algorithm. A
-    file older than the key records none, which is no drift against a
-    sha1 repo, GitHub's default, so such a file still passes -Check, and
-    drift against a sha256 one, which a recreate from it would make sha1.
+    and nothing on GitHub records it once the repo is gone. -Export reads
+    it from GET /repos/{owner}/{repo}/hash-algorithm, the REST API that
+    page names as the check, never from an object ID's length, which it
+    warns against. A failed read, or an answer naming neither algorithm,
+    never stops -Export: SHA-256 repositories are in preview (GitHub's REST
+    page for creating a repo, read 2026-12-05), and recreate-repo runs
+    -Export before its delete, where a stop would halt a leak response
+    with no flag to get past it. It keeps the key the file it overwrites
+    records, as the algorithm cannot change, and its [warn] line names
+    the algorithm of a clone of the repo that differs, a disagreement
+    recreate-repo settles from a fresh clone before its delete, so the
+    script never settles it. Where the
+    file records none, it takes git rev-parse --show-object-format from
+    the clone it runs in, where that is a clone of the repo holding refs
+    fetched from origin, as one made by git init has the local default;
+    else it writes no key. Each case prints a [warn] line. -Check and -Apply
+    report a failed read as SKIP and compare the rest, since the key
+    never changes what -Apply writes and a read the snapshot does not
+    need must not cost the others. -Apply reports a mismatch as SKIP and
+    leaves it as drift: the repo has to be created again with the file's
+    algorithm. A file older than the key records none, which is no drift
+    against a sha1 repo, GitHub's default, so such a file still passes
+    -Check, and drift against a sha256 one, which a recreate from it
+    would make sha1.
 
     ACTIONS POLICIES AND PULL REQUEST LIMITS ARE RECORDED ONLY WHERE SET: a
     policy under actions.policies, and pull_request_limits on a public repo
@@ -210,6 +222,7 @@ function Step { param($m) Write-Host "`n=== $m" -ForegroundColor Cyan }
 function Ok { param($m) Write-Host "  [ok]    $m" -ForegroundColor Green }
 function Plan { param($m) Write-Host "  [drift] $m" -ForegroundColor Yellow }
 function Skip { param($m) Write-Host "  [SKIP]  $m" -ForegroundColor DarkYellow }
+function Warn { param($m) Write-Host "  [warn]  $m" -ForegroundColor Magenta }
 function Fail { param($m) Write-Host "  [FAIL]  $m" -ForegroundColor Red; $script:Failures += $m }
 $script:Failures = @()
 # Set where the hash-algorithm read failed outside -Export; see the header.
@@ -297,7 +310,9 @@ function Get-LiveSetting {
     # GitHub's own spelling of the name, which -Repo matches case-insensitively.
     $settings = [ordered]@{ '_comment' = $script:Comment; '_repo' = $repoJson['full_name'] }
     # Fixed at creation, so recorded for a recreate and never applied; see the header.
-    # A failed read stops -Export alone; -Check and -Apply skip the key.
+    # A failed read keeps the overwritten file's key, else this clone's, else
+    # leaves the key out of -Export's snapshot, each said; -Check and -Apply
+    # skip the key. See the header.
     $hashFailure = $null
     $hashRead = Invoke-GhApi -Endpoint "repos/$Repo/hash-algorithm"
     if ($hashRead.ExitCode -ne 0) {
@@ -313,10 +328,44 @@ function Get-LiveSetting {
     if ($null -eq $hashFailure) {
         $settings['hash_algorithm'] = $hashJson['hash_algorithm']
     } elseif ($Export) {
-        throw $hashFailure
+        # Fixed at creation, so the file's own record stands, and a clone that
+        # disagrees is named, never settled here: recreate-repo settles it from
+        # a fresh clone before its delete.
+        # The clone fills only a missing key, and only where it holds origin's
+        # history, since an init with origin added later has the local default.
+        $cloneFormat = $null
+        if ($script:cloneRoot -and $script:originRepo -eq $Repo) {
+            $originRef = git -C $script:cloneRoot for-each-ref --count=1 --format='%(refname)' refs/remotes/origin 2>$null
+            if ($LASTEXITCODE -eq 0 -and $originRef) {
+                $cloneFormat = git -C $script:cloneRoot rev-parse --show-object-format 2>$null
+                if ($LASTEXITCODE -ne 0 -or $cloneFormat -notin @('sha1', 'sha256')) { $cloneFormat = $null }
+            }
+        }
+        $fileFormat = $null
+        if ($null -ne $script:snapshot -and $script:snapshot.Contains('hash_algorithm') -and
+            $script:snapshot['hash_algorithm'] -in @('sha1', 'sha256')) {
+            $fileFormat = $script:snapshot['hash_algorithm']
+        }
+        if ($fileFormat) {
+            $settings['hash_algorithm'] = $fileFormat
+            $disagree = if ($cloneFormat -and $cloneFormat -ne $fileFormat) {
+                " This clone of $Repo is ${cloneFormat}: settle which is right before any recreate."
+            } else { '' }
+            Warn "hash_algorithm kept from the file it overwrites, $fileFormat.$disagree $hashFailure"
+        } elseif ($cloneFormat) {
+            $settings['hash_algorithm'] = $cloneFormat
+            Warn "hash_algorithm taken from this clone of $Repo, $cloneFormat. $hashFailure"
+        } else {
+            Warn ("The snapshot records no hash_algorithm. $hashFailure " +
+                'A recreate takes the algorithm from a fresh clone of the repo, never a git init: ' +
+                'git rev-parse --show-object-format.')
+        }
     } else {
+        # -Apply's re-check reads again, so only the first failure is said.
+        if (-not $script:HashUnread) {
+            Skip "The hash algorithm is not compared; -Export needs that read. $hashFailure"
+        }
         $script:HashUnread = $true
-        Skip "The hash algorithm is not compared; -Export needs that read. $hashFailure"
     }
 
     $repository = [ordered]@{}

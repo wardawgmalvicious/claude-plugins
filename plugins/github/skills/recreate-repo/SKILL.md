@@ -122,10 +122,59 @@ defaults to the clone's origin.
   GitHub fixes a repo's, `sha1` or `sha256`, when it is created, and git
   cannot push between repos of different algorithms (GitHub's "About
   repositories", § "About SHA-256 repositories", read 2026-12-05). The
-  snapshot records it as `hash_algorithm`, read from the REST API. A
-  snapshot older than that key records none: `-Check` passes it against
-  a SHA-1 repo and reports `[drift] hash_algorithm` against a SHA-256
-  one, so `-Export` there before the delete.
+  snapshot records it as `hash_algorithm`, read from the REST API. Where
+  that read fails or names neither algorithm, `-Export` still writes the
+  snapshot, keeping the algorithm the file it overwrites records, else
+  taking that of this clone where it holds refs fetched from origin,
+  else no key; each prints a `[warn]` line, and a `-Check` whose own
+  read fails skips the key. A snapshot older than that key records
+  none: `-Check` passes it against a SHA-1 repo and reports
+  `[drift] hash_algorithm` against a SHA-256 one, so `-Export` there
+  before the delete.
+
+**Then settle the algorithm from a clone, before the delete, whatever
+`-Check` printed**: a failed read leaves it passing, and after the delete
+nothing can settle it.
+
+```bash
+if GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=false GIT_ASKPASS= SSH_ASKPASS= git -c core.askPass= clone --bare --depth 1 https://github.com/<owner>/<name>.git <scratchpad>/<name>-format-<n> < /dev/null; then   # <n> new each run; never a git init
+  if git -C <scratchpad>/<name>-format-<n> for-each-ref --count=1 | grep -q .; then
+    git -C <scratchpad>/<name>-format-<n> rev-parse --show-object-format || echo 'no algorithm read: stop before the delete'
+  else
+    echo 'empty clone: settles nothing'
+  fi
+else
+  echo 'clone failed: stop before the delete'
+fi
+rm -rf <scratchpad>/<name>-format-<n>        # it holds the leaked tip
+grep '"hash_algorithm"' <the snapshot>       # the snapshot's, or nothing
+```
+
+- **An algorithm printed stands.** Git cannot fetch between algorithms,
+  so a clone holds the repo's, a shallow bare one too
+  (observed 2026-12-06, git 2.55.0, from a SHA-256 repo), while a
+  snapshot can predate an earlier recreate or miss the key after a
+  failed read. Where the snapshot names another algorithm or none, set
+  its `hash_algorithm` to the clone's by Edit, then run
+  `-Check -Path <the snapshot> -Login <owner>` again: a file that no
+  longer parses throws, where drift only exits 1. Say so at step 4.
+- **`empty clone: settles nothing`** is a clone that succeeded with no
+  refs: one from a local SHA-256 repo read `sha256` (observed
+  2026-12-06, git 2.55.0), but an older git's or GitHub's HTTPS answer
+  for an empty repo is unread. Keep the snapshot's key; with none, stop
+  before the delete.
+- **`clone failed` or `no algorithm read` stops the run before the
+  delete**: read the error above it. The variables, the blank
+  `core.askPass` and the closed stdin
+  make a sign-in fail rather than wait on a prompt no one sees (git's
+  docs, `GIT_TERMINAL_PROMPT` and `GIT_ASKPASS`; Git Credential
+  Manager's environment docs, `GCM_INTERACTIVE`, read 2026-12-06): a
+  repo it could not read failed in about a second,
+  `fatal: Cannot prompt because user interactivity has been disabled`
+  (observed 2026-12-06, git 2.55.0). The clone runs outside the repo,
+  so it signs in as the machine's default credential, not a
+  folder-scoped one: a refusal there is fixed for that credential, or
+  the clone run from the repo's own folder.
 
 ## 3. Clean the history locally
 
@@ -165,7 +214,8 @@ grep -i -c '<term>' <the snapshot>    # 0 is the pass
 ## 4. Checkpoint, then delete
 
 Report where things stand: the snapshot's path and `-Check`'s exit, the
-visibility and hash algorithm recorded, the fork count, where the clean
+visibility recorded, the hash algorithm step 2 settled and whether the
+snapshot's key changed for it, the fork count, where the clean
 history is and that
 `filter-repo` dropped `origin`, and that steps 5 and 6 follow. **Then
 wait.** The delete is the one irreversible write here — "Some deleted
@@ -197,11 +247,11 @@ gh repo delete <owner>/<name> --yes    # the slug is required: without it --yes 
 
 ## 5. Create, re-add the remote, apply the snapshot
 
-First the algorithm the deleted repo had, from two records:
+First the algorithm the deleted repo had, which step 2 settled into the
+snapshot:
 
 ```bash
-grep '"hash_algorithm"' <the snapshot>      # sha1 or sha256; nothing from a snapshot older than the key
-git rev-parse --show-object-format          # in the clean clone: its origin's, as a clone keeps it
+grep '"hash_algorithm"' <the snapshot>      # sha1 or sha256, as step 2 left it
 ```
 
 ```bash
@@ -214,9 +264,11 @@ git remote -v                                           # filter-repo removed or
 git remote add origin https://github.com/<owner>/<name>.git
 ```
 
-- **Create with the deleted repo's algorithm.** Where the snapshot and
-  the clone name different ones, stop and report; a snapshot with no
-  key leaves the clone to decide. Never judge by an object ID's length,
+- **Create with the deleted repo's algorithm**, the snapshot's key.
+  A snapshot with none skipped step 2's settle: stop and report. A
+  non-empty `git clone` made before the delete, such as step 3's clean
+  clone, is what the user may check, never a `git init`. Never judge by
+  an object ID's length,
   which GitHub's page warns against. A repo created with the wrong one
   cannot be changed: step 6's push into it fails, as git cannot push
   between algorithms, so delete it and create it again while it is
