@@ -110,15 +110,16 @@ outlives a session: briefs for the next one, learnings from other repos
 arriving through the inbox. A repo whose queue lives elsewhere, or in
 its root `CLAUDE.md` as grep lines, gets a finding naming what it has
 and the offer to move it over. A repo with the queue but with no landing
-in its rule, no worktree base, or a gitignored file its scripts read
-that no `.worktreeinclude` copies, gets a finding for each and the offer
-of that step alone: steps 2, 6 and 7. **The script reports the first**,
+in its rule, no worktree base, a gitignored file its scripts read that
+no `.worktreeinclude` copies, or no ignore line for its worktrees, gets
+a finding for each and the offer of that step alone: steps 2, 6, 7
+and 8. **The script reports the first**,
 under `Handoff landing`: a board or `docs/handoffs/` on the default
 branch whose rule is missing or holds neither bullet's bold opening
 (step 2) warns, its `fix:` naming the bullet for the route. A rule
 written by hand never had the bullet, and an audit reading this
 paragraph alone raised no finding for one (a client repo, 2026-11-03).
-The base and the `.worktreeinclude` it does not read.
+The base, the `.worktreeinclude` and the ignore line it does not read.
 
 **Offer the board first, where the owner can hold a project**: the
 `provision-board` skill, given `<owner> <owner>/<repo>`, which the user
@@ -132,7 +133,7 @@ fallback**, for an owner that cannot hold a project or a user who
 declines the board, and the finding says which. A repo whose step 4
 board line reads `[INFO]` for no board has this gap; one with a board
 already has its queue, so `docs/handoffs/` is not missing there, and it
-is offered steps 2, 3, 5, 6 and 7 alone. **A board's repo is offered
+is offered steps 2, 3, 5, 6, 7 and 8 alone. **A board's repo is offered
 § "A close-parent workflow" too**, once the board exists.
 
 **The board's path skips steps 1 and 4**, the README and the check, which
@@ -296,6 +297,19 @@ On a yes, in this order:
    files (worktrees page, read 2026-11-03). The
    audit script reads only GitHub, where no gitignored file is, so it
    has no line for this.
+8. **An ignore line for the worktrees, on its own yes**, since
+   `.gitignore` is shared: `/.claude/worktrees/` in the root's
+   `.gitignore`, appended, or a new file holding it alone. **Missing
+   when** `git check-ignore -q .claude/worktrees/probe/` exits other
+   than 0 in the main checkout, the trailing `/` included, which a
+   folder-only pattern needs. Claude Code puts its worktrees there, and
+   git lists one nested in the checkout as untracked, `?? .claude/` or
+   `?? .claude/worktrees/<name>/`, unless an ignore rule covers it, so
+   the preflight `lead-sessions` and `work-issue` share stops without
+   it: each worker's worktree would change the main checkout's status
+   that `lead-sessions`' gate holds to the preflight's (git 2.55.0,
+   2026-12-06). **A landing by pull request takes this step too**, as
+   its worktrees sit there as well.
 
 Then run the view and the check once:
 
@@ -624,8 +638,11 @@ Then a first `@claude` comment on an issue shows it answering.
 which it prints under `org-internal` and `org-published` alone, since
 the user links no personal repo to Claude Ship (2026-12-01) and no work
 lands in a releases repo. Offer it only where PR Steward watches the
-repo, or the user runs `/steward` or `/ship` there: no GitHub read shows
-whether Claude Ship is on, which is an organization setting, so ask.
+repo, or the user runs a `/steward` or `/ship` watch there that can
+start, which on native Windows none can (`ship-command` § "Prerequisites
+for /ship and /steward", read 2026-12-06), and the page has a watch read
+the file, never `/ship`'s review: no GitHub read shows whether Claude
+Ship is on, which is an organization setting, so ask.
 
 `.claude/skills/steward/SKILL.md` is the file PR Steward reads for its
 own house rules, beside the root `CLAUDE.md`, `.claude/CLAUDE.md`,
@@ -643,10 +660,21 @@ of approach and a human reviewer's comment to the author.
 **Pick the template by the repo**: `steward-skill.md`, or
 `steward-skill-fabric.md` where the repo is Fabric Git-synced, any
 folder holding a `.platform` file. In such a repo PR Steward's defaults
-reach the item definitions the portal serializes from a workspace's live
-state, so the Fabric template keeps it off them and leaves their
-conflicts to the author, as `fabric-git-serialization.md` says a portal
-commit is not an authored change.
+reach the files the portal writes from a workspace's live state, so the
+Fabric template keeps it off those, adds or deletes no file in an item
+folder and leaves item conflicts to the author, as
+`fabric-git-serialization.md` says a portal commit is not an authored
+change. It leaves item definitions written in git, such as a
+notebook's or a pipeline's, open to fixes: keeping it off every item
+folder left a client Fabric repo whose notebooks, pipelines and model
+are written in git with almost nothing to fix (2026-12-06). Its
+portal-owned line defers to the repo's own list, which PR Steward reads
+from a rule or `CLAUDE.md` on the default branch: where the repo has
+none, name those files in that line with the user, and where a
+`paths:`-scoped rule holds it, name that rule by path and say to read
+it before any fix, since such a rule loads in a session only once a
+file it matches is read, and the docs do not say PR Steward reads it
+sooner (unverified, a client Fabric repo, 2026-12-06).
 
 **Say two things before the yes**:
 
@@ -655,17 +683,47 @@ commit is not an authored change.
   machine with the user's credentials (`ship-command` § "Code that a
   watch runs on your computer");
 - the file changes what PR Steward does, never what it may do: its
-  merges, auto-merge and force pushes are left to the branch's rules,
-  which step 4's bypass and approval findings judge
-  (`pr-steward-security` § "Limits on approvals and merges").
+  merges, auto-merge, force pushes, pushes to any branch other than the
+  pull request's and review dismissals are left to the branch's rules,
+  which step 4's bypass findings judge on every active ruleset and its
+  approval findings on the default branch (`pr-steward-security`
+  § "Requests left to GitHub's branch rules", read 2026-12-06), so a
+  branch to keep from its pushes needs a rule of its own
+  (`pr-steward-setup` § "Require reviews with branch rules", step 4),
+  which step 4 looks for on each long-lived branch once the default
+  branch shows Ship in use.
 
 On a yes, copy the template to `.claude/skills/steward/SKILL.md`, keep
 the docs' frontmatter as it stands, `name: steward`,
 `user-invocable: false` and `disable-model-invocation: true`, and adapt
-the lines to the repo's own checks and generated files with the user.
+the lines to the repo's own checks and generated files with the user,
+naming each check as its check run reports it, read from a merged pull
+request's `gh pr view <n> --json statusCheckRollup`, since a workflow's
+name can differ from its job's (2026-12-06).
 It takes effect once it reaches the default branch; the docs' check is
 a test pull request that gets the `claude-pr-steward-watching` label
-and a reviewer's comment PR Steward leaves alone.
+and a reviewer's comment PR Steward leaves alone. **Merge it before
+opening any other pull request**: where PR Steward starts on every pull
+request, one opened meanwhile was watched with no file on the default
+branch (observed 2026-12-06, 2.1.335). Restart such a watch with
+`@claude stop`, then `@claude steward`, each a comment of its own;
+whether the new watch reads the merged file is unconfirmed.
+
+**PR Steward's session is not the user's.** It runs in a cloud session
+from a fresh clone, in auto mode, where a request for permission is
+denied (`pr-steward-security` § "PR Steward's session environment"),
+with only the default image's toolchains unless its environment's setup
+script adds more: no .NET SDK, no `pwsh` (`cloud-environments`
+§ "Installed tools"). It adds no marketplace a repo's
+`.claude/settings.json` lists (§ "What carries over from your setup",
+each read 2026-12-06), and a client repo's five enabled plugins did not
+load there (2026-12-06): a procedure PR Steward needs goes in this file
+or a repo skill, never a plugin, and a fix it cannot run goes to the
+author. Where the repo's settings register a hook with
+`"onFailure": "block"`, ask whether it has run on Linux, whose `sh` is
+dash: one that fails there blocks each call it guards. A cloud session
+runs a repo's hooks (the same section); whether PR Steward's does, the
+docs leave unsaid, and one could not tell (2026-12-06).
 
 **A Claude Approvals policy is no scaffold here**: offer the built-in
 `/claude-approvals` skill, which writes one, observe mode first. Turning

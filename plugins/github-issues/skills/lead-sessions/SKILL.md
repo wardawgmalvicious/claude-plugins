@@ -56,8 +56,7 @@ Haiku 5.5 or Opus 4.7 and later, `auto` is 400K, compacting at about
 367K (model-config docs, read 2026-12-01), and each round re-reads the
 whole cached context, so a smaller window is cheaper per round. **Launch
 it with no `--autocompact`**, which overrides the saved window for that
-launch (model-config docs, read 2026-11-21). Before CLI 2.1.334, `auto`
-on those models was 1M, compacting at ~967K.
+launch (model-config docs, read 2026-11-21).
 
 Measured 2026-10-12 on CLI 2.1.293, the landing queue in a pilot of
 2026-10-29 on 2.1.312 ([references/landing-gate.md](references/landing-gate.md)).
@@ -74,10 +73,10 @@ there and in the parts beside it, once, and each step below names the
 part and the section it runs; read a part at that step, not before. Run
 its § "Preflight, from the main checkout", which stops on a worktree, on
 a repo whose instructions say nothing about landing a brief's worktree,
-on a base the route it names cannot use, `baseRef` other than `head`
-for a fast-forward, and on a repo with no `.pre-commit-config.yaml` for
-the range lint, and ends by sweeping the empty worktree folders earlier
-sessions left, before step 3 launches a worker; **its `<default>` is
+on a base the route it names cannot use, `baseRef` other than `head` for
+a fast-forward, on an unignored `.claude/worktrees/`, and on no
+`.pre-commit-config.yaml` for the range lint, and ends by sweeping empty
+worktree folders, before step 3 launches a worker; **its `<default>` is
 what `main` names in this skill**, and what every command spells. Then:
 
 ```bash
@@ -177,10 +176,11 @@ every brief it blocks, and run the rest:
   worktree branches from `HEAD` without that change, and for an
   untracked brief the gate's "brief gone" passes with nothing done
   (2026-10-12).
+- A file of the brief's that a repo's `ask` or `deny` rule gates, by
+  [references/permission-rules.md](references/permission-rules.md).
 
 **A brief whose checks run `pwsh` is no skip**: a `-p` worker with no
-PowerShell tool ran `pwsh -NoProfile -File` by Bash in its
-`EnterWorktree` worktree (observed 2026-12-01, 2.1.334).
+PowerShell tool ran them by Bash (observed 2026-12-01, 2.1.334).
 
 **Briefs that touch the same files run in turn**, whatever the cap: a
 brief waits for each brief before it in the chain that shares a file
@@ -237,7 +237,7 @@ issue's `-n` name below is `issue: #<n>`, and its stem is its slug.
 Then, in the main checkout, in the background:
 
 ```bash
-claude -p "$(cat "$S/<stem>.prompt")" -n "brief: <stem>" --permission-mode auto --permission-prompts none --output-format json < /dev/null > "$S/<stem>.json" 2> "$S/<stem>.err"; echo "exit=$?"
+CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000 claude -p "$(cat "$S/<stem>.prompt")" -n "brief: <stem>" --permission-mode auto --permission-prompts none --output-format json < /dev/null > "$S/<stem>.json" 2> "$S/<stem>.err"; echo "exit=$?"   # the variable: an hour, not ten minutes, for a subagent still running after the worker's last turn, by worker-prompt.md's § "Options the launch passes"
 ```
 
 Add `--model <alias>` and `--effort <level>` as step 2's answer gives
@@ -302,20 +302,20 @@ branch for landing only when all of these hold:
   commit lands, rather than stopping the run.
 
 **Anything else stops that worker, not the run.** Print the worker's
-`result`, each
-denial's `tool_name` and command, any `errors` or
-`startup_failure_reason`, and:
+`result`, each denial's `tool_name` and command or file, any `errors` or
+`startup_failure_reason`, any `Background tasks still running` line its
+stderr holds, and:
 
-```text
-claude --resume <session_id>
+```powershell
+cd '<main checkout>' && claude --resume <session_id>
 ```
 
-The id is the result's `session_id`. Resume by id, never by the `-n`
-name: `-p` sessions are kept out of the picker that name resolution
-uses, and a name resume exits 1 with nothing on stdout. An interactive
-resume returns to the worktree, where the user finishes the worker's
-turn. Leave the worktree and branch where they are, and an issue's card
-In flight, so the claim holds for whoever resumes it.
+The id is the result's `session_id`, the path this session's own. Resume by
+id, never by the `-n` name: `-p` sessions are kept out of the picker that
+name resolution uses, and a name resume exits 1 with nothing on stdout.
+Only a resume launched inside the repository returns to the worktree, where
+the user finishes the worker's turn. Leave the worktree, the branch and an
+issue's card In flight, so the claim holds for whoever resumes it.
 
 Skip every brief in the chain it blocks; the rest run on. **A worker
 that stopped for the user**, on a decision or a need its brief did not
@@ -385,15 +385,14 @@ with what the coordinator adds:
    `prep.md`'s `/code-review` fallback: no read by eye.**
 5. **Fast-forward behind a second landing check**, in one command, so
    a session that entered the main checkout since the wait never has
-   the tree moved under it; then the deploy, with `-Force` for
-   `claude/CLAUDE.md` or `claude/settings.json`, and the prefix `grep`.
+   the tree moved under it; then the tail's deploy and check, or the
+   user's deploy line in the report, as the repo's instructions say.
 6. **Tell the worker.** A `work-issue` session gets
    `landed #<n> <first>..<last>` by `SendMessage`, its post-rebase SHAs.
    A worker of this session's said what landing owes on its `OWED:`
-   line: run the mechanical ones, a deploy, a check on the deployed
-   payload, a stamp whose test the worker reports passed, and print
-   those that need a fresh session, a `test-skill` run above all, for
-   the user.
+   line: run the mechanical ones, a deploy the repo gives the session, a
+   check on the deployed payload, a stamp whose test the worker reports
+   passed, and print the rest for the user, a `test-skill` run above all.
 7. **Sweep** a landed branch's worktree, with its branch, once no
    session sits in it, unlocked first where its lock's pid is gone,
    whoever's session took the lock. A worker of this session's has

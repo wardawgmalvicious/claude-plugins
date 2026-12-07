@@ -178,6 +178,37 @@ To keep the results, use a table or an MLV ([mlv.md](references/mlv.md)).
 - Avoid high-cardinality partition columns; aim for partitions ≥ 1 GB
 - SQL Endpoint metadata sync lag is normally < 1 minute but increases with: many lakehouses per workspace, small-file fragmentation, large ETL volume, or SQLEP idle > 15 min (this describes the legacy background sync)
 
+### Delta MERGE
+
+**Guard `WHEN MATCHED` with a NULL-safe compare of the non-key
+columns** where the source can replay rows the target holds, as a
+lookback window or an inclusive boundary row does. Unguarded, each
+replayed row updates to its own values, counts in `num_updated_rows`,
+which a gate such as a model refresh reads as a change, and has its
+file rewritten.
+
+```sql
+MERGE INTO target AS t USING source AS s ON t.id = s.id
+WHEN MATCHED AND NOT (
+      t.amount <=> s.amount
+  AND t.modified_at <=> s.modified_at
+) THEN UPDATE SET *
+WHEN NOT MATCHED THEN INSERT *
+```
+
+On Fabric the guard also leaves unchanged rows' files alone, even beside
+`WHEN NOT MATCHED`, and a run that changes nothing commits no version:
+check `numTargetFilesRemoved` and `numTargetRowsCopied` in
+`DESCRIBE HISTORY` (observed 2026-12-07, Fabric Spark
+3.5.5.5.4.20261106.1, one row per file: guarded, 2 files removed and 0
+rows copied; unguarded, 5 removed). Learn's
+[low shuffle merge](https://learn.microsoft.com/fabric/data-engineering/low-shuffle-merge)
+page, on by default in every runtime, does not say so (read
+2026-12-07). Open-source Delta's classic executor prunes touched files
+by clause conditions only in a MERGE with no `NOT MATCHED` clause
+(`ClassicMergeExecutor.findTouchedFiles`, v3.2.0), so off Fabric
+filter unchanged rows out of the source instead.
+
 ### New SQL analytics endpoint metadata sync (GA, November 2026)
 
 Faster sync that keeps data queryable within seconds of landing.

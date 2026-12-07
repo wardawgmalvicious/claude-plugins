@@ -99,7 +99,8 @@ existing file.
 It loads in every session started after it. `/memory` opens it for later
 edits (memory docs, read 2026-11-18), and a later run of this skill
 audits it once sessions build up, reading their corrections against its
-dates.
+dates, and edits it in place, by `SKILL.md`'s in-place mode, while no
+config source copies it.
 
 The reply ends with the sources (no file at `<path>`, the transcripts
 read and their reach, a denylist or none), the candidates as counts, and

@@ -2,7 +2,7 @@
 name: log-analytics
 description: "Queries an Azure Monitor Log Analytics workspace read-only by az rest against the Logs query API (api.loganalytics.io/v1/workspaces/{workspace-guid}/query), no CLI extension needed. Finds the workspace GUID (customerId) from its name or a Function app's Application Insights resource, writes the KQL to a file and posts it as a JSON body, prints the PrimaryResult table as TSV, and reads a PartialError, a 204 and the API's errors: BadArgumentError, SYN0002, SEM0100, InsufficientAccessError, InvalidAuthenticationTokenAudience, PathNotFoundError, 429, 504. Carries KQL templates for a Function app's logs (AppRequests failures, AppExceptions by ProblemId, AppTraces warnings, everything around a timestamp, one OperationId, executions parsed from Executed traces, FunctionAppLogs) and for an App Service web app's restarts, outages and slow starts (AppServicePlatformLogs, AppServiceHTTPLogs, AppServiceConsoleLogs). Never writes to Azure, installs an extension or suggests an allow rule for az rest."
 when_to_use: "Use when asked to read, query or search Log Analytics, Application Insights, or a Function app's or App Service web app's logs from the terminal, to run KQL against a workspace, to find why a function failed or a web app restarted or stopped answering, or when az monitor log-analytics query is missing or wants an extension, or when asked for an allow rule so its az rest queries stop prompting for permission. Not for a Fabric Eventhouse or KQL database (rti-items) or granting Log Analytics Reader (access)."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---

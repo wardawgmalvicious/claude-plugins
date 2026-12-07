@@ -236,12 +236,13 @@ requires a pull request**, the yes copies the board's template as it
 stands, its fast-forward bullet and `<default>` kept as written:
 
 ```bash
-mkdir -p <repo-root>/.claude/rules && cp "${CLAUDE_SKILL_DIR}/../audit-repo/assets/scaffolds/handoff-briefs-board.md" <repo-root>/.claude/rules/handoff-briefs.md
+test -e <repo-root>/.claude/rules/handoff-briefs.md && echo 'exists: never copied over' || { mkdir -p <repo-root>/.claude/rules && cp "${CLAUDE_SKILL_DIR}/../audit-repo/assets/scaffolds/handoff-briefs-board.md" <repo-root>/.claude/rules/handoff-briefs.md; }
 ```
 
 **Where either does**, ask how a brief lands there and write step 2's
 pull-request bullet in the fast-forward one's place. **A rule that
-exists and reads `0` is never overwritten**: Read it, since a landing
+exists and reads `0` is never overwritten**, the copy above printing
+`exists` and writing nothing: Read it, since a landing
 written in other words reads as none, and offer the bullet alone as a
 diff. Either way, say step 2's caveats that apply, such as a repo with
 no `.pre-commit-config.yaml`, which step 7 leaves to `audit-repo`, and

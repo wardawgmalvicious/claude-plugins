@@ -21,10 +21,12 @@ so.
 ## Sources
 
 One paragraph: the mode; the file read and its line count; `Head
-<sha>` from `git rev-parse --short HEAD` in the config source, or
-"deployed copy, no head" elsewhere; the bound, the ledger row's **Run**
-and **Through** or "none"; the transcripts read, their reach and each
-account's `cleanupPeriodDays`; and any source unavailable.
+<sha>` from `git rev-parse --short HEAD` in the config source,
+"deployed copy, no head" elsewhere, or "in place, no head" with no
+config source; the bound, the ledger row's **Run** and **Through**,
+in place `check`'s bound date and which of the file's two dates it is,
+or "none"; the transcripts read, their reach and each account's
+`cleanupPeriodDays`; and any source unavailable.
 
 ## Session evidence
 
@@ -47,6 +49,11 @@ Counts only, never a prompt or a result:
 The table of step 6, a row per line moved, cut, added or reworded. Below
 it the diff of `claude/CLAUDE.md`, each new or changed rule or ledger
 entry in full, and the line count before and after against the cap.
+
+In place the diff is of the file `check` named, the count is against
+the target, and no ledger entry follows. **Under the diff, name each
+piece of evidence cut with no ledger to take it**, by its line and what
+it recorded, in a clause: the report is the one record of it.
 
 In `audit` mode the table carries no diff, and each row's **Now** names
 its finding, one of:

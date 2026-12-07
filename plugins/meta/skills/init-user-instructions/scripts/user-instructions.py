@@ -3,6 +3,7 @@
 
     uv run --no-project <skill>/scripts/user-instructions.py check
     uv run --no-project <skill>/scripts/user-instructions.py check --payload <config-source>
+    uv run --no-project <skill>/scripts/user-instructions.py check --in-place
     uv run --no-project <skill>/scripts/user-instructions.py sessions --since 2026-10-08
     uv run --no-project <skill>/scripts/user-instructions.py sessions --limit 100
     uv run --no-project <skill>/scripts/user-instructions.py sessions \
@@ -33,6 +34,16 @@ It reports, a line each:
   project-scope or pruned skill is dead in every other repo; with no
   config source only deployed names are known, so the line says that
   an undeployed one cannot be told from any other code span;
+- every <plugin>:<skill> in a code span, the plugin found in the config
+  source's .claude-plugin/marketplace.json and the skill among the
+  SKILL.md files it loads: each <name>/SKILL.md under skills/, each path
+  its entry or plugin.json lists under skills (a folder of skill folders,
+  or one holding SKILL.md), else a root SKILL.md; by frontmatter name,
+  else folder: found,
+  which loads only where a repo enables the plugin, a thing no check here
+  can say; no such skill, a finding; or no such plugin, another
+  marketplace's or dead, no finding; and unchecked, saying why, with no
+  config source, no marketplace, or a source not in the checkout;
 - every tool the "On `PATH`" sentence lists that this process cannot
   find, and every "Not installed" one it can; PowerShell modules are not
   checked, which would need pwsh;
@@ -40,6 +51,22 @@ It reports, a line each:
 - every number of things, which editing-claude-md.md says goes stale and
   wants a command that derives it instead;
 - each account's deployed copy against the source, byte for byte.
+
+`check --in-place` is for a user who keeps no config source, whose
+~/.claude/CLAUDE.md is the file itself and is edited where it lies. It
+refuses a config source, found or given. In the cap's place it counts
+the lines against TARGET_LINES, the memory docs' size target, which the
+count must stay under, and it adds a line no other run prints:
+
+- the bound, the date a run with no ledger reads sessions since: the
+  earlier of the file's modification date and the newest date among its
+  lines that is not in the future, saying which it took, so a file only
+  touched or copied hides no session. With no dated line it is the
+  modification date.
+
+A file no config source shaped may never have listed its tools, so in
+place a file holding none of the tooling sentence's anchors reads `none
+listed`, no finding; one holding some of them still reads as moved.
 
 The paths and account labels it prints are masked by the denylist, as
 `sessions` masks its labels. With no denylist, either says on stderr that
@@ -115,8 +142,9 @@ before any reaches the repo, and prints line numbers, never a term.
 
 Exits 0 when it ran with nothing to report, 1 when `check` found
 something, `sessions` found no transcript or `names` found a term, 2 when
-it could not run: no CLAUDE.md, a --payload that holds no payload, a
---limit under 1, --hits with no --signature or an id too short to tell,
+it could not run: no CLAUDE.md, a --payload that holds no payload,
+--in-place where a config source is, a --limit under 1, --hits with no
+--signature or an id too short to tell,
 find-session.py missing, no denylist for `names`, a request record of an
 unexpected shape, the transcript format moved, or a file it reads would
 not open or decode. No dependencies; its suite, in the repo this skill is
@@ -146,7 +174,12 @@ CODE_SPAN = re.compile(r"`([^`\n]+)`")
 HOME_PATH = re.compile(r"~/[^\s`'\"(),;]+")
 SKILL_TOKEN = re.compile(r"/?[a-z0-9][a-z0-9-]*")
 SLASH_TOKEN = re.compile(r"/[a-z][a-z0-9-]*")
+PLUGIN_SKILL_TOKEN = re.compile(r"/?[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*")
+MARKETPLACE = Path(".claude-plugin") / "marketplace.json"
 CAP_SETTING = re.compile(rb"^MAX_LINES\s*=\s*(\d+)", re.M)  # bytes: max_lines() says why
+# "target under 200 lines per CLAUDE.md file" (memory docs, read 2026-12-07): what a file with
+# no config source, and so no cap script, is counted against. Under it, so 200 lines is over.
+TARGET_LINES = 200
 DATE = re.compile(r"\b(20\d\d-\d\d-\d\d)\b")
 VERSION = re.compile(r"\b\d+\.\d+\.\d+\b")  # any release series, not only Claude Code's 2.1
 COUNT = re.compile(
@@ -390,11 +423,16 @@ def payload_root(given: str | None) -> Path | None:
 
 @dataclass
 class Cap:
-    """The CLAUDE.md cap and the scripts that set it, or why it went unread."""
+    """The CLAUDE.md cap and the scripts that set it, or why it went unread.
+
+    In place, value is the docs' target instead, which no script sets and
+    the count stays under, where a cap is one it may reach.
+    """
 
     value: int | None = None
     scripts: list[str] = field(default_factory=list)
     unread: str = ""
+    target: bool = False
 
 
 def max_lines(payload: Path | None) -> Cap:
@@ -462,7 +500,13 @@ def line_report(lines: list[str], cap: Cap, denied: list[re.Pattern]) -> dict:
     """The line count against the cap, its scripts or why it went unread, and the headroom left.
 
     The scripts' names are masked as paths are: a file name can name a client.
+    In place the docs' target stands for the cap, under its own key, so a
+    reader never takes it for a lint's: over at the target, not past it.
     """
+    if cap.target and cap.value is not None:
+        return {"count": len(lines), "cap": None, "cap_scripts": [], "cap_unread": None,
+                "target": cap.value, "over": len(lines) >= cap.value,
+                "headroom": cap.value - 1 - len(lines)}
     return {"count": len(lines), "cap": cap.value,
             "cap_scripts": [mask_label(name, denied) for name in cap.scripts],
             "cap_unread": mask_label(cap.unread, denied) if cap.unread else None,
@@ -508,19 +552,150 @@ def skill_trees(payload: Path | None) -> dict[str, str]:
     return trees
 
 
+def read_json(path: Path) -> tuple[object, str]:
+    """A JSON file's content, or why it went unread: a broken one leaves a check unchecked."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8")), ""
+    except (OSError, ValueError) as exc:  # UnicodeDecodeError is a ValueError
+        verb = "open" if isinstance(exc, OSError) else "parse"
+        return None, f"{path.name} would not {verb} ({type(exc).__name__})"
+
+
+@dataclass
+class Plugins:
+    """The plugins the config source's marketplace lists, by name, or why it went unread."""
+
+    entries: dict[str, dict] = field(default_factory=dict)
+    root: str = ""  # metadata.pluginRoot, which a bare source name resolves under
+    unread: str = ""
+
+
+def marketplace_plugins(payload: Path | None) -> Plugins:
+    """Each plugin entry in the config source's marketplace.json, or why none could be read."""
+    if payload is None:
+        return Plugins(unread="no config source")
+    path = payload / MARKETPLACE
+    if not path.is_file():
+        return Plugins(unread=f"no {MARKETPLACE.as_posix()} in the config source")
+    data, why = read_json(path)
+    if why:
+        return Plugins(unread=why)
+    listed = data.get("plugins") if isinstance(data, dict) else None
+    if not isinstance(data, dict) or not isinstance(listed, list):
+        return Plugins(unread=f"{path.name} lists no plugins")
+    metadata = data.get("metadata")
+    root = metadata.get("pluginRoot") if isinstance(metadata, dict) else None
+    return Plugins(entries={entry["name"]: entry for entry in listed
+                            if isinstance(entry, dict) and isinstance(entry.get("name"), str)},
+                   root=root if isinstance(root, str) else "")
+
+
+def plugin_skill_files(payload: Path, plugins: Plugins,
+                       entry: dict) -> tuple[Path | None, list[Path], str]:
+    """A plugin's folder and each SKILL.md it loads, or why they cannot be read here.
+
+    One <name>/SKILL.md per skill under skills/, always; and each path its
+    marketplace entry or its plugin.json lists under skills, which add to
+    skills/ rather than replace it: a folder of such skill folders, or one
+    holding SKILL.md itself. With no skills/ and no skills key, a SKILL.md
+    at the plugin's root loads as its one skill (manifest reference, read
+    2026-12-07).
+    """
+    source = entry.get("source")
+    if not isinstance(source, str):  # a github, url or npm source: fetched, never in this checkout
+        return None, [], "its source is not in this checkout"
+    if "/" not in source and plugins.root:  # a bare name resolves under pluginRoot
+        source = f"{plugins.root}/{source}"
+    folder = payload / source
+    listed = [entry.get("skills")]
+    manifest = folder / ".claude-plugin" / "plugin.json"
+    if manifest.is_file():
+        data, why = read_json(manifest)
+        if why:
+            return folder, [], why
+        listed.append(data.get("skills") if isinstance(data, dict) else None)
+    paths = [path for value in listed
+             for path in ([value] if isinstance(value, str)
+                          else value if isinstance(value, list) else [])
+             if isinstance(path, str)]
+    files = sorted((folder / "skills").glob("*/SKILL.md"))
+    for path in paths:
+        home = folder / path
+        files += [home / "SKILL.md"] if (home / "SKILL.md").is_file() else sorted(
+            home.glob("*/SKILL.md"))
+    keyed = any(value is not None for value in listed)  # an empty skills key still counts
+    if not keyed and not (folder / "skills").is_dir() and (folder / "SKILL.md").is_file():
+        files.append(folder / "SKILL.md")
+    return folder, files, ""
+
+
+def plugin_skill_name(skill_md: Path, plugin: str) -> str:
+    """The name a plugin's SKILL.md answers to: its frontmatter name, which replaces the folder's."""
+    text = skill_md.read_text(encoding="utf-8", errors="replace")
+    if text.startswith("---"):
+        for line in text.splitlines()[1:]:
+            if line.strip() == "---":
+                break
+            if line.startswith("name:"):
+                name = line[len("name:"):].strip().strip("'\"")
+                if name:  # one written with its plugin's prefix gets no second one
+                    return name.removeprefix(f"{plugin}:")
+    return skill_md.parent.name
+
+
+def plugin_skill(span: str, payload: Path | None, plugins: Plugins) -> dict:
+    """A <plugin>:<skill> name resolved in the config source: found, no such skill or plugin.
+
+    Whether a repo enables the plugin differs by repo, so found says where
+    the skill is and no more.
+    """
+    plugin, _, skill = span.lstrip("/").partition(":")
+    entry = {"skill": f"{plugin}:{skill}", "plugin": plugin, "state": "unchecked",
+             "at": None, "why": plugins.unread or None, "lines": []}
+    if payload is None or plugins.unread:
+        return entry
+    listed = plugins.entries.get(plugin)
+    if listed is None:
+        entry.update(state="no such plugin", why=None)
+        return entry
+    folder, files, why = plugin_skill_files(payload, plugins, listed)
+    if why or folder is None:
+        entry["why"] = why
+        return entry
+
+    def shown(path: Path) -> str:  # relpath: a source climbing out with .. still prints
+        return Path(os.path.relpath(path, payload)).as_posix()
+
+    for skill_md in files:
+        if plugin_skill_name(skill_md, plugin) == skill:
+            entry.update(state="found", at=shown(skill_md.parent), why=None)
+            return entry
+    entry.update(state="no such skill", at=shown(folder), why=None)
+    return entry
+
+
 def skill_report(lines: list[str], payload: Path | None, own: Path) -> dict:
     """Each skill a code span names, its tree, and whether it is deployed at user scope.
 
     Deployed means a SKILL.md resolves under it: a junction whose target is
-    gone is listed by a glob but serves nothing.
+    gone is listed by a glob but serves nothing. A <plugin>:<skill> name is
+    resolved through the marketplace instead, as no user-scope link serves it.
     """
     trees = skill_trees(payload)
+    plugins = marketplace_plugins(payload)
     skills_dir = own / "skills"
     deployed = ({entry.name for entry in skills_dir.glob("*") if (entry / "SKILL.md").is_file()}
                 if skills_dir.is_dir() else set())
     named: dict[str, dict] = {}
+    by_plugin: dict[str, dict] = {}
     unresolved: set[str] = set()
     for number, span in code_spans(lines):
+        if PLUGIN_SKILL_TOKEN.fullmatch(span):
+            name = span.lstrip("/")
+            if name not in by_plugin:
+                by_plugin[name] = plugin_skill(span, payload, plugins)
+            by_plugin[name]["lines"].append(number)
+            continue
         if not SKILL_TOKEN.fullmatch(span):
             continue
         skill = span.lstrip("/")
@@ -531,12 +706,16 @@ def skill_report(lines: list[str], payload: Path | None, own: Path) -> dict:
         elif SLASH_TOKEN.fullmatch(span):
             unresolved.add(span)
     listed = sorted(named.values(), key=lambda entry: entry["lines"][0])
+    plugin_named = sorted(by_plugin.values(), key=lambda entry: entry["lines"][0])
     return {"named": listed,
             "dead_elsewhere": [entry["skill"] for entry in listed
                                if entry["tree"] == "project" or not entry["deployed"]],
             # With no payload, trees is empty: a skill not deployed is no skill here at all.
             "undeployed_unchecked": payload is None,
-            "slash_unresolved": sorted(unresolved)}
+            "slash_unresolved": sorted(unresolved),
+            "plugin_named": plugin_named,
+            "plugin_missing": [entry["skill"] for entry in plugin_named
+                               if entry["state"] == "no such skill"]}
 
 
 def tool_lists(text: str) -> tuple[list[str], list[str]] | None:
@@ -585,6 +764,32 @@ def dated_lines(lines: list[str], today: date) -> list[dict]:
     return sorted(dated, key=lambda entry: (entry["date"], entry["line"]))
 
 
+def in_place_bound(source: Path, lines: list[str], today: date) -> dict:
+    """The date a run with no ledger reads sessions since, from the file alone.
+
+    The earlier of the file's modification date and the newest real date
+    among its lines: a touch, a copy or a restore moves the first with no
+    audit behind it, and a run that only cut lines leaves the second
+    behind, so the earlier reads a session twice sooner than never. A date
+    after today is a typo or a deadline, and bounds nothing.
+    """
+    modified = date.fromtimestamp(source.stat().st_mtime).isoformat()
+    newest: tuple[str, int] | None = None
+    for number, line in enumerate(lines, 1):
+        for stamp in DATE.findall(line):
+            if (is_date(stamp) and date.fromisoformat(stamp) <= today
+                    and (newest is None or stamp > newest[0])):
+                newest = (stamp, number)
+    if newest is None:
+        return {"date": modified, "from": "modified", "modified": modified,
+                "newest_dated": None}
+    dated_first = newest[0] <= modified
+    return {"date": newest[0] if dated_first else modified,
+            "from": "dated line" if dated_first else "modified",
+            "modified": modified,
+            "newest_dated": {"date": newest[0], "line": newest[1]}}
+
+
 def count_mentions(lines: list[str]) -> list[dict]:
     """Every number of things on a line: a count that wants a derivation command."""
     return [{"line": number, "text": match.group(0)} for number, line in enumerate(lines, 1)
@@ -622,15 +827,32 @@ def drift_report(raw: bytes, lines: list[str], config_dirs: list[tuple[str, Path
 
 def render_check(report: dict) -> None:
     """Print check's report a line per check, a clean one included."""
+    in_place = report.get("in_place", False)
     where = ("the config source" if report["payload"]
+             else "the file itself, edited in place; the user keeps no config source" if in_place
              else "the deployed copy alone; no config source here")
     print(f"source     {report['source']} ({where})")
     counted = report["lines"]
     cap_text = (f", cap {counted['cap']} (MAX_LINES in {', '.join(counted['cap_scripts'])}), "
                 f"headroom {counted['headroom']}"
                 if counted["cap"] is not None
+                else f", target under {counted['target']} (the memory docs' size target, "
+                     f"as no config source caps the file), headroom {counted['headroom']}"
+                if "target" in counted
                 else f", cap unread: {counted['cap_unread']}")
     print(f"lines      {counted['count']}{cap_text}")
+    if in_place:
+        bound = report["bound"]
+        newest = bound["newest_dated"]
+        if bound["from"] == "dated line":
+            detail = (f"the newest dated line (L{newest['line']}), the earlier of it and the "
+                      f"file's modification date, {bound['modified']}")
+        elif newest:
+            detail = (f"the file's modification date, the earlier of it and the newest dated "
+                      f"line (L{newest['line']}), {newest['date']}")
+        else:
+            detail = "the file's modification date, as no line holds a date up to today"
+        print(f"bound      {bound['date']}, {detail}")
     pointers = report["dead_pointers"]
     print(f"pointers   {len(pointers)} resolve nowhere")
     for pointer in pointers:
@@ -639,11 +861,20 @@ def render_check(report: dict) -> None:
         print(f"    L{pointer['line']} {pointer['path']}: "
               f"deployed {'yes' if pointer['deployed'] else 'no'}{source}")
     skills = report["skills"]
-    print(f"skills     {len(skills['named'])} named")
+    print(f"skills     {len(skills['named'])} named, {len(skills['plugin_named'])} by plugin")
     for entry in skills["named"]:
         state = "deployed" if entry["deployed"] else "NOT deployed"
         print(f"    {entry['skill']}: {entry['tree'] or 'deployed only'}, {state} at user scope, "
               f"L{','.join(map(str, entry['lines']))}")
+    for entry in skills["plugin_named"]:
+        detail = {
+            "found": f"plugin skill at {entry['at']}, loads only where {entry['plugin']} "
+                     "is enabled",
+            "no such skill": f"plugin skill, NO such skill in {entry['plugin']} ({entry['at']})",
+            "no such plugin": f"plugin skill, no plugin {entry['plugin']} in the marketplace: "
+                              "another marketplace's, or dead",
+        }.get(entry["state"], f"plugin skill, not checked: {entry['why']}")
+        print(f"    {entry['skill']}: {detail}, L{','.join(map(str, entry['lines']))}")
     if skills["undeployed_unchecked"]:
         print("           not checked: with no config source an undeployed skill "
               "cannot be told from any other code span, so none is listed")
@@ -651,7 +882,10 @@ def render_check(report: dict) -> None:
         print(f"           unresolved, a built-in or no skill: "
               f"{', '.join(skills['slash_unresolved'])}")
     tools = report["tools"]
-    if tools is None:
+    if tools is None and report.get("tools_unlisted"):
+        print(f"tools      none listed: the file holds none of the anchors "
+              f"({ON_PATH!r}, {NOT_INSTALLED!r}, {MODULES!r})")
+    elif tools is None:
         print(f"tools      not found by their anchors "
               f"({ON_PATH!r}, {NOT_INSTALLED!r}, {MODULES!r})")
     else:
@@ -672,7 +906,8 @@ def render_check(report: dict) -> None:
     for mention in report["counts"]:
         print(f"    L{mention['line']} {mention['text']}")
     if not report["payload"]:
-        print("drift      not checked: no config source")
+        print("drift      none to check: no config source deploys a copy" if in_place
+              else "drift      not checked: no config source")
         return
     print("drift      " + "; ".join(
         f"{entry['path']}: {entry['state']}"
@@ -692,6 +927,11 @@ def check(args: argparse.Namespace, find_session: ModuleType) -> int:
     if not denied:  # nothing names a client, so nothing can be masked by name: say so, go on
         print(f"warning: no denylist terms at {DENYLIST}, so no path is masked by name",
               file=sys.stderr)
+    if args.in_place and payload:  # an edit to the deployed copy is lost to the next deploy
+        print(f"error: --in-place is for a user with no config source, and "
+              f"{mask_label(str(payload), denied)} is one: its claude/CLAUDE.md is the source",
+              file=sys.stderr)
+        return 2
     source = payload / "claude" / "CLAUDE.md" if payload else own / "CLAUDE.md"
     if not source.is_file():
         print(f"error: no CLAUDE.md at {mask_label(str(source), denied)}", file=sys.stderr)
@@ -699,21 +939,33 @@ def check(args: argparse.Namespace, find_session: ModuleType) -> int:
     raw = source.read_bytes()
     text = raw.decode("utf-8")
     lines = text.splitlines()
+    today = date.today()
+    cap = Cap(value=TARGET_LINES, target=True) if args.in_place else max_lines(payload)
     report = {
         "source": mask_label(str(source), denied),
         "payload": mask_label(str(payload), denied) if payload else None,
-        "lines": line_report(lines, max_lines(payload), denied),
+        "lines": line_report(lines, cap, denied),
         "dead_pointers": dead_pointers(lines, payload, denied),
         "skills": skill_report(lines, payload, own),
         "tools": tool_report(text),
-        "dated": dated_lines(lines, date.today()),
+        "dated": dated_lines(lines, today),
         "counts": count_mentions(lines),
         "drift": drift_report(raw, lines, config_dirs, denied) if payload else [],
     }
     tools = report["tools"]
+    # A file no config source shaped may never have had the tooling sentence: with not one of
+    # its anchors, in place, nothing moved, so that is no finding. One anchor alone still is.
+    tools_unlisted = (args.in_place and tools is None
+                      and not any(anchor in text for anchor in (ON_PATH, NOT_INSTALLED, MODULES)))
+    if args.in_place:  # only then, so a config source's report keeps the keys it had
+        report["in_place"] = True
+        report["bound"] = in_place_bound(source, lines, today)
+        report["tools_unlisted"] = tools_unlisted
+    tools_finding = (not tools_unlisted if tools is None
+                     else bool(tools["missing"] or tools["found_anyway"]))
     finding = bool(report["lines"]["over"] or report["dead_pointers"]
-                   or report["skills"]["dead_elsewhere"] or tools is None
-                   or tools["missing"] or tools["found_anyway"]
+                   or report["skills"]["dead_elsewhere"] or report["skills"]["plugin_missing"]
+                   or tools_finding
                    or any(entry["state"] != "identical" for entry in report["drift"]))
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -1265,6 +1517,9 @@ def main(argv: list[str] | None = None) -> int:
                                        help="deterministic checks on the user-scope CLAUDE.md")
     check_parser.add_argument("--payload",
                               help="the config source checkout (default: the git root here)")
+    check_parser.add_argument("--in-place", action="store_true",
+                              help="the user keeps no config source: count the file against the "
+                                   "docs' size target and print the bound its own dates give")
     check_parser.add_argument("--json", action="store_true")
     sessions_parser = commands.add_parser("sessions",
                                           help="evidence from this machine's transcripts")

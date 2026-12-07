@@ -322,5 +322,5 @@ the PowerShell tool and `test-skill`'s `claude plugin eval` block, at
 one Haiku run, to results, each with no refusal, while the parent's
 guard refused `claude plugin eval --help` (2.1.317).
 **Unmeasured**: a failed retest's fix loop. A failure there is a stop:
-report it with the child's `claude --resume <session_id>`, and correct
-this file.
+report it with the child's resume line as [retest.md](retest.md)
+prints it, and correct this file.

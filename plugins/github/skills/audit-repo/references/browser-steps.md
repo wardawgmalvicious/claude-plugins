@@ -101,6 +101,12 @@ Read it again after any change of browser.
   answered at the same coordinates on every workflow (2026-10-27), but a
   look costs less than a misclick. Refs from `find` go stale after one
   click, so find again.
+- **A keystroke that misses its box goes to GitHub's shortcuts**: after
+  a post re-rendered the form, `type` sent `l` to the label picker and
+  `s` to the search, and `find` for the comment box returned a hidden
+  textarea outside the form (observed 2026-12-06, 2.1.335). Prefer
+  `form_input` on a ref `read_page` shows inside the form, read the
+  focused element before any `type`, and write by `gh` whatever it can.
 - **A read-back a claim rests on comes from `get_page_text` or `read_page`**,
   after a wait of a few seconds, with its `Title:` line naming the page meant:
   `find` returned one view's columns for another's, and a read right after

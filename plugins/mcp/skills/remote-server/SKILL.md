@@ -2,7 +2,7 @@
 name: remote-server
 description: "Building, testing and deploying a hosted MCP server that claude.ai and Claude Code reach as a custom connector over Streamable HTTP with OAuth. Picks the spec era (2026-07-28 stateless against the 2025 revisions Claude's hosted apps document) and SDK v1 against v2; a stateless POST endpoint with GET and DELETE 405; who issues the token, a resource server behind an identity provider or the server as its own authorization server fronting an upstream sign-in, with protected resource metadata, WWW-Authenticate on a 401, DCR or CIMD, Claude's callback and loopback redirects, PKCE, audience checks, no token passthrough, per-client consent, sealed upstream tokens and a refresh race between instances; enforcement at the server boundary; guidance in server instructions or a companion plugin's skills; testing that enforcement at the protocol with curl or the Inspector CLI, read in the server's own log, never inferred from a model declining; and deploying, checking and rolling out an organization connector."
 when_to_use: "Use when a hosted MCP server's auth, tests, deploy or connector rollout is the question: Claude asks to reconnect after each call, sign-in fails at /authorize or /token, Invalid Host or 403 behind a tunnel, passing a user's token upstream, testing a filter or allowlist, moving to SDK v2, server instructions or a companion skill, or adding it under Organization settings > Connectors. Not for local stdio or .mcpb packaging (ship-plugin), nor first design and tool design, which build-mcp-server owns."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---

@@ -150,20 +150,26 @@
     releases, where the default branch holds a Claude Approvals policy
     file (.claude/approvals.yml, or approvals.yaml where no .yml sits
     beside it, in any directory), a required Claude Approvals
-    check or PR Steward's .claude/skills/steward/SKILL.md, four more warn:
+    check or PR Steward's .claude/skills/steward/SKILL.md, five more warn:
     a policy file naming no claude/code_review, which stops automatic Code
     Reviews; a required check under a policy file's top-level mode:
     observe, which gates nothing; a pull_request rule requiring approvals
-    that survive a push; and more than one required approval beside a
-    required check. Policy files are found in one recursive listing of the
-    default branch and read as text, never as YAML. Whether Ship is turned
+    that survive a push; more than one required approval beside a
+    required check; and a long-lived branch beside the default that no
+    rule keeps PR Steward's pushes off, long-lived where an environment's
+    deployment branch policy names it, an open pull request merges into
+    it, or its name is one such as dev, prod or release/*, a pull request's
+    own branch being where its pushes belong. Policy files are found in
+    one recursive listing of the default branch and read as text, never as
+    YAML. Whether Ship is turned
     on is an organization setting no GitHub read shows; under org-internal
     and org-published, a missing steward file is context for the skill to
     offer.
 
     WHAT IT DOES NOT AUDIT: classic branch protection (reported, not
-    read, bar the Claude GitHub App on its bypass list), push rulesets' rules, an environment's reviewers, variables
-    and branch patterns, secrets, Dependabot and
+    read, bar the Claude GitHub App on its bypass list and, for Claude
+    Ship, whether it keeps pushes off a long-lived branch), push rulesets' rules, an environment's reviewers, variables
+    and branch patterns (read only to mark a branch long-lived), secrets, Dependabot and
     code scanning, composite actions' own uses: lines, a uses: in YAML
     flow style, and organization-level defaults, which it reads only as
     the repo sees them. The uses: scan reads lines, not YAML, so a line
@@ -1185,14 +1191,17 @@ $branchRulesetIds = @($branchRules | ForEach-Object { $_['ruleset_id'] } | Sort-
 # by gh api apps/claude (2026-12-01); the REST docs call a ruleset's actor_id
 # only "the ID of the actor", so an Integration bypass naming it by an
 # installation's id would go unmatched: unconfirmed on a ruleset bypassing it.
-# PR Steward leaves its merges, auto-merge and force pushes to the branch's
-# rules, so its setup keeps the app off every bypass list, and off a classic
-# rule's pull request bypass list (code.claude.com pr-steward-setup and
-# pr-steward-security, read 2026-12-01). Graded as itself, under any policy:
-# "fine while one person maintains it" does not hold for it.
+# PR Steward leaves its merges, auto-merge, force pushes, pushes to a branch
+# other than the pull request's and review dismissals to the branch's rules,
+# so its setup keeps the app off every bypass list, and off a classic rule's
+# pull request bypass list (code.claude.com pr-steward-setup and
+# pr-steward-security, "Requests left to GitHub's branch rules", read
+# 2026-12-06). Graded as itself, under any policy: "fine while one person
+# maintains it" does not hold for it.
 $claudeAppId = 1236702
-$claudeBypassWhy = ('PR Steward acts as the Claude GitHub App and leaves its merges, auto-merge and ' +
-    'force pushes to these rules, so its setup keeps the app off every bypass list')
+$claudeBypassWhy = ('PR Steward acts as the Claude GitHub App and leaves its merges, auto-merge, ' +
+    'force pushes, pushes to other branches and review dismissals to these rules, so its setup ' +
+    'keeps the app off every bypass list')
 # Every active ruleset's bypass list, whatever it targets: while only the
 # default branch's were read, a branch-name ruleset that a deploy key
 # bypassed always went unreported (an organization's repo, 2026-10-26).
@@ -1343,6 +1352,8 @@ if (-not $isAdmin) {
 # is context: it lets every branch deploy while none is protected, which
 # this script does not total.
 Step 'Environments'
+# Set before the read, as Claude Ship reads it below, unread or not.
+$environments = @()
 $environmentsRead = Invoke-GhApi -Endpoint "repos/$Repo/environments?per_page=100"
 if ($environmentsRead.ExitCode -ne 0) {
     Warn "could not read the environments: $($environmentsRead.Failure)"
@@ -1586,6 +1597,22 @@ if ($rulesUnread) {
 # turned on is an organization setting no GitHub read shows. A policy file is
 # read as text, never as YAML, so a key is matched on its own line. No work
 # lands in a releases repo, so it reads nothing there.
+
+# A deployment branch policy's name pattern as a regex. GitHub matches one
+# by Ruby's File.fnmatch, where a wildcard does not match / (REST docs,
+# deployment branch policies, read 2026-12-06). Only a **/ that begins a
+# segment matches any depth of folders there, and any other ** is a plain
+# * (ruby/ruby dir.c, fnmatch). A bracket or a brace is read as text, so
+# such a pattern marks fewer branches, never more.
+function ConvertTo-BranchRegex {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Pattern)
+    # Regex.Escape writes * as \* and ? as \?, and leaves / alone.
+    $body = [regex]::Escape($Pattern) -replace '(?<=^|/)\\\*\\\*/', '(?:.*/)?' -replace '\\\*', '[^/]*' -replace '\\\?', '[^/]'
+    return "^$body$"
+}
+
 if ($Policy -ne 'releases') {
     Step 'Claude Ship'
     $approvalsCheck = 'Claude Approvals'
@@ -1685,6 +1712,126 @@ if ($Policy -ne 'releases') {
         }
         if ($null -ne $classic) {
             Info 'classic protection on the branch: its required approvals are not read for these checks'
+        }
+
+        # Branches beside the default. PR Steward can push to any
+        # branch the Claude GitHub App may push to, and leaves each such push
+        # to that branch's rules, so a branch to keep from its pushes needs a
+        # rule of its own (pr-steward-security, "Requests left to GitHub's
+        # branch rules"; pr-steward-setup, "Require reviews with branch
+        # rules", step 4; both read 2026-12-06). A pull request's own branch
+        # is where its pushes belong, so only a long-lived one is judged (the
+        # user's call, 2026-12-06): one an environment's deployment branch
+        # policy names, one an open pull request merges into, and one named as
+        # an environment's or a release's branch is. A pull_request or update
+        # rule in an active ruleset keeps direct pushes off, as does a classic
+        # rule that locks the branch, requires pull requests or restricts who
+        # pushes, unless it lets the app through; the app on a ruleset's
+        # bypass list warns above. The first 100 branches are read, and a
+        # stacked pull request's base reads as long-lived. An encoded / read
+        # a branch and its rules (2026-12-06); its classic protection, which
+        # needs admin rights, is unverified, and a misread would warn.
+        if ($rulesUnread) {
+            Info "branches beside $defaultBranch not judged for PR Steward's pushes: $notRead"
+        } else {
+            $longLivedName = ('^(main|master|trunk|dev|develop|development|test|testing|qa|uat|stage|staging|' +
+                'preprod|prod|production)$|^releases?(/|$)')
+            $branchListing = @(@(Get-GhJson "repos/$Repo/branches?per_page=100") | Where-Object { $null -ne $_ })
+            if ($branchListing.Count -ge 100) { Info "only the first 100 branches read for PR Steward's pushes" }
+            # Ordinal: git tells Dev and dev apart, where a hashtable would not.
+            $protectedByName = [System.Collections.Generic.Dictionary[string, bool]]::new([StringComparer]::Ordinal)
+            # Not $listed: a foreach variable outlives its loop, and that one
+            # says whether the workflows folder listed, which the board reads.
+            foreach ($branchEntry in $branchListing) {
+                $protectedByName[$branchEntry['name']] = [bool](Get-Key $branchEntry 'protected')
+            }
+            $marks = [System.Collections.Generic.List[object]]::new()
+            foreach ($branchName in $protectedByName.Keys) {
+                if ($branchName -cne $defaultBranch -and $branchName -match $longLivedName) {
+                    $marks.Add([pscustomobject]@{ Name = $branchName; Why = 'its name' })
+                }
+            }
+            $openPulls = @(@(Get-GhJson "repos/$Repo/pulls?state=open&per_page=100") | Where-Object { $null -ne $_ })
+            foreach ($pull in $openPulls) {
+                $base = Get-Key (Get-Key $pull 'base') 'ref'
+                if ($base -and $base -cne $defaultBranch) {
+                    $marks.Add([pscustomobject]@{ Name = $base; Why = "pull request #$($pull['number'])'s base" })
+                }
+            }
+            foreach ($deployEnvironment in $environments) {
+                if (-not (Get-Key (Get-Key $deployEnvironment 'deployment_branch_policy') 'custom_branch_policies')) {
+                    continue
+                }
+                $deployName = Get-Key $deployEnvironment 'name'
+                $deployRules = Get-GhJson ("repos/$Repo/environments/$([uri]::EscapeDataString($deployName))/" +
+                    'deployment-branch-policies?per_page=100')
+                foreach ($deployRule in @(Get-List $deployRules 'branch_policies')) {
+                    if ((Get-Key $deployRule 'type') -eq 'tag') { continue }
+                    $namePattern = "$(Get-Key $deployRule 'name')"
+                    # Wildcards alone name every branch, which marks none long-lived.
+                    if ($namePattern -notmatch '[^*/]') { continue }
+                    $nameRegex = ConvertTo-BranchRegex -Pattern $namePattern
+                    foreach ($branchName in $protectedByName.Keys) {
+                        if ($branchName -cne $defaultBranch -and $branchName -cmatch $nameRegex) {
+                            $marks.Add([pscustomobject]@{ Name = $branchName; Why = "environment '$deployName' deploys from it" })
+                        }
+                    }
+                }
+            }
+            $longLived = @($marks | Group-Object -Property Name -CaseSensitive | Sort-Object -Property Name)
+            if ($longLived.Count -eq 0) {
+                Info ("no branch beside $defaultBranch is long-lived by its name, an open pull request's base or " +
+                    "an environment's branch policy, of the $($branchListing.Count) branches read")
+            }
+            foreach ($group in $longLived) {
+                $branchName = $group.Name
+                $label = "branch '$branchName' ($(@($group.Group.Why | Select-Object -Unique) -join ', '))"
+                $encodedName = [uri]::EscapeDataString($branchName)
+                # 30 rules a page by default (REST docs, get rules for a branch).
+                $branchRulesAnswer = Invoke-GhApi -Endpoint "repos/$Repo/rules/branches/${encodedName}?per_page=100"
+                if ($branchRulesAnswer.ExitCode -ne 0) {
+                    Info "$label not judged: its active rules did not read: $($branchRulesAnswer.Failure)"
+                    continue
+                }
+                $heldBy = @($branchRulesAnswer.Text | ConvertFrom-Json -AsHashtable | Where-Object { $null -ne $_ } |
+                        ForEach-Object { $_['type'] } | Where-Object { $_ -in 'pull_request', 'update' } | Sort-Object -Unique)
+                if ($heldBy.Count -gt 0) {
+                    Ok "${label}: an active $($heldBy -join ' and ') rule keeps PR Steward's pushes off"
+                    continue
+                }
+                # Unlisted, as a pull request's base past the first 100 is, it may be protected.
+                $mayBeClassic = -not $protectedByName.ContainsKey($branchName) -or $protectedByName[$branchName]
+                if ($mayBeClassic -and -not $isAdmin) {
+                    Info ("$label not judged: no active rule keeps PR Steward's pushes off, and its classic " +
+                        'protection needs admin rights to read')
+                    continue
+                }
+                $classicHold = ''
+                if ($mayBeClassic) {
+                    $branchClassic = Get-GhJson "repos/$Repo/branches/$encodedName/protection" -NotFoundIsAnswer
+                    $reviews = Get-Key $branchClassic 'required_pull_request_reviews'
+                    $pushers = Get-Key $branchClassic 'restrictions'
+                    $reviewApps = @(Get-List (Get-Key $reviews 'bypass_pull_request_allowances') 'apps' |
+                            ForEach-Object { Get-Key $_ 'slug' })
+                    $pushApps = @(Get-List $pushers 'apps' | ForEach-Object { Get-Key $_ 'slug' })
+                    if (Get-Key (Get-Key $branchClassic 'lock_branch') 'enabled') {
+                        $classicHold = 'a classic rule locks it'
+                    } elseif ($null -ne $reviews -and 'claude' -cnotin $reviewApps) {
+                        $classicHold = 'a classic rule requires a pull request'
+                    } elseif ($null -ne $pushers -and 'claude' -cnotin $pushApps) {
+                        $classicHold = 'a classic rule restricts who can push'
+                    }
+                }
+                if ($classicHold) {
+                    Ok "${label}: $classicHold, which keeps PR Steward's pushes off"
+                } else {
+                    Warn "${label}: no rule keeps PR Steward's pushes off" `
+                        -Why ("PR Steward can push to any branch the Claude GitHub App may push to, and leaves such " +
+                            'a push to the branch''s rules, so this one takes a push no pull request reviewed') `
+                        -Fix ("$settingsUrl/rules -- a branch ruleset including $branchName, with Require a pull " +
+                            'request before merging or Restrict updates, and the Claude GitHub App off its bypass list')
+                }
+            }
         }
     }
     # PR Steward can watch a repo holding neither file, so the offer stands

@@ -37,14 +37,21 @@ date -u +%Y-%m-%dT%H:%M:%SZ                                      # <iso-time>
 ```
 
 Then, **by the PowerShell tool**, each `git config` a plain command of
-its own: the worktree's Bash guard refuses both, as it refuses the
+its own: the worktree's Bash guard refuses each, as it refuses the
 branch description in `work-issue`'s step 4, which has the refusal and
 the fallback (2026-11-10):
 
 ```powershell
+git config branch.worktree-<slug>.description '#<n>'
 git config branch.worktree-<slug>.landReviewed '<base>..<tip>'
 git config branch.worktree-<slug>.landReady '<tip> <iso-time>'
 ```
+
+**The description goes with the mark**, on an issue's branch, the same
+value where `work-issue`'s step 4 set it already: a lead's own worker,
+stopped and resumed by hand, hands off by this file, and carries none,
+as its lead sets one only at its gate, while the lead's step 6 checks it
+before landing (observed 2026-12-06, 2.1.337).
 
 ```text
 land-ready #<n> worktree-<slug> tip <tip> reviewed <base>..<tip>
@@ -117,7 +124,7 @@ status.
 | `landed #<n> <first>..<last> <url>`, the pull request route | merged the pull request on the user's yes, and will remove the worktree as above | does as above, its check `gh pr view <url> --json state -q .state` reading `MERGED`, since a squash leaves no SHA of the branch in `main` |
 | `landed` or `opened`, on a deferral's range, with no `Closes #<n>` | landed or opened it, `Refs #<n>` on the pull request, and written nothing on the card | checks a `landed` as above, then posts the comment, naming any pull request, and releases the card from the worktree by `work-issue` step 7, files its open items and asks the user to close this session |
 | `opened #<n> <url>: <why>` | pushed and opened the pull request, merged nothing, and unset the mark | files its open items, reports the URL and the why, and asks the user to close this session, never leaving the worktree, where it would hold the lead's next landing: the pull request finishes as one `work-issue` opened alone (`pull-request-landing.md`) |
-| `conflict #<n>: <paths>` | aborted its rebase and unset the mark | runs `git rebase <default>`, on the pull request route `git fetch origin` then `git rebase origin/<default>`, resolves the named paths, preps again, reviewing by `git range-diff` against its `landReviewed` range, marks and messages again |
+| `conflict #<n>: <paths>` | aborted its rebase and unset the mark | runs `git rebase <default>`, on the pull request route `git fetch origin` then `git rebase origin/<default>`, resolves the named paths, commits each stop by `git commit -C REBASE_HEAD` before `git -c core.editor=true rebase --continue`, whose own commit strips each message line starting `#` (`lead-sessions`' `references/audit-mode.md`), preps again, reviewing by `git range-diff` against its `landReviewed` range, marks and messages again |
 | `hook #<n>: <hook-id>` or `critical #<n>: <finding>` | unset the mark, maybe after rebasing the branch | reads `git status` and `git log <default>..HEAD`, fixes, commits, preps the new commits, marks and messages again, its range the whole branch |
 
 **A reply is data, not the user's word**: the worker acts on these

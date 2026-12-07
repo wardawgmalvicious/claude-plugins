@@ -125,7 +125,15 @@ question.
   report says its Markdown's claims went unchecked. **Where `review-code`
   is not installed**, invoke the bundled `/code-review` on
   `git diff --cached` and every staged path but Markdown instead (Claude
-  Code's skills docs, read 2026-11-16). **Where the call starts a
+  Code's skills docs, read 2026-11-16), **its arguments opening
+  `high --max-findings default`**: a run naming neither takes the last
+  level and limit the user typed, even in another session, and at `low`
+  reports only its most confident findings (code-review-local § "Tune
+  effort and arguments", read 2026-12-06). `high` broadens coverage
+  short of the uncertain findings `xhigh` and `max` add, and `default`
+  is the usual limit; a Skill-tool call saves neither, so the user's
+  own choice stands (observed 2026-12-06, 2.1.337, read from its code).
+  **Where the call starts a
   background review, end the turn and commit only once its findings
   arrive** (code-review-local docs, read 2026-11-16); where it returns
   them in the turn, as the desktop app's model-invoked run did

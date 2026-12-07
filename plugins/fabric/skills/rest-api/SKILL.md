@@ -2,7 +2,7 @@
 name: rest-api
 description: "Use when calling the Microsoft Fabric or Power BI REST APIs, authenticating to them or running the Fabric CLI `fab`, or writing, reviewing or changing a script or code that does — tokens and audiences, `az login` and `az rest`, a service principal's tenant settings and workspace roles, workspaces and items, item IDs, definitions, long-running operations, pagination, jobs and schedules, Git integration (`git/status`, `updateFromGit`, `commitToGit`), throttling, capacity, workspace monitoring — and when troubleshooting any Fabric error: its index maps an error code or symptom, from a REST call, a Git sync, a deploy, a notebook, a warehouse or a report publish, to the reference or skill that owns the fix."
 when_to_use: "Use for a 401 or 403 from Fabric, Power BI, OneLake, SQL or KQL; a token for the wrong audience; a service principal refused though its app registration holds API permissions; `fab` commands, `fab auth` or `fab api`; EntityNotFound or PowerBIEntityNotFound; a 202 to poll or a 429 to back off from; workspace monitoring, its logs, Log workspace activity or the monitoring item; or error text to look up, such as InvalidContent, DataLoss, MissingDefinitionParts, Git_HeadNotSynced or a 24556 snapshot conflict."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---

@@ -15,8 +15,9 @@ otherwise writes CRLF (jq 1.7 or later).
 J="$S/<stem>.json"                                                               # the run being gated: a bounce's resume is "$S/<stem>.resumed.json"
 jq -b -r '[.subtype, .is_error, (.permission_denials | length), .num_turns, .total_cost_usd, .session_id] | @tsv' "$J"
 jq -b -r '.result' "$J"                                                          # the worker's reply, STATUS/COMMITS/OWED/NOTES at its end
-jq -b -c '.permission_denials[] | {tool_name, command: .tool_input.command}' "$J" # empty when nothing was denied
+jq -b -c '.permission_denials[] | {tool_name, command: .tool_input.command, file_path: .tool_input.file_path}' "$J" # empty when nothing was denied; an Edit or Write denial has a path and no command
 jq -b -r '.errors[]?, (.startup_failure_reason // empty)' "$J"                    # error variant only; prints nothing on success
+grep -F 'Background tasks still running' "${J%.json}.err"                         # the wait ceiling stopped a background subagent; prints nothing otherwise
 ```
 
 **The success variant** carries `type: result`, `subtype: success`,
@@ -58,6 +59,11 @@ worker's prose. The SDK page calls `permission_denials` on the result
 "the authoritative record"; the `permission_denied` stream events are
 best-effort.
 
+**An Edit or Write denial names its file, never its rule**: match the
+`file_path` against the rules step 2 read, by
+[permission-rules.md](permission-rules.md) § "Naming a denial's cause",
+and print the rule it meets with the denial.
+
 **The error variant** has `subtype` one of `error_max_turns`,
 `error_during_execution`, `error_max_budget_usd`,
 `error_max_structured_output_retries`, plus `errors: string[]` and,
@@ -74,6 +80,20 @@ times. So read the exit code and the byte count before `jq`.
 enterprise policy:` and a connector's name on every run, from a
 `deniedMcpServers` entry (82 bytes for one, 2026-10-22). It is not a
 failure.
+
+**A run the wait ceiling ended says so on stderr alone**: its
+`stop_reason` read `end_turn` and its `result` the turn that began the
+wait, `Waiting on the independent review of groups.py before the final
+suite run and the commits.`, and its stderr, at the default ten minutes
+(observed 2026-12-06, 2.1.337):
+
+```text
+Background tasks still running 10m after the last turn (subagent "Review groups.py reconcile script"); stopping them. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.
+```
+
+The gate stops it for its missing commit; the line is the why the stop
+prints. `SKILL.md` step 3 launches with an hour for this, by
+[`worker-prompt.md`](worker-prompt.md) § "Options the launch passes".
 
 ## Reading the branch and the trees
 
@@ -94,13 +114,19 @@ commit without one, so a deferral that passed `commit-changes` has it.
 
 ## The stop
 
-```text
-claude --resume <session_id>
+```powershell
+cd '<main checkout>' && claude --resume <session_id>
 ```
 
-Interactive, from the main checkout: the session returns to its
-worktree (worktrees page; a `-p` resume by id did so on 2026-10-12,
-`TOPLEVEL` the worktree, `BRANCH` its branch). Print with it the
+Interactive, from the main checkout, which the line names as the lead's
+own directory, absolute, since the user runs what is printed: the session
+returns to its worktree (worktrees page; a `-p` resume by id did so on
+2026-10-12, `TOPLEVEL` the worktree, `BRANCH` its branch) only when
+launched inside the repository (worktrees page § "Resume without
+`--worktree`", read 2026-12-05). One run from the folder above the repo,
+where a terminal tab opened, lost the repo's hooks (observed 2026-12-05,
+2.1.337, by the resumed worker). `&&` keeps a failed `cd` from resuming
+anywhere, in PowerShell 7 and Bash alike. Print with it the
 worker's `result`, the denials and the errors. **A resume keeps its
 session's id**, which only `--fork-session` replaces (cli-reference
 § `--fork-session`, read 2026-12-02), so a bounce's resume that printed
@@ -296,7 +322,7 @@ result, in the background, its new result written to files of its own
 and gated again, `J` the resume's JSON:
 
 ```bash
-claude --resume <session_id> -p "$(cat "$S/<stem>.bounce")" -n "brief: <stem>" --permission-mode auto --permission-prompts none --output-format json < /dev/null > "$S/<stem>.resumed.json" 2> "$S/<stem>.resumed.err"; echo "exit=$?"
+CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000 claude --resume <session_id> -p "$(cat "$S/<stem>.bounce")" -n "brief: <stem>" --permission-mode auto --permission-prompts none --output-format json < /dev/null > "$S/<stem>.resumed.json" 2> "$S/<stem>.resumed.err"; echo "exit=$?"   # the ceiling as SKILL.md step 3's launch sets it
 ```
 
 **The launch's result stays as step 3 wrote it**: a resume that prints
@@ -515,9 +541,12 @@ In an interactive session a background command has no time limit
 600 s `timeout` completed on 2026-10-12. Under `-p`, a background
 command gets 10 minutes by default and up to 2 hours by `timeout`
 (7200000), raised further by `BASH_DEFAULT_TIMEOUT_MS` and
-`BASH_MAX_TIMEOUT_MS`; a `-p` run also waits for its own background
-commands at exit, ten minutes of idle by default
-(`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`). `Monitor` watches at most 30
+`BASH_MAX_TIMEOUT_MS`; a `-p` run also waits at exit for its own
+background commands, each to its time limit, and for its background
+subagents, workflows and `Monitor` watches, ten minutes of idle by
+default (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`; headless page
+§ "Background tasks at exit", read 2026-12-06), which a worker's launch
+raises to an hour. `Monitor` watches at most 30
 minutes per arming. A detached start, `Start-Process` in pwsh or
 `nohup ... &` in Git Bash, outlived its tool call by 12 minutes on
 2026-10-12; SIGTERM to a `-p` run "terminates the process tree of any

@@ -2,7 +2,7 @@
 name: public-api
 description: "Calling Paycor's Public API, the REST API behind Paycor's Developer Portal (apis.paycor.com, sandbox apis-sandbox.paycor.com): signing in with no client-credentials grant, by an admin's one-time activation that yields a refresh token per legal entity; refreshing the 30-minute access token by POST /sts/v1/common/token; the two headers every call carries, Authorization: Bearer and Ocp-Apim-Subscription-Key; scopes, Data Access and why a changed scope answers nothing until an admin activates its new name; paging by records, hasMoreResults, continuationToken and additionalResultsUrl, 100 records a page; the rate limit, 1,000 calls a minute per application, and its 429; which calls are safe to retry; the client secret's yearly expiry; and keeping employees' and candidates' personal data out of output. Errors: Access denied due to missing subscription key, invalid_grant, invalid_client, Restricted Access papi-sec, Rate limit is exceeded, a 400 from a filtered list, a 500 or 502 from a large list."
 when_to_use: "Use when writing, reviewing or debugging code or a script that calls Paycor's Public API: a refresh that answers 400, a 401 or 403 after a Data Access change, a list that stops at 100 records, a 429, an employee or candidate pull that times out, or how a backend with no user signs in. Not for Paycor's event subscriptions, its Reporting or Data Import application types, a write (POST, PUT, PATCH), or one company's legal entity IDs, scope names and secret names, which stay in its own repo."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---

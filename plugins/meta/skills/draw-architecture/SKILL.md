@@ -208,6 +208,14 @@ number that will disagree with itself. The Tauri app's file came to 87
 lines because its README and its rule already held the prose (observed
 2026-11-21).
 
+**Check each bold claim against step 2's records before reporting**,
+and where `review-code` is installed, invoke it on the file:
+`commit-changes` reviews no Markdown on a default branch. A claim
+about every one of a kind, such as every hook, holds only where the
+records cover each place the stack registers one. A review caught "Hooks
+run from the copy" where a plugin's `hooks/hooks.json` runs its
+scripts in place (observed 2026-12-06, 2.1.337).
+
 ## 7. Point the instruction file at it
 
 **Nothing loads `ARCHITECTURE.md` on its own**, so without a pointer no

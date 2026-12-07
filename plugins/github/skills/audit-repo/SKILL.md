@@ -271,7 +271,12 @@ file, `.yml` or `.yaml`, a required
 `Claude Approvals` check or PR Steward's
 `.claude/skills/steward/SKILL.md`, a policy file naming no
 `claude/code_review`, a required check under `mode: observe`, approvals
-a push keeps, and more than one required approval beside the check.
+a push keeps, more than one required approval beside the check, and a
+long-lived branch beside the default that no rule keeps PR Steward's
+pushes off. A branch is long-lived where an environment's deployment
+branch policy names it, an open pull request merges into it, or its
+name is one such as `dev`, `prod` or `release/*`, since a pull
+request's own branch is where its pushes belong.
 A policy file's `fix:` names the built-in `/claude-approvals`, which
 edits one. Under either organization policy a missing steward file is
 `[INFO]`, which step 8 offers.
