@@ -2,7 +2,7 @@
 name: godot
 description: "Godot 4.7 game projects worked from files and the command line on Windows. Pins one editor version, since a newer editor rewrites project.godot and scenes and an older one downgrades them, keeps .godot/ out of git and the .uid files in it, and enforces static typing through the debug/gdscript/warnings/untyped_declaration setting. Edits .tscn and .tres by hand: section order, ext_resource and sub_resource ids, uid:// references, parent paths and [connection] lines. Connects and emits signals and registers autoloads. Sets up crisp pixel art in project.godot (viewport stretch mode, integer scaling, nearest texture filter, 2D transform snap) and TileMapLayer in place of the deprecated TileMap. Runs Godot headless with the _console.exe build: --headless --import, a SceneTree smoke-test script and its exit code, --export-release with per-version export templates. Adds Steam through GodotSteam: app ID 480 in development, callbacks in an always-processing autoload, and the DLLs to ship."
 when_to_use: "Use when asked to set up, edit, run, test or export a Godot 4 project: write a .gd script or type an untyped one, edit a .tscn, .tres or project.godot, make pixel art render crisp, paint or migrate a TileMap, run Godot headless or in CI, fix 'No export template found' or a project 'from a more recent and incompatible version of the engine', or add Steam with GodotSteam. Not for Godot 3, C# scripts or building the engine."
-# model: inherit  # any model: value blocks Copilot slash invocation
+model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
 ---
