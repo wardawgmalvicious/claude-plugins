@@ -39,8 +39,9 @@ it flags.
 
 **Where `review-code` is not installed**, as in a repo that takes the
 `git` plugin from a catalog without it, invoke the bundled
-`/code-review` on the same range and its paths instead, as
-`commit-changes` does (Claude Code's skills docs, read 2026-11-16). In
+`/code-review` on the same range and its paths instead, its arguments
+opening `high --max-findings default`, as `commit-changes` does and
+says why (Claude Code's skills docs, read 2026-11-16). In
 a terminal session it runs in the background, so end the turn and go on
 only once its findings arrive; under `-p` it returns them inline
 (code-review-local docs, § "Run in the foreground", read 2026-11-17).

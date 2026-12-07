@@ -178,8 +178,8 @@ above 0 is not resumed: it stops. By the turn's `STATUS:` line:
   stop does, its resume run from the worktree, which keeps the
   worker's session:
 
-  ```text
-  cd .claude/worktrees/audit-<id> && claude --resume <session_id>
+  ```powershell
+  cd '<main checkout>/.claude/worktrees/audit-<id>' && claude --resume <session_id>
   ```
 
   Its worktree and branch stay, for the user to resume or remove, and

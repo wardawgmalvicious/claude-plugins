@@ -138,6 +138,35 @@ names its fix**, `"worktree": {"baseRef": "head"}` in the repo's
 `.claude/settings.json`, a shared file the user writes or approves;
 `audit-repo` offers it with its handoff-queue scaffold.
 
+**Then check that the worktrees' folder is ignored**, on either route:
+`EnterWorktree`, `claude --worktree` and `lead-sessions`' own `git
+worktree add` each put a worktree under `.claude/worktrees/`.
+
+```bash
+git check-ignore -q .claude/worktrees/probe/; echo "exit=$?"     # must read exit=0
+```
+
+**Stop on any other, before any worktree.** git lists a worktree nested
+in the main checkout as untracked, since its folder holds a `.git` file,
+unless an ignore rule covers it: `?? .claude/` where `.claude/` holds no
+tracked file, else `?? .claude/worktrees/<name>/`. So the first
+worktree changes the main checkout's `git status --porcelain`, which
+`lead-sessions`' gate holds to this preflight's, stopping a worker
+nothing is wrong with, and which `landing-clear.sh` reads as a dirty
+tree, holding a landing it would only have announced to a busy
+session. A scratch repo's `git worktree add .claude/worktrees/w` read
+`?? .claude/`, and `-uall` `?? .claude/worktrees/w/` (git 2.55.0,
+2026-12-06); a lead run in a repo with tracked files there met the
+second form once per worker (observed 2026-12-06, 2.1.337). **The stop
+names its fix**: a `/.claude/worktrees/` line in the repo's
+`.gitignore`, a shared file the user writes or approves; `audit-repo`
+offers it with its handoff-queue scaffold. **The probe's trailing `/`
+matters**: it reads the path as a folder, which a pattern such as
+`.claude/worktrees/*/` needs, `check-ignore` exiting 1 against that
+pattern without the `/` and 0 with it (git 2.55.0, 2026-12-06). A
+global ignore file passes the check too, but serves only its own
+machine.
+
 **Then check the range lint's config**, on either route: prep and the
 landing each run `pre-commit run --from-ref`, which reads one.
 

@@ -125,7 +125,11 @@ DEFER: what must happen before the issue can go on, in one line.
 - **"nobody can answer a permission prompt or a question"**:
   `--permission-prompts none` denies whatever would prompt and removes
   `AskUserQuestion`; the sentence stops the worker planning around an
-  answer it cannot get.
+  answer it cannot get. **A repo's own `permissions.ask` rules prompt
+  too**, and rules go deny, then ask, then allow, so no allow rule or
+  mode approves one first (permissions page, read 2026-12-06): the flag
+  denies a worker's Edit of a file under one, and a worker stopped at
+  its first Edit, nothing changed (observed 2026-12-06, 2.1.337).
 - **"Re-measure ... from here first"**: a brief's evidence is measured
   from the main checkout before its worktree is entered, since the
   worktree guard refuses git into another repo
@@ -282,7 +286,9 @@ dropped: the first for a conflict, the second for a hook or a finding.
 The coordinator could not land your branch: <reply>. You are back in
 your worktree, and still nobody can answer a permission prompt or a
 question. [Run git rebase <default>, resolve the conflicts in those
-paths, and finish the rebase: this once, the rebase is yours.] [Read git
+paths, commit each stop with git commit -C REBASE_HEAD, then finish
+with git -c core.editor=true rebase --continue, so no message line
+starting with # is dropped: this once, the rebase is yours.] [Read git
 status and git log <default>..HEAD, which may show the branch rebased
 onto <default>, fix what the reply names, and commit with the commit-changes
 skill.] Do not merge, push, or remove the worktree. End your reply with
@@ -332,6 +338,23 @@ reason reaches the coordinator only through this prose; the JSON's
   reaches the cap, subagents included; spend can pass it, and the page
   says nothing about what it measures on a subscription login
   (cli-reference, 2026-10-12).
+- `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000`, in the environment,
+  on the launch and a bounce's resume alike: after a `-p` run's last
+  turn, Claude Code waits for a background subagent, a workflow or a
+  `Monitor` watch at most this long idle, ten minutes by default, then
+  stops it and drops its partial result; a turn the work starts restarts
+  the wait, `0` waits with no ceiling, and a background command the
+  worker started is waited for to its own time limit whatever this says
+  (headless page § "Background tasks at exit", read 2026-12-06). A
+  worker on `fable` at `xhigh` started a background subagent to review
+  its script, ended its turn waiting on it, and was stopped ten minutes
+  later with six paths changed and nothing committed, its `result` that
+  wait; the next worker, launched with an hour, finished in one run
+  (observed 2026-12-06, 2.1.337). **An hour, never `0`**, so a hung
+  subagent still ends, and its worker stops as any other does, by
+  `SKILL.md` step 5, the stderr line in [`landing-gate.md`](landing-gate.md)
+  § "Reading the result" saying why. The prompt says nothing of it: a
+  subagent run in the foreground waits with no ceiling at all.
 
 ## What the worker inherits
 

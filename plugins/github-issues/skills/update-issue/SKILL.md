@@ -157,7 +157,11 @@ uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n>
 ```
 
 The board's Item reopened workflow sets Open (`provision-board`'s
-`references/board-contract.md`); the read confirms it.
+`references/board-contract.md`) seconds after the reopen, not with it,
+and `set-card.py` waits for that move, up to 30 s, before it prints the
+card, so the read confirms Open. **A `warning:` that the workflow moved
+no card means the card may still read Done**: say so, never that it is
+Open, and run the read again.
 
 **Closed as completed refuses**: its work landed. New work on it is a
 new issue, `file-issue`'s.

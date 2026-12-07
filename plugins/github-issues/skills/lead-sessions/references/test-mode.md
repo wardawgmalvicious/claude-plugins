@@ -122,8 +122,8 @@ act by that file's list of outcomes, with these changes:
   stop does, its resume run from the worktree, since the tester's
   session belongs to that folder:
 
-  ```text
-  cd .claude/worktrees/retest-<name> && claude --resume <session_id>
+  ```powershell
+  cd '<main checkout>/.claude/worktrees/retest-<name>' && claude --resume <session_id>
   ```
 
   A failed or stopped tester's worktree stays, for the user to resume

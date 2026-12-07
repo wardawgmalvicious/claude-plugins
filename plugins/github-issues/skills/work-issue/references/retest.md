@@ -118,8 +118,10 @@ git status --porcelain -uall -- tests/skills/<name>/   # passed: the paths its N
   denial. A no, a script denied here or exiting non-zero,
   or a resumed child denied again stops it, as below.
 - **Anything else stops it**, a resumed child that dies or is denied
-  again among them: print its `result`, the denials and `claude --resume
-  <session_id>`, and leave its retest owed. A child's commit, or a
+  again among them: print its `result`, the denials and
+  `cd '<worktree>' && claude --resume <session_id>`, `<worktree>` this
+  session's directory, absolute, since a resume launched outside the
+  repository never returns to it, and leave its retest owed. A child's commit, or a
   path it wrote outside `tests/skills/<name>/`, is the user's to keep
   or drop before the batch's commit.
 - **Each other `DECIDE:` line is asked** by `AskUserQuestion`, and each

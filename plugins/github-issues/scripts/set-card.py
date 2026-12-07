@@ -31,8 +31,9 @@ for every coordinator to get right by hand; lead-sessions claims an issue and
 defers one through it, work-issue does both, and update-issue moves and
 reprioritizes one, its Work model and Work effort too, without working
 it, and update-issue's drop and
-file-issue's close verb close one through it. It is one query to read and
-one mutation to write, two with --comment and three for --close, run in
+file-issue's close verb close one through it. It is one query to read, or
+more just after a reopen (WAITS FOR A REOPEN, below), and one mutation to
+write, two with --comment and three for --close, run in
 turn, all on stdin, since argv is one Windows command line and visible.
 
 WHY THE COMMENT IS HERE. A move a person reads later says why, and the why
@@ -128,6 +129,18 @@ sent. A close holds once the issue reads closed for the reason asked, and
 a duplicate's duplicate_of names the issue asked, with no needs:* label and
 Reopen-when blank; Done is the workflow's to set, so it is not waited for.
 
+WAITS FOR A REOPEN. The board's Item reopened workflow sets Open seconds
+after a reopen, not with it: 2, 3 and 5 s after the issue's reopened event
+on three cards (measured 2026-12-06, from each issue's timeline). A claim
+sent 2 s after a reopen landed beside the workflow's move and lost, its In
+flight read back Open; one landing just before it would read back as asked
+and turn Open after the run. So while the issue's last reopen is under 2
+minutes old and no move to Open the board's automation made has followed
+it, a run reads the card again every 2 s, up to 30 s, before it prints or
+writes anything, saying so on stderr. Past that it warns and goes on, as
+for a board whose workflow is switched off. A clock more than 2 minutes
+ahead of GitHub's never waits.
+
 stdout is the card as one JSON object: acting_as, repo, number, title, url,
 state, state_reason, GitHub's own (COMPLETED, NOT_PLANNED, DUPLICATE,
 REOPENED or null), duplicate_of, the number a duplicate names or null,
@@ -155,6 +168,8 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
+from datetime import datetime, timedelta, timezone
 from string import Template
 
 # Which board, which account, and what a board is, are decided where the
@@ -184,6 +199,22 @@ DUPLICATE = Template("dup: issue(number: $number) { id number }")
 # Each label --add-label names, read beside the card by its place in the list.
 LABEL = Template("label$index: label(name: $name) { id name }")
 NEEDS = "needs:"
+# The wait for a reopen's Item reopened move: a reopen older than this is
+# never waited for, and the wait reads the card this many times, this many
+# seconds apart: 30 s at most.
+REOPEN_RECENT = timedelta(minutes=2)
+REOPEN_POLLS, REOPEN_POLL = 15, 2
+# Who a built-in workflow's change is attributed to on the timeline (GitHub
+# docs, "Adding items to your project", read 2026-12-06). The event's
+# wasAutomated, which the GraphQL reference says marks one, read false on
+# every move this actor made on two boards (measured 2026-12-06, the
+# reference's ProjectV2ItemStatusChangedEvent, by the READ query's `moved`).
+WORKFLOW_ACTOR = "github-project-automation"
+# The Status the board's Item reopened workflow sets (provision-board's
+# board contract), read as the event's status, its new one (GraphQL
+# reference, read 2026-12-07): the Item closed workflow's Done move lands
+# as late, so it can follow a quick reopen and is not the move waited for.
+REOPEN_STATUS = "Open"
 READ = Template("""query {
   viewer { login id }
   repo: repository(owner: $owner, name: $name) {
@@ -199,6 +230,11 @@ READ = Template("""query {
       duplicateOf { number }
       assignees(first: 10) { nodes { login id } }
       labels(first: 50) { nodes { id name } }
+      reopened: timelineItems(last: 1, itemTypes: [REOPENED_EVENT]) { nodes {
+        ... on ReopenedEvent { createdAt } } }
+      moved: timelineItems(last: 10, itemTypes: [PROJECT_V2_ITEM_STATUS_CHANGED_EVENT]) {
+        nodes { ... on ProjectV2ItemStatusChangedEvent {
+          createdAt status actor { login } project { id } } } }
       projectItems(first: 10, includeArchived: false) { nodes { id project { id }
         fieldValues(first: 20) { nodes {
           ... on ProjectV2ItemFieldSingleSelectValue {
@@ -344,6 +380,38 @@ def find_card(data: dict, repo: pathlib.Path, key: str) -> dict:
                 "fields": fields, "needs": needs,
                 "issue_fields": ((node.get("issueFields") or {}).get("nodes") or []),
                 "duplicate": (node.get("dup") or {}).get("id")}}
+
+
+def stamp(text: str) -> datetime:
+    """A GitHub timestamp, such as `2026-12-06T23:52:25Z`, as an aware UTC datetime."""
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def reopen_pending(data: dict, found: dict, now: datetime) -> bool:
+    """Whether the board's Item reopened workflow has yet to move this card.
+
+    True for an open issue on the board, reopened less than REOPEN_RECENT
+    before now, that no move to REOPEN_STATUS by WORKFLOW_ACTOR on this
+    board followed. A move in the reopen's own second counts as following it:
+    timestamps are whole seconds, and the workflow's came 2 s after at the
+    soonest. An older reopen that no such change followed, on a board whose
+    workflow is off, is never waited for.
+    """
+    card, issue = found["card"], data["repo"]["issue"]
+    if card["state"] != "OPEN" or card["item"] is None:
+        return False
+    reopens = [node for node in (issue.get("reopened") or {}).get("nodes") or [] if node]
+    if not reopens:
+        return False
+    reopened = stamp(reopens[-1]["createdAt"])
+    if now - reopened > REOPEN_RECENT:
+        return False
+    board = found["ids"]["project"]
+    return not any(move and (move.get("actor") or {}).get("login") == WORKFLOW_ACTOR
+                   and (move.get("project") or {}).get("id") == board
+                   and move.get("status") == REOPEN_STATUS
+                   and stamp(move["createdAt"]) >= reopened
+                   for move in (issue.get("moved") or {}).get("nodes") or [])
 
 
 def issue_priority(found: dict, priority: str) -> str:
@@ -649,8 +717,24 @@ def main() -> int:
             data = graphql(token, query)
         data = {**data, "number": args.number}
         found = find_card(data, repo, key)
+        print(f"acting as {found['card']['acting_as']}", file=sys.stderr)
+        # A write sent before a reopen's Item reopened move can lose to it, so
+        # the card is read again until that move shows; --answer has one read.
+        if not args.answer and reopen_pending(data, found, datetime.now(timezone.utc)):
+            print(f"note: #{args.number} was reopened moments ago, so this waits up to "
+                  f"{REOPEN_POLLS * REOPEN_POLL} s for the board's Item reopened workflow to "
+                  "set Open", file=sys.stderr)
+            for _ in range(REOPEN_POLLS):
+                time.sleep(REOPEN_POLL)
+                data = {**graphql(token, query), "number": args.number}
+                found = find_card(data, repo, key)
+                if not reopen_pending(data, found, datetime.now(timezone.utc)):
+                    break
+            else:
+                print(f"warning: the board's Item reopened workflow moved no card in "
+                      f"{REOPEN_POLLS * REOPEN_POLL} s, so this goes on: a Status written now "
+                      "may yet turn Open", file=sys.stderr)
         card = found["card"]
-        print(f"acting as {card['acting_as']}", file=sys.stderr)
         if not writes:
             print(json.dumps(card, indent=2))
             return 0
@@ -709,7 +793,7 @@ def main() -> int:
         print(f"error: {error}", file=sys.stderr)
         note_posted(posted, url, args)
         return 1
-    except (KeyError, TypeError) as error:
+    except (KeyError, TypeError, ValueError) as error:  # ValueError: a timestamp unread
         print(f"error: an answer shaped unlike the query ({error!r})", file=sys.stderr)
         note_posted(posted, url, args)
         return 1

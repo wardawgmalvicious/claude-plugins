@@ -37,7 +37,7 @@ The tail, after it:
 ```bash
 claude agents --json | bash "<scripts>/landing-clear.sh" '<session-id>' worktree-<slug>; rc=$?; { [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && git merge --ff-only worktree-<slug>; echo "exit=$?"   # checked again: a session may have started since the first line
 git log --oneline <before>..HEAD                                # the landed commits, post-rebase SHAs
-<deploy>                                                        # the repo's deploy line, only where the range changed what it deploys: the bullets below
+<deploy>                                                        # the repo's deploy line, only where it gives the session one and the range changed what it deploys: the bullets below
 <deploy-check>                                                  # the repo's check of the deployed payload, only after <deploy>: the bullets below
 git worktree remove .claude/worktrees/<slug>; echo "exit=$?"   # once any deployed-payload check passes; 255: the folder is held
 git branch -d worktree-<slug>                                   # refused while git still lists the worktree, so safe after a 255
@@ -84,7 +84,10 @@ what it saves, so the review's reads stay the caller's.
   ran themselves (transcripts of 2026-11-06 to 11-11 UTC). The caller
   reads the deploy's `WARNING` lines in the report, a real failure among
   them, and reruns it from the main checkout, which the removal leaves
-  alone.
+  alone. **A repo whose instructions hand the deploy to the user gives
+  no `<deploy>`**: the tail runs neither it nor `<deploy-check>`, and
+  the report names the user's line where the range changed what it
+  deploys.
 - **`<deploy-check>` follows only a deploy**, and only where the repo's
   instructions give one, as they give `<deploy>`. A check they say
   must print nothing goes in inverted, kept equal to theirs inside the
@@ -162,9 +165,11 @@ Run these commands in order from <main checkout>, each by the tool named, and re
 - **Cite SHAs only after the rebase**, which rewrites them, each checked
   with `git merge-base --is-ancestor <sha> <default>`, since `git cat-file
   -e` passes on a stale one.
-- **Deploy after the merge**, as the repo's instructions say,
-  then any check that needs the deployed payload and any `test-skill`
-  stamp, fixing forward on `main`. **A stamp the branch carried**, from
+- **Deploy after the merge** where the repo's instructions give the
+  session the deploy, then any check that needs the deployed payload;
+  where they hand it to the user, the report names their line instead.
+  Then any `test-skill` stamp, fixing forward on `main`. **A stamp the
+  branch carried**, from
   [§ "Retesting an edited skill"](retest.md#retesting-an-edited-skill),
   still holds if `<stale-check>` no longer names its skill; one it
   names again means `main` changed the skill since the retest, so the
