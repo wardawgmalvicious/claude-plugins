@@ -1,0 +1,180 @@
+# Tenant Configuration Management: the Graph calls
+
+Read from `SKILL.md` when a call is refused, a property comes back
+missing, or a step needs a call the body does not spell out. Every
+path is under
+`https://graph.microsoft.com/v1.0/admin/configurationManagement`, and
+every line is from the Learn page it links, read 2026-12-06. **None
+was run against a tenant.** The limits, and the licences that raise
+them, are in `SKILL.md` step 2 and nowhere else.
+
+## The calls
+
+Each needs `ConfigurationMonitoring.Read.All` (R) or
+`ConfigurationMonitoring.ReadWrite.All` (RW), delegated or application
+alike, and "AdminConsentRequired: Yes" for both
+([permissions reference](https://learn.microsoft.com/graph/permissions-reference)).
+
+| Call | Method and path | Needs | Answers |
+| --- | --- | --- | --- |
+| [Create snapshot](https://learn.microsoft.com/graph/api/configurationbaseline-createsnapshot) | `POST /configurationSnapshots/createSnapshot` | RW | `200`, a snapshot job |
+| [List snapshot jobs](https://learn.microsoft.com/graph/api/configurationmanagement-list-configurationsnapshotjobs) | `GET /configurationSnapshotJobs` | R | `200` |
+| [Get snapshot job](https://learn.microsoft.com/graph/api/configurationsnapshotjob-get) | `GET /configurationSnapshotJobs/{id}` | R | `200` |
+| [Delete snapshot job](https://learn.microsoft.com/graph/api/configurationsnapshotjob-delete) | `DELETE /configurationSnapshotJobs/{id}` | RW | `204` |
+| [Create monitor](https://learn.microsoft.com/graph/api/configurationmanagement-post-configurationmonitors) | `POST /configurationMonitors` | RW | `201`, the monitor |
+| [List monitors](https://learn.microsoft.com/graph/api/configurationmanagement-list-configurationmonitors) | `GET /configurationMonitors` | R | `200` |
+| [Get monitor](https://learn.microsoft.com/graph/api/configurationmonitor-get) | `GET /configurationMonitors/{id}` | R | `200` |
+| [Get a monitor's baseline](https://learn.microsoft.com/graph/api/configurationbaseline-get) | `GET /configurationMonitors/{id}/baseline` | R | `200` |
+| [Update monitor](https://learn.microsoft.com/graph/api/configurationmonitor-update) | `PATCH /configurationMonitors/{id}` | RW | `204` |
+| [Delete monitor](https://learn.microsoft.com/graph/api/configurationmonitor-delete) | `DELETE /configurationMonitors/{id}` | RW | `204` |
+| [List monitoring results](https://learn.microsoft.com/graph/api/configurationmanagement-list-configurationmonitoringresults) | `GET /configurationMonitoringResults` | R | `200` |
+| [List drifts](https://learn.microsoft.com/graph/api/configurationmanagement-list-configurationdrifts) | `GET /configurationDrifts` | R | `200` |
+| [Get drift](https://learn.microsoft.com/graph/api/configurationdrift-get) | `GET /configurationDrifts/{id}` | R | `200` |
+
+- **Each list takes `$select`, `$filter`, `$orderBy` and `$top`**, with
+  "the default page size is 100 items and the maximum page size is 999
+  items"; each get takes `$select` alone.
+- **A snapshot needs RW though it changes nothing in the tenant**: the
+  setup page's table gives "Snapshots" the write permission, for a user
+  and a service principal alike
+  ([authentication setup](https://learn.microsoft.com/graph/utcm-authentication-setup)).
+- **No call here is a personal Microsoft account's**: each page marks
+  that row "Not supported".
+
+## What only `$select` returns
+
+A property marked "Requires `$select` to retrieve" is absent from a
+plain read, with no error.
+
+| Resource | Needs `$select` | Filters and sorts on |
+| --- | --- | --- |
+| [configurationSnapshotJob](https://learn.microsoft.com/graph/api/resources/configurationsnapshotjob) | `resourceLocation`, `errorDetails`, `resources`, `createdBy` | `status`, `displayName`, `createdDateTime`, `completedDateTime`, `id` |
+| [configurationMonitor](https://learn.microsoft.com/graph/api/resources/configurationmonitor) | `createdBy`, `lastModifiedBy`, `inactivationReason`, `parameters`, and the `baseline` relationship, which also supports `$expand` | `status`, `mode`, `displayName`, `createdDateTime`, `id` |
+| [configurationMonitoringResult](https://learn.microsoft.com/graph/api/resources/configurationmonitoringresult) | `errorDetails` | `monitorId` (filter only), `runStatus`, `driftsCount`, `runInitiationDateTime`, `runCompletionDateTime` |
+| [configurationDrift](https://learn.microsoft.com/graph/api/resources/configurationdrift) | `driftedProperties`, `resourceInstanceIdentifier` | `status`, `monitorId` and `resourceType` (filter only), `baselineResourceDisplayName`, `firstReportedDateTime` |
+
+Learn's sample answers show some of these on a plain read. The tables
+are the rule to code to: ask for each by name.
+
+## Status values
+
+- **A snapshot job's `status`**: `notStarted`, `running`, `succeeded`,
+  `failed`, `partiallySuccessful`. The last is an evolvable enum's
+  later member: "use the `Prefer: include-unknown-enum-members` request
+  header to get" it (configurationSnapshotJob), since "by default, a
+  GET operation returns only known members"
+  ([best practices](https://learn.microsoft.com/graph/best-practices-concept)).
+  What a plain read shows in its place was not seen.
+- **A monitor's `status`**: `active` or `inactive`; its `mode` in v1.0
+  is `monitorOnly` (configurationMonitor).
+- **A run's `runStatus`**: `successful`, `partiallySuccessful`, `failed`
+  (configurationMonitoringResult).
+- **A drift's `status`**: `active` or `fixed`
+  (configurationDrift).
+
+## A monitor's body
+
+```json
+{
+  "displayName": "<name>",
+  "description": "<optional>",
+  "baseline": {
+    "displayName": "<name>",
+    "description": "<optional>",
+    "parameters": [
+      {"displayName": "FQDN", "description": "<optional>", "parameterType": "String"}
+    ],
+    "resources": [
+      {
+        "displayName": "<unique name>",
+        "resourceType": "microsoft.<workload>.<type>",
+        "properties": {"<Key property>": "<value>", "Ensure": "Present"}
+      }
+    ]
+  },
+  "parameters": {"FQDN": "<this tenant's value>"}
+}
+```
+
+- **Create takes** `displayName` and `baseline`, required, and
+  `description` and `parameters`, optional (Create monitor).
+- **Update takes** any of those and `status`, and "when updating the
+  baseline, you must provide the full baseline object" (Update
+  monitor).
+- **`monitorRunFrequencyInHours` is read, never set**: "a monitor
+  cannot be configured to run at any other frequency"
+  ([API overview](https://learn.microsoft.com/graph/api/resources/unified-tenant-configuration-management-api-overview)).
+- **Property names are the resource type's own**, as each workload's
+  page and
+  [the schema](https://json.schemastore.org/utcm-monitor.json) list
+  them, with their allowed values. The schema's top level is this body:
+  `displayName`, `description`, `baseline`, `parameters` and `id`
+  (fetched 2026-12-06).
+
+## The `az rest` forms
+
+`az rest` "attaches header `Authorization: Bearer <token>`", and "the
+target resource of the token is derived from --url if --url starts
+with an endpoint from `az cloud show --query endpoints`"
+([az rest](https://learn.microsoft.com/cli/azure/reference-index#az-rest)),
+as Graph's does.
+
+- **`--body "@<file>"`**: "Use @{file} to load from a file", and a
+  JSON body sets its own `Content-Type`.
+- **`--url-parameters "@<file>"`**: a JSON object of query parameters.
+  A file holding `$select`, a `$filter` with spaces and quotes, and
+  `$top` reached the wire as one encoded query, from PowerShell and
+  from Git Bash (observed 2026-12-06, az 2.90.0, against a closed local
+  port).
+- **Never a query in the URL from PowerShell**: `?a=1&b=2&c=3` went out
+  as `?a=1`, the rest read as commands, `'b' is not recognized as an
+  internal or external command` (observed 2026-12-06, az 2.90.0).
+- **`--headers "Prefer=include-unknown-enum-members"`**: headers are
+  "space-separated headers in KEY=VALUE format".
+- **`--output-file <file>`** saves the response payload, and
+  **`--skip-authorization-header`** sends no token: the form for a
+  `resourceLocation` whose host is not Graph's, where it asks for none.
+- **An `@odata.nextLink` is sent whole**, since "any other query
+  parameters that were present in the original request are also
+  encoded in this URL"
+  ([paging](https://learn.microsoft.com/graph/paging)): from Bash, in
+  single quotes.
+
+## What a refusal means
+
+Each is what the pages imply, to check against Graph's own `code` and
+`message`, bar the first, seen in a tenant once.
+
+| Answer | Most likely | Then |
+| --- | --- | --- |
+| `403` on any call, `UnknownError` with an empty message (observed 2026-12-06, az 2.90.0) | the token lacks the `ConfigurationMonitoring` permission the table above names, or the service principal is not added: the answer does not say which | check both by `SKILL.md` step 1; an admin grants and consents; report and stop |
+| a snapshot job `failed` or `partiallySuccessful` | the service principal cannot read a workload in the body | `errorDetails`, then `setup.md` |
+| a run `failed` with `driftsCount` 0 | the same, for a monitor | its `errorDetails`, then `setup.md` |
+| a create refused once twelve jobs stand | the kept-jobs limit | delete a job whose file is saved |
+| a create refused late in a month | the month's snapshot quota | wait, or cut the body's resources |
+| any call refused in a national cloud | the service is global only | no route |
+
+## Preview, on the beta endpoint
+
+Named in `SKILL.md` step 7 and not run. The pages to read live first:
+
+- [configurationDrift: remediate](https://learn.microsoft.com/graph/api/configurationdrift-remediate?view=graph-rest-beta):
+  synchronous, on one resource instance; `200` returns a result whose
+  `status` says whether it worked, "the current preview doesn't return
+  partial results", and "an already-fixed drift returns `409
+  Conflict`". Delegated only.
+- [configurationMonitor, beta](https://learn.microsoft.com/graph/api/resources/configurationmonitor?view=graph-rest-beta):
+  `mode` gains `applyOnce`, after which the monitor is `inactive`, and
+  "to run an inactive `applyOnce` monitor again, update its **status**
+  to `active`".
+- [Supported resources for remediation and applyOnce](https://learn.microsoft.com/graph/utcm-remediation-applyonce-resources):
+  the resources either may change, a list of its own, since
+  "monitoring and snapshot support doesn't establish support for these
+  operations" (authentication setup), each with the delegated
+  permission the service principal needs and the role the signed-in
+  user needs.
+- [Set up permissions for remediation and applyOnce](https://learn.microsoft.com/graph/utcm-authentication-setup#set-up-permissions-for-remediation-and-applyonce-preview):
+  three principals need permissions, the calling app, the service
+  principal and the signed-in user, and an `applyOnce` monitor stores
+  the administrator's tokens, "including the refresh token, until the
+  job has run".
