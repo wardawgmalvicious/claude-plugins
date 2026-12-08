@@ -83,7 +83,7 @@ A single expression is `<object>.<property> <operator> <value>`, as
 | Rule builder | no | yes |
 | Members | users | users only: no device property beside it |
 | Updates | as directory changes are processed | twice a day |
-| Tier | Entra ID P1 | Entra ID Governance, Standard priority; preview |
+| Tier | Entra ID P1, or Intune for Education | Entra ID Governance, Standard priority; preview |
 
 (rules; advanced, read 2026-12-06.)
 
@@ -142,6 +142,24 @@ Standard priority. The earlier memberOf preview "Ended November 3,
 - **The count is across all dynamic groups, each person once.** "if you
   have a total of 1,000 unique users in all dynamic membership groups in
   your organization, you need at least 1,000 licenses" (rules).
+- **Check the tenant holds P1 by its service plan, not a product**: P1
+  comes inside bundles such as Enterprise Mobility + Security E3, so
+  look in `GET /v1.0/subscribedSkus` for a `servicePlans` entry
+  `AAD_PREMIUM`, id `41781fb2-bc02-4b7c-bd55-b576c07bb09d`
+  ([service plan reference](https://learn.microsoft.com/entra/identity/users/licensing-service-plan-reference),
+  read 2026-12-08); an `az rest` read found it so in one tenant
+  (observed 2026-12-08). `user-lifecycle`'s `licences` reads the same
+  call for Entra ID Governance's plan.
+- **No `AAD_PREMIUM` is not yet no licence**: Intune for Education
+  serves too (rules, read 2026-12-08), and Learn names that licence but
+  no service plan that carries the grant. The product is
+  `skuPartNumber` `INTUNE_EDU`, `skuId`
+  `d9d89b70-a645-4c24-b041-8d3cb1884ec7`, and its plans hold no
+  `AAD_PREMIUM`. Other education products, such as Microsoft 365 A1,
+  carry a service plan also named `INTUNE_EDU`, id
+  `da24caf9-af8e-485c-b7c8-e73336da2693` (service plan reference, read
+  2026-12-08). Where either shows, say the tenant may hold the licence
+  and have its admin confirm, rather than refusing the group.
 - **Without Governance licences, the two preview rules stop**: such
   groups "stop updating and show a processing error on the group's
   overview page" (advanced).

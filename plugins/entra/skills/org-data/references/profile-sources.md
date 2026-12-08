@@ -21,8 +21,9 @@ on Microsoft Learn on 2026-12-06.
   property is set correctly for users in your organization".
 - **Rule strings ignore case**: "Regex and string operations aren't
   case sensitive", while spacing and punctuation still count.
-- **Dynamic membership needs Microsoft Entra ID P1** "for each unique
-  user who's a member of one or more dynamic membership groups".
+- **Dynamic membership needs Microsoft Entra ID P1, or Intune for
+  Education**, a licence "for each unique user who's a member of one or
+  more dynamic membership groups".
 - **Org Explorer with no managers shows nothing**: "If your org doesn't
   include manager relationship data in the Microsoft Entra ID, the user
   won't be able to see the org chart". With some, it draws those: the

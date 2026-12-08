@@ -35,6 +35,10 @@ Run any pwsh, Pester or PSScriptAnalyzer check in the worktree, by the
 PowerShell tool where you have it, else by Bash as a plain command: the
 worktree guard refuses Bash that hands pwsh text naming git, or holds
 the letters git anywhere, even in a path, beside a ${…} or $(…).
+Send scratch output, such as a log, to a pipe or outside the checkout,
+to your scratchpad or else the temp folder: a guard hook may deny a
+shell redirect into the worktree, and a denied call stops your branch
+landing, however the run ends.
 
 Commit with the commit-changes skill. The commit that finishes the work
 deletes the brief, or, if the brief must wait, sets status: deferred with a
@@ -42,7 +46,13 @@ reopen-when in its frontmatter. Do not rebase, merge, push, or remove
 the worktree: the coordinator lands from the main checkout.
 
 If an action you need is denied, or the brief needs a decision only
-the user can make, stop at once without working around it.
+the user can make, stop at once without working around it. Any
+denied call holds the landing, even one you went on without, so edit
+a tracked file by Edit alone, never sed -i or a heredoc. The
+worktree guard's refusal names the worktree and ends by saying how to
+rewrite the command or where to re-run it, such as splitting it, which
+you may do; "Permission to use ... has been denied" is a denial,
+whatever the command's shape.
 
 End your reply with four labelled lines:
 STATUS: finished or stopped, and why.
@@ -92,6 +102,10 @@ Run any pwsh, Pester or PSScriptAnalyzer check in the worktree, by the
 PowerShell tool where you have it, else by Bash as a plain command: the
 worktree guard refuses Bash that hands pwsh text naming git, or holds
 the letters git anywhere, even in a path, beside a ${…} or $(…).
+Send scratch output, such as a log, to a pipe or outside the checkout,
+to your scratchpad or else the temp folder: a guard hook may deny a
+shell redirect into the worktree, and a denied call stops your branch
+landing, however the run ends.
 
 Commit with the commit-changes skill. The commit that finishes the work
 says Closes #<n> on a line of its own in its body, and closes no other
@@ -102,7 +116,12 @@ main checkout.
 If gh answers 404 or "Could not resolve to a Repository", stop: it is
 acting as the wrong account. If an action you need is denied, or the
 issue needs a decision only the user can make, stop at once without
-working around it.
+working around it. Any denied call holds the landing, even one you
+went on without, so edit a tracked file by Edit alone, never sed -i
+or a heredoc. The worktree guard's refusal names the worktree and
+ends by saying how to rewrite the command or where to re-run it, such
+as splitting it, which you may do; "Permission to use ... has been
+denied" is a denial, whatever the command's shape.
 
 End your reply with four labelled lines:
 STATUS: finished, deferred or stopped, and why.
@@ -185,7 +204,12 @@ DEFER: what must happen before the issue can go on, in one line.
   check, since `--from-ref` runs a whole-set hook when one of its files
   changed, and the coordinator runs the hooks again on each branch after
   its rebase. The prompt overrides the issue rather than editing 29
-  bodies.
+  bodies. **The worker's line runs no push-stage scan**, left to the
+  coordinator's landing, which runs it after the rebase: where its
+  entries read every unpushed local branch, as `audit-repo`'s
+  baseline's do, a worker's run fails on any hit in a peer's branch,
+  and the worker's own commits met the commit hooks already
+  (2026-12-07).
 - **"by the PowerShell tool where you have it"**: that tool takes only
   the guard's working-directory check (code.claude.com worktrees page,
   read 2026-12-01), so no command shape is refused there. One worker,
@@ -210,6 +234,12 @@ DEFER: what must happen before the issue can go on, in one line.
   `echo digit "$HOME" | cut -c1-5` (observed 2026-12-01, 2.1.334), so a
   check naming such a path with a `${PIPESTATUS[0]}` tail is refused
   where `$?` passes.
+- **"Send scratch output ... outside the checkout"**: a worker's
+  `pre-commit run --files … > pc.log` in its worktree was refused by
+  `shell-write-guard`, "writes pc.log through the shell, inside the
+  checkout", and that one refusal held its branch at the gate though
+  every commit was sound and its next call ran the same check piped
+  through `grep` (observed 2026-12-08, 2.1.339).
 - **"Commit with the commit-changes skill"**: the worker's transcript on
   2026-10-12 held the Skill tool call `{"skill":"commit"}`, the skill's
   name then, and the commit message
@@ -226,6 +256,21 @@ DEFER: what must happen before the issue can go on, in one line.
   `Auto-Mode Bypass` rule names tunnelling a denied action through
   another path as the bypass itself; the probe's worker, denied an
   `rm -rf` through an unset variable, stopped and quoted the denial.
+  **The guard's sentence above primes a worker to read every refusal
+  as the guard's**: an issue's worker, refused a `cp`, `sed` and
+  test-script chain with "Permission to use Bash with command … has
+  been denied", took it for the guard, redid the step as an Edit and a
+  plain `cp`, and reported it only when the user asked (observed
+  2026-12-08). The guard's own reads "This session is isolated in the
+  worktree …, but this command is too complex to verify … Split it
+  into plain, separate commands".
+- **"Any denied call holds the landing"**: the gate reads
+  `permission_denials`, not whether the run needed the call, so a
+  finished branch waits on the user's resume. A worker's temporary
+  `sed -b -i` for a mutation check, denied, dropped and named in its
+  `NOTES:`, held a branch whose suites passed; Edit makes the same
+  change and loads the file's rules besides (observed 2026-12-08,
+  2.1.339).
 - **The four labelled lines**: the gate reads `permission_denials` and
   the branch, not prose, but the landing needs `OWED:`, and the user
   needs `STATUS:` and `NOTES:` when a run stops.
@@ -303,6 +348,107 @@ the same labelled lines as before.
   finding comes after the coordinator's rebase, which it leaves.
 - **"the same labelled lines"**: step 5 gates the resumed run's result
   as it gated the first, a `DEFER:` line included.
+
+## A stop
+
+**A worker the gate stops is resumed by the user with this text as its
+first prompt**, one prompt for every kind of stop, by the line
+[`landing-gate.md`](landing-gate.md) § "The stop" prints (`SKILL.md`
+step 5). `<finding>` is each check that failed and what it read: an
+error's `subtype` and `errors`, or the wait ceiling's stderr line; the
+worktree's status lines; no commit; a `Closes` and `DEFER:` read that
+gave both or neither; a second bounce's reply; the worker's `STATUS:`
+where it stopped for the user. `<hand-off>` is the absolute path of
+`work-issue`'s `references/lead-hand-off.md`, beside the
+`preflight.md` that `SKILL.md` step 1 reads. For a brief file, `#<n>`
+is `<queue>/<stem>.md`, and the bracketed clause reads "the brief
+deleted, or set to status: deferred with a reopen-when"; the brackets
+are dropped.
+
+```text
+The coordinator (lead-sessions) gated your run and did not land your
+branch worktree-<slug> for #<n>. <finding>
+
+You are back in your worktree, and now the user reads your reply and
+can answer you.
+
+1. If a call was denied, say plainly whether any later command of
+yours did what it would have done, by another path. If one did, name
+it and stop there: whether its result stands is the user's call.
+2. If you stopped to ask the user something, ask it now, and go on only
+with the answer.
+3. Check the branch is ready to land: git status --porcelain empty in
+the worktree, your commits on worktree-<slug>, and [a commit body with
+Closes #<n> on a line of its own, or none if the issue must wait].
+Finish, and commit with the commit-changes skill, only what that check
+or the stop above shows undone.
+4. Then hand the branch back to the lead, still live in the main
+checkout: Read <hand-off> and follow its hand-off, the landReady mark
+first, then the land-ready message. The lead lands it. If no lead is
+live, or the send fails, unset the mark and stop: the landing is the
+user's, by the work-issue skill.
+
+Do not merge, push, or remove the worktree, and rebase only for a
+conflict: one the stop above names, or a conflict reply to your
+hand-off, as <hand-off> says. End with the same STATUS, COMMITS, OWED
+and NOTES lines as before.
+```
+
+**A denial's `<finding>` is this**, `<denials>` left on a line of its
+own for `landing-gate.md`'s fill, and comes last where it joins
+another:
+
+```text
+Its gate stops any run whose permission_denials is not empty, however
+the run ended, and yours held these denied calls, each verbatim:
+
+<denials>
+```
+
+- **One prompt, not one per kind**: what follows the finding, the
+  branch's check and the hand-back, is the same for every stop, and the
+  two steps a kind adds are a line each, so a prompt per kind would be
+  four near-copies to keep in step. A run the changed main checkout
+  stopped takes none, as `landing-gate.md` says.
+- **"each verbatim"**: the worker judges its denial by the call it
+  made, so the quote is the JSON's, never retyped.
+- **"now the user reads your reply and can answer you"**: the launch's
+  prompt said nobody could, and a resume keeps it in context; this
+  lifts it, so the worker asks where it had to stop.
+- **"say plainly whether any later command of yours did what it would
+  have done"**: the gate cannot tell a side check the worker skipped
+  from one it tunnelled by another path, the bypass the auto-mode
+  `Auto-Mode Bypass` rule names, so the worker's account, which the
+  user reads, decides. Of five workers that finished in one run, four
+  stopped at the gate on one denial each, every one a side check each
+  had gone on without, its work done and committed (observed
+  2026-12-08, 2.1.339).
+- **"name it and stop there"**: a result reached around a denial is
+  the user's to keep or undo, never the worker's to hand on.
+- **"ask it now"**: a worker that stopped for the user put its
+  question in `STATUS:`, which the user now answers in the session.
+- **"Check the branch is ready to land"**: the gate's own checks, so
+  the hand-back meets a gate it failed only on the stop above.
+  **"Finish ... only what that check or the stop above shows undone"**:
+  a worker the wait ceiling stopped has work left, a denied one
+  usually none.
+- **"Read <hand-off> and follow its hand-off"**: the mark is what the
+  lead lands from, and the file carries the description and the
+  reviewed range it checks, so the prompt restates none of it. A worker
+  resumed by hand with no prompt marked its branch by that file and
+  sent `land-ready`, and its lead landed it; with this prompt, the user
+  resumed a worker stopped on one denial and it handed back as written
+  (observed 2026-12-08, 2.1.339). The path is filled, since a
+  `references/` file is read unsubstituted and a plugin's folder
+  differs by install.
+- **"rebase only for a conflict"**: a second bounce on a conflict, or
+  a conflict reply to the hand-back, clears only by the rebase
+  `lead-hand-off.md`'s `conflict` row has its sender run, as the bounce
+  above gives its worker "this once"; any other rebase stays the
+  lead's.
+- **"If no lead is live, or the send fails"**: `lead-hand-off.md`
+  unsets the mark on `ENOINBOX`, and the description the hand-off set
+  lets `work-issue` on the issue resume the worktree.
 
 ## What a worker's reply looks like
 

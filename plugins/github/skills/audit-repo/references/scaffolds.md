@@ -181,7 +181,7 @@ On a yes, in this order:
    the merge method the repo's settings allow:
 
    ```markdown
-   - **A brief's worktree lands by pull request**: the session runs `pre-commit run --from-ref origin/<default> --to-ref HEAD`, pushes its branch and opens a pull request saying `Closes #<n>`, by `land-branch`'s account checks, and stops short of the merge, which a reviewer makes by <merge method>. The worktree stays until that merge. `work-issue` and `lead-sessions` land by this line, and `lead-sessions` parks what the branch blocks until then.
+   - **A brief's worktree lands by pull request**: the session runs `pre-commit run --from-ref origin/<default> --to-ref HEAD`, then the same line with `--hook-stage pre-push`, whose scanners read the commits where the first run's read the index, pushes its branch and opens a pull request saying `Closes #<n>`, by `land-branch`'s account checks, and stops short of the merge, which a reviewer makes by <merge method>; where `<default>` requires no approving review, the user is that reviewer, and the session merges on their yes. The worktree stays until that merge. `work-issue` and `lead-sessions` land by this line, and `lead-sessions` parks what the branch blocks until then.
    ```
 
    **`<default>` stays as written in either bullet**, where `<merge
@@ -331,20 +331,27 @@ without `gitleaks` and `identity-guard`, or, where `.github/workflows/`
 holds a workflow, one without `actionlint` and `zizmor`. The strongest
 of these offers: `gitleaks` and `identity-guard` stop what
 `recreate-repo` cleans up after, a secret or a denylisted name pushed,
-which happened twice.
+which happened twice. A config with both but no `gitleaks` entry at the
+`pre-push` stage, as one copied from the baseline before 2026-12-07 has,
+pushes with identity-guard alone, though both landing bullets'
+`--hook-stage pre-push` run counts on it to scan the commits for
+secrets: offer the baseline's `gitleaks-push` entry merged in.
 
 First run `git config core.hooksPath`. Where it prints a directory,
 `pre-commit install` exits 1 (`Cowardly refusing to install hooks with
-core.hooksPath set`), so no git event would run the baseline, though a
-landing's `pre-commit run --from-ref` still does (2026-11-03): say so in
-the finding, and leave the choice of unsetting it to the repo
-(2026-10-27).
+core.hooksPath set`), so no git event would run the baseline. A
+landing's `pre-commit run --from-ref` still runs its file hooks over the
+branch's files (2026-11-03), but its gitleaks and identity-guard read
+the staged index, which equals `HEAD` after the commits, and pass having
+read nothing; only the landing's `--hook-stage pre-push` run scans the
+commits (2026-12-07). Say so in the finding, and leave the choice of
+unsetting it to the repo (2026-10-27).
 
 On a yes, copy `pre-commit-baseline.yaml` to `.pre-commit-config.yaml`,
 or merge it into an existing one, its two top-level keys as well as its
 `repos:`: `default_install_hook_types` is what makes the bootstrap wire
 the commit-msg and pre-push hooks, without which identity-guard's
-message and push scans never run, and under `default_stages` an existing
+message and push scans and gitleaks' push scan never run, and under `default_stages` an existing
 hook with no `stages:` stays on pre-commit alone (2026-10-25). Then:
 
 ```bash
@@ -365,15 +372,20 @@ The hooks see only new commits, so then scan the history once, and read
 the count:
 
 ```bash
-gitleaks git . --redact                     # "N commits scanned" against: git rev-list --all --count
-git show --remerge-diff --format= <merge> | wc -l   # per merge the scan skipped: 0 means it adds nothing
+gitleaks git . --redact --log-opts="--remerge-diff --full-history --all --diff-filter=tuxdb"   # "N commits scanned" against: git rev-list --all --count
 ```
 
-A short count is the merge commits, which `gitleaks git` skipped in the
-one repo measured (8 of 12 scanned, gitleaks 8.30.1, 2026-10-26): a merge
-that adds content of its own, a conflict resolution, would go unscanned.
-Also check that every ref `git ls-remote origin` lists, `refs/pull/*/head`
-included, is an ancestor of the default branch.
+The `--log-opts` are gitleaks' own default with `--remerge-diff` added,
+as `pre-commit-ci.yml`'s step runs it: `git log` shows a merge no diff
+of its own, so without it a merge that adds content, a conflict
+resolution, goes unscanned. The count still reads short by each commit
+with no diff, a merge that adds nothing among them: 8 of 12 in one repo
+(gitleaks 8.30.1, 2026-10-26), and 6,024 of 6,064, 12 of them merges,
+in another, with the option and without (2026-12-08). It needs git 2.36
+or later: before that, `git log` fails on it, and gitleaks reads 0
+commits and passes, which the count shows (2026-12-08). Also check that
+every ref `git ls-remote origin` lists, `refs/pull/*/head` included, is
+an ancestor of the default branch.
 
 Each `identity-guard` entry runs the user's `identity-guard.sh` hook,
 `$IDENTITY_GUARD` or else `hooks/identity-guard.sh` in the Claude Code
@@ -381,6 +393,48 @@ config folder, against the user's identity denylist, and skips with
 exit 0 where the script is absent, so a co-developer's commit is not
 blocked; `lint-briefs` does the same without `triage-inbox` or `uv`.
 Each entry is tested both ways.
+
+**The `gitleaks-push` entry scans the commits at the push**, where the
+`gitleaks` entry reads only the staged diff: a secret in a rebase's
+conflict resolution, or in a commit made with hooks off, a merge's
+resolution among them, reaches no commit hook. It reads every commit on a local branch, a tag or `HEAD`
+that the push's remote lacks, `PRE_COMMIT_REMOTE_NAME`'s refs where
+`git remote` lists it, as `identity-guard-push` does, so a secret on any
+unpushed branch refuses every push until that branch is fixed or
+deleted, and `SKIP=gitleaks-push` waves one push through, the user's
+call. A run with no remote name, a landing's included, reads against
+every remote's refs, so there a commit another remote holds goes
+unread. Until 2026-12-07 every push read that way: in a scratch clone
+with `origin` and `backup`, a token commit `backup` held passed
+`git push origin`, exit 0, and fails it now, exit 1; and with an orphan
+branch checked out, its unborn `HEAD` failed the log, so gitleaks
+logged `stderr is not empty`, read no commit and passed with a token
+unpushed on another branch, which `--ignore-missing` now reads (gitleaks
+8.30.1, pre-commit 4.7.0). Until 2026-12-08 a merge read as no diff,
+since `git log` shows a merge none of its own: a token added only while
+resolving a conflict, the merge committed with `--no-verify`, passed
+`git push`, exit 0, and `--remerge-diff`, what the resolution changed
+over git's own merge, fails it now, exit 1, while a merge resolved clean
+and one with no conflict push (git 2.55.0). Before git 2.36 `git log`
+fails on that option, and gitleaks read 0 commits and passed, exit 0
+(git 2.34.1, Ubuntu 22.04's), so the entry probes for it and falls back
+to `-m`, each merge against each parent, which re-reads what the merged
+branch brought and failed on the token there, exit 1, the entry run by
+hand. Measured in a
+scratch clone of the template (gitleaks 8.30.1, pre-commit 4.7.0,
+2026-12-07), each `git push` case again after each change, the last on
+2026-12-08: with a token committed before the hooks
+were installed, `pre-commit run --from-ref origin/main --to-ref HEAD`
+passed, exit 0; the same with `--hook-stage pre-push`, and `git push`,
+failed on it, exit 1; so did a range whose later commit deleted the
+token's file, which `always_run` keeps from a skip; a clean branch
+passed and pushed; and the token on another unpushed branch failed a
+clean branch's run. It runs where
+pre-push hooks are installed and in a landing's `--hook-stage pre-push`
+run. A tree scan, `gitleaks dir` at the `manual` stage in a
+CI job, is the other route, and the weaker one: it
+reads after the push, which `recreate-repo` exists to undo, and the tree
+alone, never a secret a later commit removed.
 
 **Where `.github/workflows/` holds a workflow, offer the workflow
 linters with the baseline**, on the same yes or their own:

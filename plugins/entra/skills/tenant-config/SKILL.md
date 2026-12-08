@@ -17,8 +17,10 @@ baseline people reviewed, a monitor that compares the tenant with it
 every six hours, and each drift read back and settled.
 
 **Dated, and drilled from Microsoft Learn on 2026-12-06. Only step 1's
-two reads have run against a tenant**: every other Graph call is as
-Learn's pages give it, and its first run in a real tenant is its test.
+two reads and `references/setup.md`'s add of the service principal
+have run against a tenant** (2026-12-06 and 2026-12-08): every other
+Graph call is as Learn's pages give it, and its first run in a real
+tenant is its test.
 The `az rest` forms ran against a closed local port, then against
 Graph. So where an answer differs
 from a line here, believe the answer and say so.
@@ -100,20 +102,26 @@ az rest --method get --url "https://graph.microsoft.com/v1.0/admin/configuration
   with an empty message, in a tenant where the service principal was
   not added and the Azure CLI's token held no `ConfigurationMonitoring`
   scope, so either may cause it (observed 2026-12-06, az 2.90.0, one
-  tenant). Read the first item's answer, then the token's scopes, its
-  `scp` claim
+  tenant). Adding the principal alone left it in place (observed 2026-12-08, az 2.90.0).
+  Read the first item's answer, then the token's permissions: its
+  `scp` claim for a user's sign-in
   ([delegated access](https://learn.microsoft.com/entra/identity-platform/delegated-access-primer),
-  read 2026-12-06), never printing the token (observed 2026-12-06, jq
+  read 2026-12-06), its `roles` claim for an app's, which carries no
+  `scp`
+  ([access token claims](https://learn.microsoft.com/entra/identity-platform/access-token-claims-reference#payload-claims),
+  read 2026-12-08), never printing the token (observed 2026-12-08, jq
   1.8.2, on made-up tokens):
 
   ```bash
-  az account get-access-token --resource-type ms-graph --query accessToken -o tsv | tr -d '\r' | jq -R -r 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson | .scp'
+  az account get-access-token --resource-type ms-graph --query accessToken -o tsv | tr -d '\r' | jq -R -r 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson | {scp, roles}'
   ```
 
-  Whether an admin can grant the permission to the Azure CLI's app was
-  not tried. Where it cannot, the calls go out as an app of the organization's own
-  that an admin granted the application permission, signed in to `az`
-  as that app. Report the refusal and what it needs, and stop.
+  **The Azure CLI's app can never carry the permission**: Entra refuses
+  it the token with `AADSTS65002` whatever the tenant grants it
+  (`references/setup.md` § "The caller's permission"). So the calls go
+  out as an app of the organization's own that an admin granted the
+  application permission, signed in to `az` as that app. Report the
+  refusal and what it needs, and stop.
 - **The tenant needs Microsoft Entra ID P1 or P2**, which the licensing
   page lists as the least that includes configuration monitoring and
   snapshots, with nothing under Free

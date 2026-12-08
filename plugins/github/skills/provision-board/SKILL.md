@@ -216,6 +216,7 @@ checkout, the `<repo-root>` step 5 takes:
 
 ```bash
 grep -c -E 'worktree lands (from the main checkout|by pull request)' <repo-root>/.claude/rules/handoff-briefs.md   # 0, or no such file: no landing
+git -C <repo-root> check-ignore -q .claude/worktrees/probe/; echo "exit=$?"   # exit=1: the worktrees are not ignored
 ```
 
 **A `0` or `No such file or directory` is a warning beside the `todo:`
@@ -225,6 +226,11 @@ names a landing (2026-11-02).
 `file-issue`'s step 1 runs the same grep and says why it reads those
 words, so a change to either is made in both. With no checkout at hand,
 say the landing went unread.
+
+**An `exit=1` is the same warning**: the first brief's worktree shows
+untracked in the main checkout, and the preflight stops on it until
+`/.claude/worktrees/` is ignored, `scaffolds.md` § "The handoff queue"
+step 8 (observed 2026-12-07, 2.1.335).
 
 **Then offer to write the rule, on its own yes**, since nothing after
 this skill reaches it otherwise. `audit-repo`'s
@@ -246,7 +252,10 @@ exists and reads `0` is never overwritten**, the copy above printing
 written in other words reads as none, and offer the bullet alone as a
 diff. Either way, say step 2's caveats that apply, such as a repo with
 no `.pre-commit-config.yaml`, which step 7 leaves to `audit-repo`, and
-commit the rule by `commit-changes`. Copied so, after reading both,
+commit the rule by `commit-changes`. Where `<default>` takes the rule
+only by pull request, the board cannot be worked until that branch
+merges, since the preflight reads the rule on `<default>`: offer
+`land-branch`. Copied so, after reading both,
 the grep read `1` (observed 2026-12-04, 2.1.337).
 
 ## 5. File the briefs, optionally
@@ -365,6 +374,9 @@ its repo and filter (browser-steps.md).
 The board's URL, the account that wrote it, whether it was copied or
 built, the issues filed if any, the UI steps left, and the landing step 4
 wrote, or found missing and left unwritten. Nothing goes in a file.
+**Name two gates apart from the rest below**: the worktrees'
+ignore line where step 4's check read `exit=1`, and a rule still waiting
+on its pull request. The first `work-issue` run stops on either.
 
 **Then name `audit-repo` for the rest of the board's path**, run in the
 repo's checkout now the board exists: its step 8 offers what a board's

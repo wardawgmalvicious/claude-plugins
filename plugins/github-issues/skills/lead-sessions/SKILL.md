@@ -81,6 +81,7 @@ what `main` names in this skill**, and what every command spells. Then:
 
 ```bash
 git rev-parse HEAD | tee "$S/first-head"                           # kept, on disk past a compaction: every branch tip is compared to it, and step 7's export offer starts from it
+sha1sum "${CLAUDE_SKILL_DIR}"/{SKILL.md,references/*.md,../work-issue/references/*.md} > "$S/parts.sha1"   # each part as read: before each landing, landing-gate.md's check names one the payload changed since, read again as after a compaction
 claude --version                                                   # the CLI the workers run; this session may run another binary
 for d in docs/handoffs/execute docs/handoffs; do [ -d "$d" ] && { echo "$d"; break; }; done   # the queue directory: execute/ where it exists, else docs/handoffs/; never ls -d, which sorts its operands
 ```
@@ -304,17 +305,17 @@ branch for landing only when all of these hold:
 **Anything else stops that worker, not the run.** Print the worker's
 `result`, each denial's `tool_name` and command or file, any `errors` or
 `startup_failure_reason`, any `Background tasks still running` line its
-stderr holds, and:
+stderr holds, and its resume line, with a prompt naming the stop, by
+[references/landing-gate.md](references/landing-gate.md#the-stop):
 
 ```powershell
-cd '<main checkout>' && claude --resume <session_id>
+cd '<main checkout>' && claude --resume <session_id> --model <m> --effort <e> (Get-Content -Raw '<S>/<stem>.gate-stop')
 ```
 
-The id is the result's `session_id`, the path this session's own. Resume by
-id, never by the `-n` name: `-p` sessions are kept out of the picker that
-name resolution uses, and a name resume exits 1 with nothing on stdout.
-Only a resume launched inside the repository returns to the worktree, where
-the user finishes the worker's turn. Leave the worktree, the branch and an
+Resume by the result's `session_id`, never the `-n` name: `-p` sessions
+are kept out of the picker that name resolution uses, and a name resume
+exits 1 with nothing on stdout. Only a resume launched inside the
+repository returns to the worktree. Leave the worktree, the branch and an
 issue's card In flight, so the claim holds for whoever resumes it.
 
 Skip every brief in the chain it blocks; the rest run on. **A worker

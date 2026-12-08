@@ -19,8 +19,12 @@
 # against the plugins root's installed_plugins.json and
 # known_marketplaces.json. The plugins root is CLAUDE_CODE_PLUGIN_CACHE_DIR,
 # else <config>/plugins, <config> being CLAUDE_CONFIG_DIR, else .claude in
-# the home folder, USERPROFILE before HOME, since Claude Code on Windows
-# reads the profile folder. A plugin counts as installed here where a
+# the home folder. Where uname -s reads MINGW, MSYS or CYGWIN that is
+# USERPROFILE before HOME, since Claude Code on Windows reads the profile
+# folder; elsewhere it is HOME alone, since WSL passes in a USERPROFILE its
+# WSLENV lists (Learn, "Share environment variables between Windows and WSL
+# with WSLENV", read 2026-12-07), and a Linux Claude Code keeps no install
+# record in the Windows profile. A plugin counts as installed here where a
 # record's scope is user or managed, or its projectPath is this project's
 # folder or, from a linked worktree, the main checkout's, which the .git
 # file's gitdir and commondir name. Claude Code documents the file and its
@@ -57,7 +61,9 @@
 # the notice (hooks, "Exec form and shell form", read 2026-12-03).
 gitfile=0
 [ -f "${CLAUDE_PROJECT_DIR:-}/.git" ] && gitfile=1
-exec awk -v gitfile="$gitfile" '
+windows=0
+case $(uname -s 2> /dev/null) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; esac
+exec awk -v gitfile="$gitfile" -v windows="$windows" '
 function slurp(f,    line, s, r, got) {
     s = ""
     got = 0
@@ -253,7 +259,7 @@ BEGIN {
     if (pr == "") {
         cd = ENVIRON["CLAUDE_CONFIG_DIR"]
         if (cd == "") {
-            h = ENVIRON["USERPROFILE"]
+            h = windows ? ENVIRON["USERPROFILE"] : ""
             if (h == "") h = ENVIRON["HOME"]
             cd = h "/.claude"
         }

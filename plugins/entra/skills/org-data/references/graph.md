@@ -103,6 +103,18 @@ Administrator and the two Partner Support roles
 Global Administrator's own list was not read. User Administrator is the
 one to ask for: the admin center's profile page names it too.
 
+**A custom role serves too**, under Microsoft Entra ID P1: Learn's
+permissions for one include `microsoft.directory/users/basic/update`,
+`microsoft.directory/users/jobInfo/update` ("Update job information of
+users") and `microsoft.directory/users/manager/update`, naming no
+property each covers
+([custom user permissions](https://learn.microsoft.com/entra/identity/role-based-access-control/custom-user-permissions),
+read 2026-12-08), and no built-in role's list holds `jobInfo/update`
+(built-in roles, read 2026-12-08). One holding the first two among six
+others wrote `department` (observed 2026-12-08, az 2.90.0, one
+tenant), which does not say which of them carried it; no manager `PUT`
+was sent under one. So ask for all three.
+
 ## Throttling
 
 - A throttled call answers `429`, and "The failed response includes the
@@ -168,7 +180,7 @@ seen from a tenant.
 | exit 3, `az gave no Microsoft Graph token` | not Graph's: `az` gave none | signed out, or the wrong pin: the user's `az login`, in the pinned tenant |
 | `401` | "Required authentication information is either missing or not valid for the resource" | an expired or foreign token: sign in again, or replace `GRAPH_TOKEN` |
 | `403` on the read | "The user does not have enough permission or does not have a required license" | no permission to list users, or a guest's sign-in |
-| `403` on a write | the same | no write permission or role: User Administrator, activated if eligible, or an app with the write permission |
+| `403` on a write | the same | no write permission or role: User Administrator or a custom role holding the three above, activated if eligible, or an app with the write permission |
 | `404` on a write | "The requested resource doesn't exist" | the user was deleted since the fetch, or the folder is another tenant's: fetch again |
 | `400` on a write | "malformed or incorrect" | a value Graph rejects: read its message, correct the cell |
 | `429` after every retry | "Client application has been throttled" | wait, fetch again, and plan again: what already applied drops out of the plan |

@@ -7,6 +7,8 @@
 
     uv run --no-project <skill>/scripts/org-data.py fetch <folder>
     uv run --no-project <skill>/scripts/org-data.py report <folder> [--names] [--include-guests]
+    uv run --no-project <skill>/scripts/org-data.py rename <folder> <attribute> \
+        --from <old> [--from <old>...] --to <new>
     uv run --no-project <skill>/scripts/org-data.py apply <folder>     # the plan, nothing sent
     uv run --no-project <skill>/scripts/org-data.py apply <folder> --write <digest>   # on a yes
     uv run --no-project <skill>/scripts/org-data.py tree <folder> [--root <upn>] [--depth <n>]
@@ -29,8 +31,32 @@ values spelled several ways; accounts with a licence and neither title nor
 department; enabled members with no licence; managers disabled, unlicensed or
 not among the users read; reporting cycles; and how many separate trees the
 manager links make. It prints counts only, unless --names; the spellings go to
-spellings.csv, the people behind each finding to findings.csv, and the sheet to
-fill to fix-list.csv, which a second run keeps unless --new-list.
+spellings.csv, the people behind each finding to findings.csv, every value of
+each attribute people share to values.csv, with its count and the values it may
+be the same as, and the sheet to fill to fix-list.csv, which a second run keeps
+unless --new-list.
+
+Values are one spelling where they differ only in case, punctuation, spacing
+or &, though a membership rule sets aside the case alone. values.csv's near
+column adds what no spelling joins: a space dropped, a joining word, initials
+(HR, Human Resources), an abbreviation (Ops, Operations) and a typo, one slip
+in a word of five letters or more, a letter added or dropped from four, two
+slips from eight. Two names one team goes by are past any check: the column
+sorts by spelling, so the user reads them side by side.
+
+rename sets, on fix-list.csv, one attribute to the --to value for each user
+holding a value spelled like a --from value, adding a row for each audited
+holder the sheet lacks. It reads a cell as apply does: one apply plans
+nothing for, as report wrote it or trimmed once the tenant moved on, follows
+the tenant, so it is set only where its user holds an old spelling now, never
+where the tenant moved off one since; one typed to an old spelling is set too.
+For each cell it sets it records the tenant's value in fix-list.base.json, and
+each added row's, so apply plans that value to --to as any cell typed by hand;
+where that record cannot be written, it puts the sheet back as it was, so a
+rerun does the whole rename again. It says how many holders it left out, who
+keep the old value: disabled, unlicensed, guests and users synced from
+on-premises Active Directory, and a cell the sheet already changed to
+something else.
 
 apply reads fix-list.csv back: a cell that differs from what report wrote into
 it, which fix-list.base.json records, is a change, and an empty cell changes
@@ -57,6 +83,7 @@ or folder, a plan with problems, or a digest that is not the plan's; 3 no token.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import hashlib
 import http.client
@@ -73,6 +100,7 @@ import urllib.request
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal
+from itertools import combinations
 from pathlib import Path
 from typing import NoReturn
 
@@ -87,6 +115,11 @@ SELECT = (
     "assignedLicenses", "onPremisesSyncEnabled", *ATTRIBUTES,
 )
 VARIANT_ATTRIBUTES = ("department", "companyName", "officeLocation", "employeeType")
+# What values.csv lists and rename rewrites: values many people share, where an
+# employee ID is one person's.
+VALUE_ATTRIBUTES = ("department", "jobTitle", "companyName", "officeLocation", "employeeType")
+# Words initials and a near match skip: R&D is research and development.
+JOINING_WORDS = frozenset(("and", "of", "the", "for"))
 # The user resource's stated maximums; it states none for the other attributes.
 MAX_LENGTH = {"department": 64, "companyName": 64, "jobTitle": 128, "employeeId": 16}
 SHEET = ("id", "userPrincipalName", "displayName", "manager", *ATTRIBUTES)
@@ -94,8 +127,8 @@ SHEET = ("id", "userPrincipalName", "displayName", "manager", *ATTRIBUTES)
 # user changed from one the tenant has changed since.
 BASELINE = "fix-list.base.json"
 # Every file a run writes: each holds names, so git must ignore each.
-OUTPUTS = ("users.json", "findings.csv", "spellings.csv", "fix-list.csv", BASELINE, "plan.csv",
-           "apply-log.csv", "tree.mmd")
+OUTPUTS = ("users.json", "findings.csv", "spellings.csv", "values.csv", "fix-list.csv", BASELINE,
+           "plan.csv", "apply-log.csv", "tree.mmd", "fix-list.csv.rename")
 # What Excel saved back for a cell nobody edited (observed 2026-12-06, Excel 16.0
 # build 20625, en-US): 00123 as 123 and 12.50 as 12.5; 123456789012 as 1.23457E+11
 # and 1E5 as 1.00E+05; 3-14, 3/14, 10-12, MAR1 and March 14 as 14-Mar, 12-Oct or
@@ -328,6 +361,132 @@ def variants(population: list[dict], attribute: str) -> list[Counter]:
     return [spellings for _, spellings in sorted(groups.items()) if len(spellings) > 1]
 
 
+def plural(number: int, noun: str) -> str:
+    return f"{number} {noun}{'' if number == 1 else 's'}"
+
+
+def edits(first: str, second: str) -> int:
+    """The edits between two words, a swap of neighbours counting one (optimal string alignment)."""
+    rows = [list(range(len(second) + 1))]
+    for i, left in enumerate(first, start=1):
+        row = [i] + [0] * len(second)
+        for j, right in enumerate(second, start=1):
+            row[j] = min(rows[-1][j] + 1, row[j - 1] + 1, rows[-1][j - 1] + (left != right))
+            if i > 1 and j > 1 and left == second[j - 2] and first[i - 2] == right:
+                row[j] = min(row[j], rows[-2][j - 2] + 1)
+        rows.append(row)
+    return rows[-1][-1]
+
+
+def shortened(short: str, long: str, shortest: int) -> bool:
+    """Whether short is long cut down, as mktg is marketing: its first letter, then some others."""
+    if len(short) < shortest or len(long) < len(short) + 2 or short[0] != long[0]:
+        return False
+    rest = iter(long[1:])
+    return all(letter in rest for letter in short[1:])
+
+
+def typo(first: str, second: str) -> bool:
+    """A slip: one in a word of five letters or more, two from eight.
+
+    From four letters, one added or dropped counts too: four-letter words one letter
+    swapped, lead and load, are as often two words as one.
+    """
+    shorter = min(len(first), len(second))
+    apart = abs(len(first) - len(second))
+    if shorter < 4 or apart > 2 or (shorter < 8 and apart > 1):
+        return False
+    distance = edits(first, second)
+    return (distance == 1 and (shorter >= 5 or apart == 1)) or (distance == 2 and shorter >= 8)
+
+
+def near_pairs(keys: list[str]) -> dict[tuple[str, str], str]:
+    """Each pair of spelling keys that may name one thing, with why.
+
+    Keys are indexed by what a pair must share, as comparing every pair took a
+    minute on 2,000 made-up job titles; one-word keys alone are compared pairwise.
+    A typo or an abbreviation is looked for in one word, the rest the same; a pair
+    whose one difference is its digits, Floor 3 and Floor 4, is two things.
+    """
+    found: dict[tuple[str, str], str] = {}
+
+    def add(first: str, second: str, why: str) -> None:
+        if first != second:
+            found.setdefault((min(first, second), max(first, second)), why)
+
+    squashed: dict[str, list[str]] = defaultdict(list)
+    same_words: dict[tuple[str, ...], list[str]] = defaultdict(list)
+    by_initials: dict[str, list[str]] = defaultdict(list)
+    one_apart: dict[tuple[str, ...], list[tuple[str, str]]] = defaultdict(list)
+    content: dict[str, tuple[str, ...]] = {}
+    for key in keys:
+        squashed[key.replace(" ", "")].append(key)
+        words = tuple(word for word in key.split() if word not in JOINING_WORDS)
+        content[key] = words
+        if not words:
+            continue
+        same_words[words].append(key)
+        if len(words) >= 2:
+            by_initials["".join(word[0] for word in words)].append(key)
+        for position, word in enumerate(words):
+            # The empty string stands for the word that may differ: no word is empty.
+            one_apart[(*words[:position], "", *words[position + 1:])].append((key, word))
+    for group in squashed.values():
+        for first, second in combinations(group, 2):
+            add(first, second, "spacing")
+    for key, words in content.items():
+        # One word, or single letters, as r and d: what initials would spell.
+        spelt = (words[0] if len(words) == 1
+                 else "".join(words) if words and all(len(word) == 1 for word in words) else "")
+        if len(spelt) >= 2:
+            for long in by_initials.get(spelt, []):
+                add(key, long, "initials")
+    for group in same_words.values():
+        for first, second in combinations(group, 2):
+            add(first, second, "joining word")
+    for signature, group in one_apart.items():
+        # Two letters abbreviate a word only beside one the same, as Sr Analyst does: alone,
+        # PR was a shortening of payroll, procurement and purchasing.
+        shortest = 2 if len(signature) > 1 else 3
+        for (first, word), (second, other) in combinations(group, 2):
+            if word == other or re.sub(r"\d", "", word) == re.sub(r"\d", "", other):
+                continue
+            if shortened(word, other, shortest) or shortened(other, word, shortest):
+                add(first, second, "abbreviation")
+            elif typo(word, other):
+                add(first, second, "typo")
+    return found
+
+
+def held_values(population: list[dict]) -> tuple[list[tuple], dict[str, tuple[int, int]]]:
+    """values.csv's rows, and each attribute's count of values and of near pairs.
+
+    A row is one value with its count of users and the values it may be the same
+    as: its other spellings, and each spelling of a key near its own.
+    """
+    rows: list[tuple] = []
+    counts: dict[str, tuple[int, int]] = {}
+    for name in VALUE_ATTRIBUTES:
+        held = Counter(user[name] for user in population if user.get(name))
+        spellings: dict[str, list[str]] = defaultdict(list)
+        for value in sorted(held):
+            spellings[spelling_key(value)].append(value)
+        alike: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        pairs = near_pairs(sorted(spellings))
+        for (first, second), why in sorted(pairs.items()):
+            alike[first].append((second, why))
+            alike[second].append((first, why))
+        counts[name] = (len(held), len(pairs))
+        for key in sorted(spellings):
+            for value in spellings[key]:
+                others = [(other, "spelling") for other in spellings[key] if other != value]
+                others += [(other, why) for other_key, why in alike[key]
+                           for other in spellings[other_key]]
+                rows.append((name, value, held[value], "; ".join(
+                    f"{json.dumps(other, ensure_ascii=False)} ({why})" for other, why in others)))
+    return rows, counts
+
+
 def find_cycles(manager_of: dict[str, str | None]) -> list[list[str]]:
     """Each loop in the manager links, as the ids on it, found once."""
     state: dict[str, int] = {}
@@ -389,6 +548,12 @@ def report(args: argparse.Namespace) -> int:
                 print(f"  {name}: {shown}")
     variant_values = {name: {value for group in groups for value in group}
                       for name, groups in spelled.items()}
+    value_rows, held = held_values(population)
+    print()
+    print("values held, each listed in values.csv:")
+    for name, (distinct, pairs) in held.items():
+        print(f"  {name}: {plural(distinct, 'value')}"
+              + (f", {plural(pairs, 'near pair')}" if pairs else ""))
 
     findings: list[tuple[str, dict, str]] = []
     for user in population:
@@ -438,9 +603,11 @@ def report(args: argparse.Namespace) -> int:
     spelling_rows = [(name, value, count) for name, groups in spelled.items()
                      for spellings in groups for value, count in spellings.most_common()]
     write_csv(folder / "spellings.csv", ("attribute", "spelling", "users"), spelling_rows)
+    write_csv(folder / "values.csv", ("attribute", "value", "users", "near"), value_rows)
     print()
     print(f"wrote {folder / 'findings.csv'} ({len(findings)} rows)")
     print(f"wrote {folder / 'spellings.csv'} ({len(spelling_rows)} rows)")
+    print(f"wrote {folder / 'values.csv'} ({len(value_rows)} rows)")
 
     sheet = folder / "fix-list.csv"
     if sheet.exists() and not args.new_list:
@@ -462,6 +629,22 @@ def report(args: argparse.Namespace) -> int:
                                    encoding="utf-8", newline="\n")
     print(f"wrote {sheet} ({len(rows)} rows)")
     return 0
+
+
+def read_sheet(sheet: Path) -> tuple[list[str], list[dict]]:
+    """fix-list.csv's header and rows, refused where it is not report's sheet or not UTF-8."""
+    if not sheet.is_file():
+        fail(2, f"{sheet} is missing: run report first")
+    try:
+        with sheet.open(encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            header = list(reader.fieldnames or [])
+            if "id" not in header:
+                fail(2, f"{sheet} has no id column: it is not report's sheet")
+            rows = list(reader)
+    except UnicodeDecodeError:
+        fail(2, f"{sheet} is not UTF-8: save it again as CSV UTF-8 (Comma delimited)")
+    return header, rows
 
 
 def load_baseline(folder: Path) -> dict[str, dict[str, str]]:
@@ -507,22 +690,27 @@ def spreadsheet_rewrite(before: str, after: str) -> str | None:
     return None
 
 
+def changes_nothing(cell: str, before: str, current: str) -> bool:
+    """Whether apply plans nothing for a cell, against what report wrote and the tenant holds.
+
+    A cell as report wrote it, empty, or holding either value changes nothing. A
+    stray space deleted on the sheet, which report lists as a second spelling, is
+    a change while the tenant still holds the spaced value; a spreadsheet trimming
+    a cell nobody touched never undoes a later change. rename reads a cell by this
+    too: such a cell follows the tenant, so it is set only where its user holds an
+    old spelling now.
+    """
+    value = cell.strip()
+    return (cell == before or not value or value in (before, current)
+            or (value == before.strip() and before != current))
+
+
 def build_plan(folder: Path, users: list[dict]) -> tuple[list[dict], list[str], list[tuple]]:
     """Read fix-list.csv against users.json: the changes, the problems, plan.csv's rows."""
-    sheet = folder / "fix-list.csv"
-    if not sheet.is_file():
-        fail(2, f"{sheet} is missing: run report first")
     by_id = {user["id"]: user for user in users}
     by_upn = {(user.get("userPrincipalName") or "").casefold(): user for user in users}
     by_upn.pop("", None)
-    try:
-        with sheet.open(encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
-            if "id" not in (reader.fieldnames or []):
-                fail(2, f"{sheet} has no id column: it is not report's sheet")
-            rows = list(reader)
-    except UnicodeDecodeError:
-        fail(2, f"{sheet} is not UTF-8: save it again as CSV UTF-8 (Comma delimited)")
+    _, rows = read_sheet(folder / "fix-list.csv")
     baseline = load_baseline(folder)
     changes: list[dict] = []
     problems: list[str] = []
@@ -548,17 +736,12 @@ def build_plan(folder: Path, users: list[dict]) -> tuple[list[dict], list[str], 
             raw = row.get(name)
             current = user.get(name) or ""
             before = str(written.get(name, current))
-            if raw is None or raw == before:
+            if raw is None or changes_nothing(raw, before, current):
                 continue
             new = raw.strip()
-            # A stray space deleted on the sheet, which report lists as a second
-            # spelling, is sent while the tenant still holds the spaced value; a
-            # spreadsheet trimming a cell nobody touched never undoes a later change.
-            if not new or new in (before, current):
-                continue
-            if new == before.strip() and before != current:
-                continue
-            rewritten = spreadsheet_rewrite(before.strip(), new)
+            # A trim alone is no conversion: held against itself, a date reads as one.
+            rewritten = (spreadsheet_rewrite(before.strip(), new)
+                         if new != before.strip() else None)
             if rewritten:
                 problems.append(f"line {line}: {name} {before} came back as {new}, as a "
                                 f"spreadsheet saves a {rewritten}: put it back")
@@ -688,6 +871,189 @@ def apply(args: argparse.Namespace) -> int:
     return 0
 
 
+def rename(args: argparse.Namespace) -> int:
+    """Set one attribute to --to on the sheet wherever a --from spelling is held."""
+    folder = Path(args.folder).resolve()
+    users = load(folder)
+    name = args.attribute
+    new = args.to.strip()
+    if not new:
+        fail(2, "--to is empty, and a rename never clears a value")
+    if len(new) > MAX_LENGTH.get(name, len(new)):
+        fail(2, f"--to is {len(new)} characters, over {name}'s {MAX_LENGTH[name]}")
+    old_keys = {spelling_key(value) for value in args.old} - {""}
+    if not old_keys:
+        fail(2, "--from names no value")
+
+    def renamed(value: str | None) -> bool:
+        """A value this rename replaces: spelled like a --from value, and not --to itself."""
+        return bool(value) and spelling_key(value) in old_keys and value != new
+
+    holders = [user for user in users if renamed(user.get(name))]
+    if not holders:
+        fail(2, f"no user read holds a {name} spelled like --from, other than --to itself: "
+                "check it against values.csv")
+    sheet = folder / "fix-list.csv"
+    header, rows = read_sheet(sheet)
+    if name not in header:
+        fail(2, f"{sheet} has no {name} column: run report --new-list for a fresh sheet")
+    for line, row in enumerate(rows, start=2):
+        if None in row:
+            fail(2, f"{sheet} line {line} has more cells than its header: correct it first")
+    baseline = load_baseline(folder) if (folder / BASELINE).is_file() else None
+    by_id = {user["id"]: user for user in users}
+    holder_ids = {user["id"] for user in holders}
+    audited = {user["id"] for user in people(users, args.include_guests)}
+
+    # A cell is read as apply reads it, against what report wrote into it. One apply
+    # plans nothing for, left as written, empty, or trimmed once the tenant moved on,
+    # follows the tenant: it takes --to only where its user holds an old spelling
+    # now, and one the tenant moved off it since report is never renamed back. One
+    # typed to an old spelling takes --to, and one typed to anything else is kept.
+    on_sheet: set[str] = set()
+    set_held = typed = 0
+    left: Counter = Counter()
+    # The tenant's value under each cell set, for the baseline: apply then plans that
+    # value to --to, even where report wrote --to itself.
+    recorded: dict[str, str] = {}
+
+    def outside(user: dict) -> str:
+        """Why a user the audit leaves out keeps the old value."""
+        return ("disabled" if not user.get("accountEnabled")
+                else "unlicensed" if not licensed(user) else "guest")
+
+    for row in rows:
+        uid = (row.get("id") or "").strip()
+        user = by_id.get(uid)
+        if user is None:
+            continue
+        on_sheet.add(uid)
+        current = user.get(name) or ""
+        before = str(((baseline or {}).get(uid) or {}).get(name, current))
+        cell = row.get(name) or ""
+        holder = uid in holder_ids
+        follows = changes_nothing(cell, before, current)
+        if follows:
+            target = holder
+        else:
+            target = renamed(cell)
+            if not target and holder and cell.strip() != new:
+                typed += 1
+        if not target:
+            continue
+        # A cell left to follow the tenant, on a row the audit now leaves out, written
+        # by a run with --include-guests or for a user disabled or unlicensed since,
+        # keeps the old value as an added row's holder would; one typed to an old
+        # spelling takes --to, as on any row.
+        if follows and uid not in audited:
+            left[outside(user)] += 1
+            continue
+        if user.get("onPremisesSyncEnabled"):
+            if holder:
+                left["synced from on-premises Active Directory"] += 1
+            continue
+        row[name] = new
+        recorded[uid] = current
+        set_held += 1
+    added: list[tuple[dict, dict[str, str]]] = []
+    for user in holders:
+        if user["id"] in on_sheet:
+            continue
+        if user["id"] not in audited:
+            left[outside(user)] += 1
+            continue
+        if user.get("onPremisesSyncEnabled"):
+            left["synced from on-premises Active Directory"] += 1
+            continue
+        manager = by_id.get(user.get("managerId") or "")
+        written = {"manager": label(manager) if manager else (user.get("managerId") or ""),
+                   **{attribute: user.get(attribute) or "" for attribute in ATTRIBUTES}}
+        added.append((user, written))
+
+    spellings = len({user[name] for user in holders})
+    print(f"rename {name}: {plural(spellings, 'spelling')}, "
+          f"held by {plural(len(holders), 'user')} read")
+    print(f"set on the sheet: {plural(set_held, 'cell')} on rows it held, "
+          f"{plural(len(added), 'row')} added")
+    if left:
+        kinds = ("disabled", "unlicensed", "guest", "synced from on-premises Active Directory")
+        shown = ", ".join(plural(left[kind], kind) if kind == "guest" else f"{left[kind]} {kind}"
+                          for kind in kinds if left[kind])
+        print(f"left out {plural(sum(left.values()), 'user')} holding it, who keep it: {shown}")
+    else:
+        print("left out nobody holding it")
+    if typed:
+        print(f"kept {plural(typed, 'cell')} the sheet already changed to another value")
+    new_key = spelling_key(new)
+    if new_key not in old_keys:
+        others = sum(1 for user in users if user["id"] in audited
+                     and (user.get(name) or "") not in ("", new)
+                     and spelling_key(user[name]) == new_key)
+        if others:
+            print(f"note: another spelling of --to is held by {plural(others, 'audited user')}: "
+                  "pass the --to value as a --from too, which takes every spelling of it")
+    if not (set_held or added):
+        print("nothing to write: the sheet is as it was")
+        return 0
+
+    for user, written in added:
+        rows.append({"id": user["id"], "userPrincipalName": user.get("userPrincipalName") or "",
+                     "displayName": user.get("displayName") or "", **written, name: new})
+    # Written whole beside it, then put in its place, so a write that fails leaves the
+    # filled sheet as it was.
+    draft = sheet.with_name(sheet.name + ".rename")
+    try:
+        # Kept to put back, should the record of this rename fail below.
+        original = sheet.read_bytes()
+        # As report writes it: a byte-order mark, so Excel reads accents, and CRLF.
+        with draft.open("w", encoding="utf-8-sig", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=header, restval="", extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+        os.replace(draft, sheet)
+    except OSError as exc:
+        with contextlib.suppress(OSError):
+            draft.unlink(missing_ok=True)
+        fail(2, f"{sheet} could not be written ({type(exc).__name__}), so it is as it was: "
+                "close it in the spreadsheet and run rename again")
+    if baseline is not None:
+        # What each added row held, and the tenant's value under each cell set, so apply
+        # plans each renamed cell from the tenant's value and nothing else.
+        baseline.update({user["id"]: written for user, written in added})
+        for uid, current in recorded.items():
+            baseline.setdefault(uid, {})[name] = current
+        try:
+            (folder / BASELINE).write_text(
+                json.dumps(baseline, indent=1, ensure_ascii=False) + "\n",
+                encoding="utf-8", newline="\n")
+        except OSError as exc:
+            # A sheet renamed with no record plans wrongly, and a rerun finds neither a
+            # row added nor a typed cell set, so the sheet goes back as it was and the
+            # rerun does the whole rename again; report --new-list would replace the
+            # sheet the user filled.
+            why = f"{BASELINE} could not be written ({type(exc).__name__})"
+            saved = False
+            try:
+                draft.write_bytes(original)
+                saved = True
+                os.replace(draft, sheet)
+            except OSError as undo:
+                if not saved:
+                    with contextlib.suppress(OSError):
+                        draft.unlink(missing_ok=True)
+                    fail(2, f"{why}, and {sheet} could not be put back ({type(undo).__name__}): "
+                            "it holds this rename unrecorded, so read each renamed row in "
+                            "apply's plan before a yes")
+                fail(2, f"{why}, and {sheet} could not be put back ({type(undo).__name__}): "
+                        f"{draft} is the sheet as it was, so close the sheet, put that file "
+                        f"in its place, make {BASELINE} writable and run rename again")
+            fail(2, f"{why}, so {sheet} is put back as it was: make {BASELINE} writable, "
+                    "closing whatever holds it, and run rename again")
+    print(f"wrote {sheet} ({len(rows)} rows)")
+    print("nothing sent: run apply for the plan")
+    return 0
+
+
 def tree(args: argparse.Namespace) -> int:
     folder = Path(args.folder).resolve()
     users = load(folder)
@@ -757,6 +1123,11 @@ def main() -> int:
     report_parser.add_argument("--all-rows", action="store_true",
                                help="put every audited person on the fix list, not only those with a gap")
     report_parser.add_argument("--new-list", action="store_true", help="replace an existing fix-list.csv")
+    rename_parser = commands.add_parser(
+        "rename", help="set every cell holding one value to another on the fix list, for apply to plan")
+    rename_parser.add_argument("--from", dest="old", action="append", required=True, metavar="VALUE",
+                               help="a value to replace, matched by spelling; repeat for more")
+    rename_parser.add_argument("--to", required=True, metavar="VALUE", help="the value to set")
     apply_parser = commands.add_parser("apply", help="plan the fix list's changes; --write sends them")
     apply_parser.add_argument(
         "--write", metavar="DIGEST",
@@ -764,14 +1135,16 @@ def main() -> int:
     tree_parser = commands.add_parser("tree", help="write the reporting tree as Mermaid")
     tree_parser.add_argument("--root", help="draw only the tree under this user principal name or id")
     tree_parser.add_argument("--depth", type=int, help="levels to draw below each root")
-    for sub in (fetch_parser, report_parser, apply_parser, tree_parser):
+    for sub in (fetch_parser, report_parser, rename_parser, apply_parser, tree_parser):
         sub.add_argument("folder", help="the folder this run reads and writes")
-    for sub in (report_parser, tree_parser):
+    rename_parser.add_argument("attribute", choices=VALUE_ATTRIBUTES, help="the attribute to rename")
+    for sub in (report_parser, rename_parser, tree_parser):
         sub.add_argument("--include-guests", action="store_true", help="audit guests as well as members")
     args = parser.parse_args()
     if getattr(args, "depth", None) is not None and args.depth < 1:
         fail(2, "--depth must be 1 or more")
-    return {"fetch": fetch, "report": report, "apply": apply, "tree": tree}[args.command](args)
+    return {"fetch": fetch, "report": report, "rename": rename, "apply": apply,
+            "tree": tree}[args.command](args)
 
 
 if __name__ == "__main__":

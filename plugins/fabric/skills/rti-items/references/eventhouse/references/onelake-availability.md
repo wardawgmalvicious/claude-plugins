@@ -10,7 +10,7 @@ When OneLake availability is enabled on the database or table, the supported sch
 
 | Operation | Allowed with availability ON |
 |---|---|
-| Add column | ✅ (April 2026+) |
+| Add column | ✅ (April 2026+), though Spark may then refuse an older copy (below) |
 | Delete column | ✅ (April 2026+), turning the copy to column mapping (below) |
 | Alter column type | ❌ |
 | Rename table | ❌ |
@@ -18,6 +18,54 @@ When OneLake availability is enabled on the database or table, the supported sch
 | Delete / truncate / purge data | ❌ |
 
 Pre-April 2026 behavior required disabling availability for *any* schema change. For unsupported ops (type change, rename, RLS, data deletes) the workaround is still: turn OneLake availability **off**, perform the change, turn it back on. Toggling off soft-deletes the OneLake mirror; toggling back on backfills.
+
+**A column add with availability on can break every Spark read of an
+older copy.** Kusto takes `.alter-merge table T (NewCol:string)`, but
+where the copy's Delta schema declares its columns `"nullable":false`,
+the add writes a metadata-only commit, and Spark's vectorized Parquet
+reader then refuses each older file lacking the column:
+`[FAILED_READ_FILE.NO_HINT]`, caused by `Required column is missing`,
+through a lakehouse shortcut too, so a notebook reading many tables
+stops at the first (observed 2026-12-07, 2.1.335; Learn's *Turn on
+OneLake availability* says only that adding a column is supported, read
+2026-12-07). Copies made more recently declare `"nullable":true`. Before
+the add, read the copy's `_delta_log` `metaData.schemaString` for
+`"nullable":false`; where it has one, rebuild the copy right after the
+add: `.alter-merge table T policy mirroring dataformat=parquet with (IsEnabled=false)`,
+then the same with `IsEnabled=true`, which rewrites it from version 0
+with every column nullable. Tables up to 10.9M rows came back in about 1
+to 2 minutes; follow `.show table T operations mirroring-statistics`
+(`CompletionPercentage`, `IsExportRunning`). **No reader runs on the
+table until the copy is whole**: it reads a partial table without
+error, and the SQL analytics endpoint over a shortcut lagged that
+statistic: by 90 seconds in a sandbox, while in a second environment,
+of 32 copies rebuilt together, 14 still read 0 rows and the old schema
+9 to 11 minutes after their rewrite (observed 2026-12-07, 2.1.335).
+Rather than wait, call `refreshMetadata` for the rebuilt tables
+(`data-items`' `sql-endpoint-api.md`), which brought all 14 level with
+Kusto in about 10 seconds, and count with
+`OPTION (USE HINT ('DISABLE_RESULT_SET_CACHE'))`, since a repeat count
+came from the result set cache. A rebuild also writes every column
+Kusto holds, so a column the old copy never carried reaches every
+reader with a fixed column list at once: one added days before showed
+on 3 of 36 tables before the rebuild and 35 after (observed 2026-12-07,
+2.1.335; why the old copies lacked it is inferred). Whether a later add
+on a rebuilt copy reads cleanly is untested.
+
+**A rewritten copy can also fail on the endpoint for hours, and
+`refreshMetadata` does not cure it.** Of 23 copies rewritten together
+in a second environment, most failed a count through the endpoint with
+`Msg 24549, Level 18, State 40` … `Encountered internal error 71 (of
+category 'tablelog') while attempting to process physical metadata.`,
+while a DuckDB `delta_scan` of the same paths read each copy whole,
+matching Kusto. They read again within hours with nothing done; one
+table rewritten again later failed again and cleared later that day
+(observed 2026-12-08, 2.1.335). Learn lists 24549 at severity 18 with
+no cause or fix
+([errors 23000 to 25999](https://learn.microsoft.com/sql/relational-databases/errors-events/database-engine-events-and-errors-23000-to-25999),
+read 2026-12-08). So a readback failing 24549 is not the copy failing:
+read the copy by Spark or `delta_scan` meanwhile, and retry the endpoint
+later.
 
 **A `.drop column` with availability on turns the table's OneLake copy
 to Delta column mapping, irreversibly.** On a sandbox table it raised
@@ -72,7 +120,9 @@ emulator, 2026-11-19; not yet run in Fabric). Not run end to end here:
 same hazard from the reader's side.
 
 **Turn availability off with the portal toggle or
-`.alter-merge table T policy mirroring with (IsEnabled=false)` — never
+`.alter-merge table T policy mirroring dataformat=parquet with (IsEnabled=false)`,
+whose `dataformat` the syntax requires (Learn, *.alter-merge table
+policy mirroring command*, read 2026-12-07) — never
 `.delete table policy mirroring`.** The two sound interchangeable and
 are not: disabling means *"the underlying mirroring data is
 soft-deleted and retained in the database"*, whereas *"deleting or

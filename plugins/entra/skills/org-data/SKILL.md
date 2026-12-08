@@ -1,7 +1,7 @@
 ---
 name: org-data
-description: "Audits the Microsoft Entra user attributes that Org Explorer, the profile card, dynamic membership groups and Microsoft 365 Copilot read: manager, department, job title, company name, office location, employee ID and employee type. A bundled script reads every user through Microsoft Graph with $expand=manager, following every @odata.nextLink, and counts among enabled, licensed members how complete each attribute is, a department or company spelled several ways, licensed accounts with no title or department, enabled accounts with no licence, managers disabled or unlicensed, and reporting cycles. Writes a fix list to fill as a CSV, plans the filled rows and sends them (PATCH /users/{id}, PUT /users/{id}/manager/$ref) only on the user's yes; draws the reporting tree with mmdc; says which source should own each value, Entra, the Organizational Data Service or an HR system, and the admin center's path for a step done by hand. Keeps people's names out of the conversation and its files out of git."
-when_to_use: "Use when asked to audit, check or fix Entra or Microsoft 365 user profile data: why Org Explorer or the org chart misses people, who has no manager, department or job title, whether a dynamic group rule on user.department will catch everyone, to set managers or departments in bulk from a sheet, to draw the reporting tree, or before building groups or Copilot on directory data. Not for group design or membership rules, tenant settings, licences, Azure RBAC (access) or Fabric workspace roles."
+description: "Audits the Microsoft Entra user attributes that Org Explorer, the profile card, dynamic membership groups and Microsoft 365 Copilot read: manager, department, job title, company name, office location, employee ID and employee type. A bundled script reads every user through Microsoft Graph with $expand=manager, following every @odata.nextLink, and counts among enabled, licensed members how complete each attribute is, each value held and its look-alikes, licensed accounts with no title or department, enabled accounts with no licence, managers disabled or unlicensed, and reporting cycles. Writes a fix list to fill as a CSV and renames values on it, plans the filled rows and sends them (PATCH /users/{id}, PUT /users/{id}/manager/$ref) only on the user's yes; draws the reporting tree with mmdc; says which source should own each value, Entra, the Organizational Data Service or an HR system, and the admin center's path for a step done by hand. Keeps people's names out of the conversation and its files out of git."
+when_to_use: "Use when asked to audit, check or fix Entra or Microsoft 365 user profile data: why Org Explorer or the org chart misses people, who has no manager, department or job title, whether a dynamic group rule on user.department will catch everyone, to set or rename departments or managers in bulk from a sheet, to draw the reporting tree, or before building groups or Copilot on directory data. Not for group design or membership rules, tenant settings, licences, Azure RBAC (access) or Fabric workspace roles."
 model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
@@ -20,8 +20,11 @@ approves, from one sheet.
 
 **Dated, and drilled from Microsoft Learn on 2026-12-06.** The bundled
 script's calls are built from those pages; `fetch` and `report` have
-run in one tenant (observed 2026-12-06), and `apply` and `tree` only
-against a local stand-in for Graph. A line marked *reported* was
+run in one tenant (observed 2026-12-06), as has `apply --write`'s
+`PATCH`, twice, each value read back by the `fetch` straight after
+(observed 2026-12-08, Graph v1.0); its manager `PUT` and `tree` only
+against a local stand-in for Graph, and `rename` and `values.csv` only
+on made-up users. A line marked *reported* was
 seen by a client repo's session in a small tenant on 2026-12-05 and
 relayed here, never re-run.
 
@@ -132,8 +135,10 @@ licence-bound feature are for, and says how many users it left out as
 guests or disabled. `--include-guests` adds guests.
 
 It prints, as counts only: each attribute's share; how many spellings
-each value spelled several ways has; and the findings below. The
-spellings go to `spellings.csv`, the people behind each finding to
+each value spelled several ways has; how many values each attribute
+people share holds, and how many pairs of them are near; and the
+findings below. The spellings go to `spellings.csv`, every value to
+`values.csv`, the people behind each finding to
 `findings.csv`, bar the table's last two lines, counts whose people
 `fix-list.csv` lists as rows with no manager, and the sheet to fill to
 `fix-list.csv`.
@@ -142,7 +147,8 @@ spellings go to `spellings.csv`, the people behind each finding to
 | --- | --- | --- |
 | an attribute's share | how many of the audited hold it | fill it, or decide it is unused |
 | `set on nobody` | an attribute the tenant does not use | leave it, unless a rule or a feature needs it |
-| `spelled several ways` | one value in more than one spelling | pick one, and change the rest on the sheet |
+| `spelled several ways` | one value in more than one spelling | pick one, and rename the rest (step 5) |
+| `values held` | how many values each attribute holds, and how many pairs may be one | the user reads `values.csv`; rename what is one value (step 5) |
 | `licensed-no-title-no-department` | a licence, and neither title nor department | a shared or service account: confirm, then keep it out of people rules |
 | `enabled-no-licence` | an enabled member with no licence | a leaver not disabled, or an account that needs none |
 | `manager-disabled`, `manager-unlicensed` | people report to an account that is off or holds no licence | move the reports to who manages them now |
@@ -165,6 +171,24 @@ spellings go to `spellings.csv`, the people behind each finding to
   read 2026-12-06), so `Finance` and `finance` match one rule, while a
   difference in spacing or punctuation does not; a profile card shows
   each as typed.
+- **No `spelled several ways` line proves one spelling; `values.csv`
+  shows the rest.** That line groups values alike once case, spacing,
+  punctuation and `&` are set aside, so an abbreviation beside its long
+  form, a typo and two names for one team each count as a value of
+  their own: a run printed nothing for a department holding all three
+  (observed 2026-12-08, one tenant). `values.csv` lists every value of
+  department, job title, company, office and employee type the audited
+  hold, with its count, sorted by spelling so look-alikes sit together.
+  Its `near` column names the values each may be, and why: `spelling`,
+  `spacing`, `joining word`, `initials` (`HR`, `Human Resources`),
+  `abbreviation` (`Ops`, `Operations`) or `typo`. Two values apart by a
+  number alone, `Floor 3` and `Floor 4`, are never near, and two names
+  for one team are past any check. Before a rule reads an attribute,
+  the user reads its values there.
+- **A near pair is the user's question, never a change.** A shortening
+  or a one-letter slip can name two things, `Ops` and `Optics`, `Plans`
+  and `Plant`, so the user says which values are one before any
+  `rename`.
 - **Counts in the conversation, people in the files.** Pass `--names`,
   which prints the people and the spellings, only when the user asks,
   and never paste a row of the files into a message, an issue or a
@@ -202,6 +226,11 @@ person:
   changes nothing.** So nothing is ever cleared from here, and a cell
   left alone never undoes what the tenant changed since:
   `fix-list.base.json`, beside the sheet, records what was written.
+- **A stray space deleted from a cell is a change while the tenant
+  still holds the spaced value**, the fix `report`'s second spelling
+  asks for. So a spreadsheet that trims cells on save plans its trims
+  too, each shown in the plan before anything is written; where the
+  tenant moved on since `report`, a trimmed cell changes nothing.
 - **Excel rewrites what reads as a number or a date when it opens the
   sheet, and saves what it shows**: it "automatically removes leading
   zeros, and converts large numbers to scientific notation", and its
@@ -220,6 +249,40 @@ person:
   object id. The `id` column is the row's key: leave it.
 - Rows can be deleted. Columns `userPrincipalName` and `displayName`
   are for reading and are never written.
+
+**To rename a value for everyone holding it, `rename` sets the cells**,
+so nobody edits the sheet by hand to unify a department:
+
+```bash
+uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/org-data.py" rename "<folder>" department --from "<old>" --from "<another old>" --to "<new>"
+```
+
+- **The user names the values**, read off `values.csv`: the agent
+  reads them into the conversation only when asked, as with `--names`.
+- **`--from` matches by spelling**, so one value takes each spelling
+  `spelled several ways` groups with it; repeat it for an abbreviation
+  or a typo. Where a note counts users holding another spelling of
+  `--to`, pass the `--to` value as a `--from` too, which takes them.
+- **A cell is read as `apply` reads it.** One `apply` plans nothing
+  for, left as `report` wrote it or trimmed where the tenant moved on,
+  follows the tenant: it is set only where its user still holds an old
+  spelling, so a value the tenant changed since `report` is never
+  renamed back. One typed to an old spelling is set too. Each cell set
+  has the tenant's value recorded in `fix-list.base.json`, so the plan
+  runs from that value to `--to`. Where it says that file could not be
+  written, it has put the sheet back as it was: free the file and run
+  `rename` again, which does the whole rename; `report --new-list`
+  would replace the filled sheet. Where it says the sheet could not be
+  put back either, it names what to do.
+- **It reaches only the sheet's people.** It sets those cells, and adds
+  a row for each audited holder the sheet lacks, recorded in
+  `fix-list.base.json` too. A holder disabled, unlicensed, a
+  guest without `--include-guests`, or synced from on-premises Active
+  Directory keeps the old value, and it says how many; a cell the sheet
+  already changed to something else is kept, and counted.
+- **It sends nothing**: the plan below shows each renamed cell, and the
+  user's yes to it is the rename's. It writes the sheet as `report`
+  does, byte-order mark and CRLF kept.
 
 **Plan first, always:**
 
@@ -265,11 +328,13 @@ uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/org-data.py" apply "<folder>" -
   user takes `User.ReadUpdate.All` at least and Assign manager
   `User.ReadWrite.All`, and of the directory roles User Administrator
   is the one meant for it, holding "Update most user properties for all
-  users" (`references/graph.md`). The Azure CLI's token carried
+  users", or a custom role holding the three user permissions
+  `references/graph.md` names. The Azure CLI's token carried
   `User.ReadWrite.All` (step 1), and a delegated call also needs the
   user's own right (delegated access, read 2026-12-06), so with that
-  token a `403` points at the role. No write was sent. Where the role
-  is eligible, activating it is the user's act, never the agent's.
+  token a `403` points at the role. No `403` has been seen here. Where
+  the role is eligible, activating it is the user's act, never the
+  agent's.
 - **An answer that never came is logged as unknown**, a timeout or a
   dropped connection, and stops the run the same way: fetch again to
   see whether that call applied.

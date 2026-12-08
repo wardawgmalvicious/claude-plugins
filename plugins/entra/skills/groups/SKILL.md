@@ -38,14 +38,17 @@ re-measure. An observed claim is cited or marked pending a doc check,
 and stands, marked observed, only where no page covers it.
 
 **Not here.** Who is in an assigned group: members are neither read nor
-written. The attributes a rule reads, which `org-data` audits. A group's
-name, which the `access` skill's naming reference holds, in the
-`azure-core` plugin. What a group is
-then given: a Fabric workspace role (`security`, in the `fabric`
-plugin), a SharePoint site, a team, a Conditional Access policy, an
-Azure role (`access`, in `azure-core`) or a licence. Deleting, restoring or expiring a
-group. Role-assignable groups and administrative units, beyond naming
-them. Exchange's own groups, beyond saying where they are kept.
+written here. `user-lifecycle` adds people to one, several at once by
+object id, which also fills a new assigned group standing in for a rule
+whose attribute is not yet spelled one way. The attributes a rule
+reads, which `org-data` audits. A group's name, which the `access`
+skill's naming reference holds, in the
+`azure-core` plugin. What a group is then given: a Fabric workspace role
+(`security`, in the `fabric` plugin), a SharePoint site, a team, a
+Conditional Access policy, an Azure role (`access`, in `azure-core`) or a
+licence. Deleting, restoring or expiring a group. Role-assignable groups
+and administrative units, beyond naming them. Exchange's own groups,
+beyond saying where they are kept.
 
 ## 1. Pin the tenant and check who is signed in
 
@@ -68,8 +71,12 @@ operations in Microsoft Graph need administrator consent"
 ([groups overview](https://learn.microsoft.com/graph/api/resources/groups-overview),
 read 2026-12-06). The Azure CLI's own token carried
 `Group.ReadWrite.All`, and `export` and `plan` read a group and its
-owners with it (observed 2026-12-06, az 2.90.0, one tenant); no write
-was sent. A delegated call also needs the signed-in user's own right
+owners with it (observed 2026-12-06, az 2.90.0, one tenant). Writes by
+hand with it succeeded too, through `az rest`: a `POST` to `/v1.0/groups`
+with its owner bound, and a `PATCH` of a description, the user holding
+Groups Administrator (observed 2026-12-08, one tenant); `apply` itself
+has not run against a tenant. A delegated call also needs the signed-in
+user's own right
 ([delegated access](https://learn.microsoft.com/entra/identity-platform/delegated-access-primer),
 read 2026-12-06), so with that token a `403` on a write points at the
 user's role or ownership of the group. A token's scopes are its `scp`
@@ -85,6 +92,37 @@ the same work takes "at least a Groups Administrator"
 ([manage groups](https://learn.microsoft.com/entra/fundamentals/how-to-manage-groups),
 read 2026-12-06). Activating an eligible role or widening a consent is
 the user's act, never the agent's.
+
+**Whether an eligible built-in role is active is the token's `wids`
+claim**, the template ids of the user's directory roles, Groups
+Administrator's being
+`fdd7a751-b60b-444a-984c-02652fe8fa1c`: the command above with `.wids`
+for `.scp`, on a token minted after the activation. Learn sets `wids`
+per application, and only "from the section of roles present in
+Microsoft Entra built-in roles"
+([access token claims](https://learn.microsoft.com/entra/identity-platform/access-token-claims-reference),
+read 2026-12-08), and the CLI's token carried it;
+`GET /v1.0/me/transitiveMemberOf/microsoft.graph.directoryRole` lists
+the same roles (both observed 2026-12-08, one tenant). **A custom role
+shows in neither**: one made user writes that no built-in role in
+either list could (observed 2026-12-08, az 2.90.0, one tenant).
+`GET /v1.0/roleManagement/directory/roleDefinitions?$filter=isBuiltIn eq false`
+reads its permissions with the CLI's token (observed 2026-12-08), never
+whether it is active.
+`GET /v1.0/roleManagement/directory/roleAssignments?$filter=principalId eq '<user id>'`
+lists the active role assignments made to the user directly, a custom
+role's among them; one through a role-assignable group carries the
+group's id, so it shows only under that id. It accepts every permission
+and role the definitions read does
+([view assignments](https://learn.microsoft.com/entra/identity/role-based-access-control/view-assignments),
+[list roleAssignments](https://learn.microsoft.com/graph/api/rbacapplication-list-roleassignments),
+[PIM tutorial](https://learn.microsoft.com/graph/tutorial-assign-azureadroles),
+read 2026-12-08); not run here. PIM's
+`roleAssignmentScheduleInstances` needs
+`RoleAssignmentSchedule.Read.Directory`
+([list instances](https://learn.microsoft.com/graph/api/rbacapplication-list-roleassignmentscheduleinstances),
+read 2026-12-08), which the CLI's token lacks: `403
+PermissionScopeNotGranted` (observed 2026-12-08).
 
 **A CI identity's token goes in `GRAPH_TOKEN`**, which the script reads
 before asking `az`.
@@ -156,8 +194,8 @@ and who can write it.
 
 | Rule | Reaches | Needs | Updates |
 | --- | --- | --- | --- |
-| `user.department -eq "Finance"` and its kind | whoever matches | Entra ID P1 | as the directory changes |
-| `Direct Reports for "<manager id>"` | one level, and the manager | Entra ID P1 | as the directory changes |
+| `user.department -eq "Finance"` and its kind | whoever matches | Entra ID P1, or Intune for Education | as the directory changes |
+| `Direct Reports for "<manager id>"` | one level, and the manager | Entra ID P1, or Intune for Education | as the directory changes |
 | `user.memberOf -any (group.objectId -in ['<id>'])` | direct members of up to 50 assigned groups | Entra ID Governance, Standard priority; preview | twice a day |
 | `Transitive Reports To <manager id>` | up to 99 levels, and the manager | Entra ID Governance, Standard priority; preview | twice a day |
 
@@ -265,12 +303,12 @@ decide behaviour:
   as `Private` by default, and the Microsoft 365 group is `Public`"
   ([group resource](https://learn.microsoft.com/graph/api/resources/group),
   read 2026-12-08), so `apply` sends it on create and wherever it
-  differs, and `plan` compares it on every Microsoft 365 group. So any
+  differs, and `plan` compares it on every Microsoft 365 group. A
   Microsoft 365 group's file with no `visibility` key, an older
-  `export`'s or one written by hand, plans a Public group to Private:
-  add `"visibility": "public"` to it before an apply where the group is
-  meant to stay Public. A group whose membership is hidden, set only at
-  creation, stays in the admin center.
+  `export`'s or one written by hand, is a `problem:` where the group is
+  Public, since it asks for Private: add `"visibility": "public"` to keep
+  the group Public, or `"private"` to make it Private. A group whose
+  membership is hidden, set only at creation, stays in the admin center.
 - **No key lists members.** A dynamic group's members are its rule's,
   and an assigned group's stay where they are managed.
 
@@ -310,6 +348,7 @@ act on is a `problem:`, exit 2:
 | synced from on-premises Active Directory | change it in that directory |
 | the group is role-assignable | its owners decide who holds a directory role: keep it in the admin center, and remove the file |
 | the group's membership is hidden | set only at creation: keep it in the admin center, and remove the file |
+| the group is Public and the file sets no visibility | add `"visibility": "public"` to keep it Public, or `"private"` to make it Private |
 
 **Then show the plan and ask, once.** A plan holds group names, rules
 and object ids, no person's name, so it can be shown whole. A yes given

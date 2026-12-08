@@ -52,6 +52,7 @@
         "./skills/file-issue",
         "./skills/group-issues",
         "./skills/lead-sessions",
+        "./skills/order-issues",
         "./skills/report-backlog",
         "./skills/update-issue",
         "./skills/work-issue"

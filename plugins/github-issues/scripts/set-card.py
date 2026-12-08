@@ -10,6 +10,8 @@
         --add-label needs:user --comment COMMENT_FILE
     uv run --no-project <skill>/scripts/set-card.py REPO NUMBER --work-model opus \\
         --work-effort blank
+    uv run --no-project <skill>/scripts/set-card.py REPO NUMBER --add-blocked-by OTHER \\
+        --comment COMMENT_FILE                       # or --remove-blocked-by OTHER
     uv run --no-project <skill>/scripts/set-card.py REPO NUMBER --close COMMENT_FILE
     uv run --no-project <skill>/scripts/set-card.py REPO NUMBER --close COMMENT_FILE \\
         --reason "not planned"                       # or --duplicate-of OTHER
@@ -29,8 +31,8 @@ WHY A SCRIPT. A Status write names the project, the item, the field and the
 option by their IDs, four lookups a skill would otherwise spell out in prose
 for every coordinator to get right by hand; lead-sessions claims an issue and
 defers one through it, work-issue does both, and update-issue moves and
-reprioritizes one, its Work model and Work effort too, without working
-it, and update-issue's drop and
+reprioritizes one, its Work model and Work effort too, and links or
+unlinks its blockers, without working it, and update-issue's drop and
 file-issue's close verb close one through it. It is one query to read, or
 more just after a reopen (WAITS FOR A REOPEN, below), and one mutation to
 write, two with --comment and three for --close, run in
@@ -43,8 +45,8 @@ together by "a change to either is made in both" lines in three places;
 --comment makes each move one command (2026-11-14).
 
 The writes are the claim, its release, the Priority, Work model and Work
-effort and the needs:* labels, never the landing, bar --close for an issue
-with nothing left to land or one dropped:
+effort, the needs:* labels and the blocked-by links, never the landing, bar
+--close for an issue with nothing left to land or one dropped:
 
   --status       Open, Deferred or In flight. Done is closing the issue, which
                  a push carrying `Closes #N` does and the board's Item closed
@@ -95,6 +97,16 @@ with nothing left to land or one dropped:
                  takes one off, and is left out where the issue lacks it, a
                  write left with nothing to send refused. Any other label is
                  refused: the card's labels are its needs.
+  --add-blocked-by OTHER, repeatable: an issue in this repo that blocks this
+                 one, linked by addBlockedBy, the native issue dependency gh
+                 issue edit --add-blocked-by writes; --remove-blocked-by
+                 OTHER unlinks one by removeBlockedBy. A link already there,
+                 or a remove of one not there, is left out, a write left with
+                 nothing to send refused. Refused too: this issue itself, an
+                 issue the repo lacks, a closed one, which blocks nothing as
+                 the view counts only an open blocker, and one this issue
+                 already blocks, a cycle that would hold both. A remove takes
+                 a closed blocker off. Like --priority they touch no claim.
   --comment      COMMENT_FILE, posted as a comment before any other write,
                  which runs only once it went through, as --close's does. It
                  goes with any of the writes above and with none alone, and
@@ -145,8 +157,11 @@ stdout is the card as one JSON object: acting_as, repo, number, title, url,
 state, state_reason, GitHub's own (COMPLETED, NOT_PLANNED, DUPLICATE,
 REOPENED or null), duplicate_of, the number a duplicate names or null,
 board, item, status, priority, work_model, work_effort, each "" where blank,
-reopen_when, assignees, needs, the issue's needs:* labels, and mirrors, the
-brief file a mirror names or null.
+reopen_when, assignees, needs, the issue's needs:* labels, blocked_by, each
+issue linked as blocking it, open or closed, as the view spells one, #N in
+this repo and OWNER/NAME#N in another, the first 50 read since GitHub's docs
+give no cap (read 2026-12-08), and mirrors, the brief file a mirror names or
+null.
 stderr says what was written, a comment by the URL GitHub gave it, and on a
 failure after the comment posted, the read back's included, that URL and to
 rerun without --comment, or for --close to finish the close by hand.
@@ -198,6 +213,10 @@ REASONS = {"completed": "COMPLETED", "not planned": "NOT_PLANNED", "duplicate": 
 DUPLICATE = Template("dup: issue(number: $number) { id number }")
 # Each label --add-label names, read beside the card by its place in the list.
 LABEL = Template("label$index: label(name: $name) { id name }")
+# Each issue --add-blocked-by names, read beside the card by its place in the
+# list, with the issues blocking it, so a link back to this one is a cycle.
+BLOCKER = Template("blocker$index: issue(number: $number) { id number state\n"
+                   "      blockedBy(first: 50) { nodes { id } } }")
 NEEDS = "needs:"
 # The wait for a reopen's Item reopened move: a reopen older than this is
 # never waited for, and the wait reads the card this many times, this many
@@ -226,10 +245,12 @@ READ = Template("""query {
         ... on ProjectV2SingleSelectField { options { id name } } } } } }
     $duplicate
     $labels
+    $blockers
     issue(number: $number) { id number title url state stateReason body
       duplicateOf { number }
       assignees(first: 10) { nodes { login id } }
       labels(first: 50) { nodes { id name } }
+      blockedBy(first: 50) { nodes { id number repository { nameWithOwner } } }
       reopened: timelineItems(last: 1, itemTypes: [REOPENED_EVENT]) { nodes {
         ... on ReopenedEvent { createdAt } } }
       moved: timelineItems(last: 10, itemTypes: [PROJECT_V2_ITEM_STATUS_CHANGED_EVENT]) {
@@ -363,6 +384,16 @@ def find_card(data: dict, repo: pathlib.Path, key: str) -> dict:
     fields = {f["name"]: f for f in board["fields"]["nodes"] if f and f.get("name")}
     needs = {label["name"]: label["id"] for label in issue["labels"]["nodes"]
              if label and label["name"].startswith("needs:")}
+    # Each blocker by the view's spelling, #N here and OWNER/NAME#N elsewhere,
+    # so a remove names one in this repo by its number alone. Its own name:
+    # node is the repo, read again below for its issue fields and duplicate.
+    blockers = {}
+    for blocker in (issue.get("blockedBy") or {}).get("nodes") or []:
+        if not blocker:
+            continue
+        where = blocker["repository"]["nameWithOwner"]
+        prefix = "" if where.lower() == key.lower() else where
+        blockers[f"{prefix}#{blocker['number']}"] = blocker["id"]
     return {
         "card": {
             "acting_as": data["viewer"]["login"], "repo": key, "number": issue["number"],
@@ -375,9 +406,9 @@ def find_card(data: dict, repo: pathlib.Path, key: str) -> dict:
             "work_effort": values.get("Work effort", ""),
             "reopen_when": values.get("Reopen-when", ""),
             "assignees": [a["login"] for a in issue["assignees"]["nodes"] if a],
-            "needs": list(needs), "mirrors": mirrors},
+            "needs": list(needs), "blocked_by": list(blockers), "mirrors": mirrors},
         "ids": {"viewer": data["viewer"]["id"], "issue": issue["id"], "project": board["id"],
-                "fields": fields, "needs": needs,
+                "fields": fields, "needs": needs, "blockers": blockers,
                 "issue_fields": ((node.get("issueFields") or {}).get("nodes") or []),
                 "duplicate": (node.get("dup") or {}).get("id")}}
 
@@ -440,11 +471,13 @@ def clear_value(found: dict, alias: str, field_id: str) -> str:
 
 def mutation(found: dict, status: str | None, reopen_when: str | None, priority: str | None,
              work: dict[str, str], assign: bool, unassign: bool, add_labels: list[str],
-             remove_labels: list[str]) -> str | None:
+             remove_labels: list[str], add_blockers: list[str],
+             remove_blockers: list[str]) -> str | None:
     """The one mutation that makes the card read as asked, or None with nothing to send.
 
     work maps a work field's argument name to the option to set, "" to clear
-    it. add_labels and remove_labels are label IDs, already found.
+    it. add_labels and remove_labels are label IDs, and add_blockers and
+    remove_blockers issue IDs, already found.
     """
     ids, item = found["ids"], found["card"]["item"]
     quote = json.dumps  # a JSON string is a GraphQL string literal
@@ -494,6 +527,12 @@ def mutation(found: dict, status: str | None, reopen_when: str | None, priority:
             parts.append(f"{alias}: {verb}(input: {{labelableId: {quote(ids['issue'])}, "
                          f"labelIds: [{', '.join(quote(label) for label in labels)}]}}) "
                          "{ clientMutationId }")
+    # One link a field: addBlockedBy and removeBlockedBy each take one blocker.
+    for alias, verb, blockers in (("block", "addBlockedBy", add_blockers),
+                                  ("unblock", "removeBlockedBy", remove_blockers)):
+        for index, blocker in enumerate(blockers):
+            parts.append(f"{alias}{index}: {verb}(input: {{issueId: {quote(ids['issue'])}, "
+                         f"blockingIssueId: {quote(blocker)}}}) {{ clientMutationId }}")
     return "mutation {\n  " + "\n  ".join(parts) + "\n}" if parts else None
 
 
@@ -603,6 +642,9 @@ def misread(card: dict, args: argparse.Namespace) -> list[str]:
     have = {name.lower() for name in card["needs"]}
     wrong += [f"{name} not on" for name in args.add_label if name.lower() not in have]
     wrong += [f"{name} still on" for name in args.remove_label if name.lower() in have]
+    linked = set(card["blocked_by"])
+    wrong += [f"not blocked by #{n}" for n in args.add_blocked_by if f"#{n}" not in linked]
+    wrong += [f"still blocked by #{n}" for n in args.remove_blocked_by if f"#{n}" in linked]
     if args.close:
         if card["state"] != "CLOSED":
             wrong.append(f"still {card['state'].lower()}")
@@ -631,6 +673,10 @@ def main() -> int:
     claim.add_argument("--unassign", action="store_true")
     parser.add_argument("--add-label", action="append", default=[], metavar="needs:VALUE")
     parser.add_argument("--remove-label", action="append", default=[], metavar="needs:VALUE")
+    parser.add_argument("--add-blocked-by", action="append", type=int, default=[],
+                        metavar="OTHER")
+    parser.add_argument("--remove-blocked-by", action="append", type=int, default=[],
+                        metavar="OTHER")
     parser.add_argument("--comment", type=pathlib.Path, metavar="COMMENT_FILE")
     parser.add_argument("--close", type=pathlib.Path, metavar="COMMENT_FILE")
     parser.add_argument("--reason", choices=tuple(REASONS))
@@ -657,8 +703,16 @@ def main() -> int:
                 parser.error(f"{flag} takes a needs:* label, not {name or 'a blank'}")
     if both := {n.lower() for n in args.add_label} & {n.lower() for n in args.remove_label}:
         parser.error(f"{', '.join(sorted(both))} cannot be both added and removed")
+    args.add_blocked_by = list(dict.fromkeys(args.add_blocked_by))
+    args.remove_blocked_by = list(dict.fromkeys(args.remove_blocked_by))
+    if args.number in args.add_blocked_by + args.remove_blocked_by:
+        parser.error(f"#{args.number} cannot block itself")
+    if both := set(args.add_blocked_by) & set(args.remove_blocked_by):
+        parser.error(f"{', '.join(f'#{n}' for n in sorted(both))} cannot be both added and "
+                     "removed as a blocker")
     card_writes = bool(args.status or args.priority or args.work_model or args.work_effort
-                       or args.assign or args.unassign or args.add_label or args.remove_label)
+                       or args.assign or args.unassign or args.add_label or args.remove_label
+                       or args.add_blocked_by or args.remove_blocked_by)
     if args.comment:
         if args.close:
             parser.error("--comment never goes with --close, which posts its own")
@@ -707,8 +761,11 @@ def main() -> int:
                      if args.duplicate_of is not None else "")
         labels = "\n    ".join(LABEL.substitute(index=index, name=json.dumps(label))
                                for index, label in enumerate(args.add_label))
+        blockers = "\n    ".join(BLOCKER.substitute(index=index, number=number)
+                                 for index, number in enumerate(args.add_blocked_by))
         query = READ.substitute(owner=json.dumps(owner), name=json.dumps(name),
-                                number=args.number, duplicate=duplicate, labels=labels)
+                                number=args.number, duplicate=duplicate, labels=labels,
+                                blockers=blockers)
         if args.answer:
             token = ""
             data = json.loads(args.answer.read_text(encoding="utf-8"))
@@ -767,11 +824,34 @@ def main() -> int:
                     work[attr] = ""
                 else:
                     absent.append(f"a {field}")
+            # A link already there is left out, as a remove of one not there
+            # is: linked and unlinked name each, for the refusal.
+            have, block_ids, linked = found["ids"]["blockers"], [], []
+            for index, number in enumerate(args.add_blocked_by):
+                other = data["repo"].get(f"blocker{index}") or {}
+                if not other.get("id"):
+                    raise BoardError(f"no issue #{number} in {key} to block #{args.number}")
+                if f"#{number}" in have:
+                    linked.append(f"#{number}")
+                    continue
+                if other.get("state") != "OPEN":
+                    raise BoardError(f"#{number} is closed, so it blocks nothing: the queue "
+                                     "counts only an open blocker")
+                if any(node and node.get("id") == found["ids"]["issue"]
+                       for node in (other.get("blockedBy") or {}).get("nodes") or []):
+                    raise BoardError(f"#{number} is blocked by #{args.number}, so the link "
+                                     "would make a cycle that holds both")
+                block_ids.append(other["id"])
+            unblock_ids = [have[f"#{n}"] for n in args.remove_blocked_by if f"#{n}" in have]
+            unlinked = [f"#{n}" for n in args.remove_blocked_by if f"#{n}" not in have]
             write = mutation(found, args.status, args.reopen_when, args.priority, work,
-                             args.assign, args.unassign, add_ids, remove_ids)
+                             args.assign, args.unassign, add_ids, remove_ids, block_ids,
+                             unblock_ids)
             if write is None:
-                raise BoardError(f"#{args.number} carries none of "
-                                 f"{', '.join(absent)}, so nothing was written")
+                why = [f"carries none of {', '.join(absent)}"] if absent else []
+                why += [f"is not blocked by {', '.join(unlinked)}"] if unlinked else []
+                why += [f"is already blocked by {', '.join(linked)}"] if linked else []
+                raise BoardError(f"#{args.number} {' and '.join(why)}, so nothing was written")
             steps = [comment_step(found, comment)] if comment else []
             steps.append(("the write", write))
         if args.dry_run or args.answer:
@@ -808,6 +888,8 @@ def main() -> int:
                       f"Work effort {card['work_effort'] or 'blank'}")
         if args.close or args.add_label or args.remove_label:
             reads += f", labels {', '.join(card['needs']) or 'no needs:*'}"
+        if args.add_blocked_by or args.remove_blocked_by:
+            reads += f", blocked by {', '.join(card['blocked_by']) or 'nothing'}"
         if args.close:
             reads += f", {card['state'].lower()}"
         print(f"error: {why}; the card reads {reads}", file=sys.stderr)
@@ -838,6 +920,10 @@ def main() -> int:
     done += [f"{name} added" for name in args.add_label]
     done += [f"{name} removed" for name in before["needs"]
              if name.lower() in {label.lower() for label in args.remove_label}]
+    done += [f"blocked by #{n}" for n in args.add_blocked_by
+             if f"#{n}" not in before["blocked_by"]]
+    done += [f"no longer blocked by #{n}" for n in args.remove_blocked_by
+             if f"#{n}" in before["blocked_by"]]
     print(f"#{card['number']}: {commented + ', ' if comment else ''}wrote {', '.join(done)}",
           file=sys.stderr)
     return 0

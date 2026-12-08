@@ -56,7 +56,12 @@ gh api repos/<owner>/<repo>/issues/<n>/dependencies/blocked_by
    6 say: `Closes #<n>` on its own line of the finishing commit, and
    never `Closes #<parent>`.
 5. **Prepare**: `pre-commit run --from-ref origin/<default> --to-ref
-   HEAD`, then `review-code` on the range, or `prep.md`'s
+   HEAD`, then the same line with `--hook-stage pre-push`, whose
+   scanners read the commits where the first run's read an index equal
+   to `HEAD`, as [fast-forward-landing.md](fast-forward-landing.md)
+   says, and which the
+   container's push runs only where it installed the hooks; then
+   `review-code` on the range, or `prep.md`'s
    `/code-review` fallback without it, `intent: <S>/<n>.intent.md`
    after it: the proxy refuses the `gh issue view` an `intent: #<n>`
    runs, so save step 1's two reads there first, outside the repo, by

@@ -15,6 +15,12 @@
 # (`gitleaks git --pre-commit --staged`), which is empty in CI, so under
 # `run --all-files` it passes having scanned nothing. The step scans every
 # commit instead, so the checkout takes the full history (fetch-depth 0).
+# Its --log-opts are gitleaks' own default with --remerge-diff added, as
+# git log shows a merge no diff of its own: a secret a conflict's
+# resolution added, by GitHub's conflict editor too, was otherwise
+# unread. It needs git 2.36 or later, which the image has; under an older
+# git, gitleaks read no commit and passed, so the step checks git first
+# and fails there (2026-12-08).
 # The binary is the release the baseline's hook pins, v8.30.1, checked
 # against the SHA-256 its release's checksums file lists (read 2026-11-03).
 # Raise both together.
@@ -58,7 +64,9 @@ jobs:
               "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$tarball"
           printf '%s  %s\n' "$GITLEAKS_SHA256" "$RUNNER_TEMP/$tarball" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+          git log -n0 --remerge-diff HEAD   # git before 2.36 fails here, not silently in gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner \
+              --log-opts="--remerge-diff --full-history --all --diff-filter=tuxdb" .
       - name: Run every other hook on every file
         env:
           SKIP: gitleaks

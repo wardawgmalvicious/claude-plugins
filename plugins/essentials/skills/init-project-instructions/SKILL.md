@@ -1,6 +1,6 @@
 ---
 name: "init-project-instructions"
-description: "Writes or revises the current classic Claude Project's instructions, the claude.ai chat and Cowork kind that groups chats and knowledge files, from its existing instructions, files, and past chats; use whenever the user wants project instructions created, updated, audited, or regenerated. For a Project with a coordinator, which runs threads from claude.ai/code, use `init-coordinator-instructions` if it's available."
+description: "Writes or revises the current classic Claude Project's instructions, the kind that groups chats and knowledge files, from its existing instructions, files, and past chats; use whenever the user wants project instructions created, updated, audited, or regenerated. For a Project with a coordinator, which starts threads for its work, use `init-coordinator-instructions` if it's available."
 ---
 
 # Init Project Instructions

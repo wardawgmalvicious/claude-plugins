@@ -137,10 +137,25 @@ kept() {
     RC=1
 }
 
-# lookup <name>: the registry's answer in $got; fails when it did not read
+# lookup <name>: the registry's answer in $got; fails when it did not read.
+# A session that exits takes its file with it, and jq fails the whole read
+# over one gone since the glob, which held whichever row was being looked up
+# (2026-12-07). So such a file is dropped and the rest read again. One still
+# there that does not read stays a doubt.
 lookup() {
-    # With no file, jq would read stdin instead.
-    ((${#REGISTRY[@]} > 0)) || return 1
+    local file there
+    while :; do
+        # With no file, jq would read stdin instead.
+        ((${#REGISTRY[@]} > 0)) || return 1
+        got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$1" "$FILTER" "${REGISTRY[@]}" 2> /dev/null) && return 0
+        there=()
+        for file in "${REGISTRY[@]}"; do
+            [[ -e $file ]] && there+=("$file")
+        done
+        ((${#there[@]} < ${#REGISTRY[@]})) || break
+        REGISTRY=("${there[@]}")
+    done
+    # Nothing vanished: read once more with stderr shown, so a failure says why.
     got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$1" "$FILTER" "${REGISTRY[@]}")
 }
 

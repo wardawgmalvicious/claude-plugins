@@ -1,6 +1,6 @@
 {
   "name": "essentials",
-  "description": "Writes your claude.ai instructions: the personal Instructions for Claude block that loads in chat and Cowork, and a Claude Project's instructions.",
+  "description": "Writes your claude.ai instructions: the personal Instructions for Claude block that loads in every chat, a classic Project's instructions, and the standing context of a Project with a coordinator.",
   "author": {
     "name": "wardawgmalvicious"
   }

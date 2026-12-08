@@ -17,7 +17,24 @@ the commands say. The head, before the review:
 claude agents --json | bash "<scripts>/landing-clear.sh" '<session-id>' worktree-<slug>; echo "exit=$?"   # 0 or 3: go on; anything else: stop; a lead waits out 1
 git -C .claude/worktrees/<slug> rebase <default>                # auto mode may refuse it as [Git Destructive]: the user's word lets it run
 (cd .claude/worktrees/<slug> && pre-commit run --from-ref <default> --to-ref HEAD)     # no hook runs on a rebase or a fast-forward; keep the subshell
+(cd .claude/worktrees/<slug> && pre-commit run --hook-stage pre-push --from-ref <default> --to-ref HEAD)   # the scans of the commits: the line above's read the index, equal to HEAD here
 ```
+
+**Both `pre-commit` lines, never one.** The stage-less run lints the
+files the range changed, but its commit scanners, gitleaks' `--staged`
+and `identity-guard --git-hook pre-commit`, read the staged index, which
+equals `HEAD` once the work is committed, and pass having read nothing
+(a scratch clone with a token committed, 2026-12-07).
+`--hook-stage pre-push` runs the push-stage entries, which read the
+commits, the rebase's conflict resolutions among them. Under
+`default_stages: [pre-commit]` it runs no file hook, and where no entry
+names `pre-push` it runs nothing, exit 0; with no `default_stages`, each
+hook lacking a `stages:` key runs there again (pre-commit 4.7.0,
+2026-12-07).
+`audit-repo`'s baseline entries read every unpushed local branch, as a
+push would, so a
+failure naming a commit outside `<default>..worktree-<slug>` is another
+branch's: name it for the user, whose push it would refuse too.
 
 The review, the caller's own `review-code` call, however small the range:
 

@@ -4,7 +4,8 @@ Read from `SKILL.md` step 1 when a check there fails, or when the user
 asks what an admin must do before the calls work. **Every step here is
 an admin's, by hand or by their own call**: the skill hands over the
 step and its page, and runs none of them. Every line is from the Learn
-page it links, read 2026-12-06; none was done in a tenant.
+page it links, read 2026-12-06 unless a line gives another date, bar
+those marked observed, from one tenant on 2026-12-08.
 
 ## Two sign-ins, three grants
 
@@ -39,11 +40,15 @@ Content-Type: application/json
 {"appId": "03b07b79-c5bc-4b5e-9bfa-13acf4a99998"}
 ```
 
-- **Whether the admin center adds it was not established.** Its
-  permissions page grants permissions and roles "to the service
-  principal" and does not say it creates one
+- **Added, it is named "Unified Tenant Configuration Management"**, not
+  the name Learn gives it, so find it by its application ID (observed 2026-12-08, az 2.90.0).
+- **Whether the admin center adds it is still open.** Its permissions
+  page grants permissions and roles "to the service principal" and does
+  not say it creates one
   ([service permissions](https://learn.microsoft.com/entra/id-governance/tenant-governance/how-to-set-up-permissions-tenant-monitoring)).
-  An admin who opens that page and finds it working has the answer.
+  With the principal missing, the page loaded, listing no permissions,
+  with **Add permissions** enabled and no warning or offer to add the
+  principal; what Add permissions would do was not tried (observed 2026-12-08).
 - Learn's PowerShell route connects with `Application.ReadWrite.All`
   and `AppRoleAssignment.ReadWrite.All`, which is the size of the
   admin's sign-in this takes.
@@ -53,7 +58,16 @@ Content-Type: application/json
 **In the admin center**: sign in to the Microsoft Entra admin center
 "as at least a Privileged Role Administrator", then **Tenant
 Governance** > **Configuration management permissions** (service
-permissions).
+permissions). Microsoft Graph application permissions take that role:
+a Cloud Application Administrator can consent to any other permission,
+but not those
+([built-in roles](https://learn.microsoft.com/entra/identity/role-based-access-control/permissions-reference#cloud-application-administrator),
+read 2026-12-08). The page loads for a Cloud Application Administrator
+too; whether one can grant there was not tried (observed 2026-12-08).
+Its third tab, **Delegated permissions**, serves configuration
+deployments, which act as the signed-in admin: a snapshot or a
+`monitorOnly` monitor needs only the two the table names (service permissions, read
+2026-12-08).
 
 | Workload | Resource types | Grant | Where |
 | --- | --- | --- | --- |
@@ -95,8 +109,23 @@ application ids.
 
 Both `ConfigurationMonitoring` permissions need an admin's consent
 ([permissions reference](https://learn.microsoft.com/graph/permissions-reference)),
-for a signed-in user's app or for an app on its own.
+for a signed-in user's app or for an app on its own. A Cloud
+Application Administrator can consent to the delegated one, and the
+application one takes a Privileged Role Administrator
+([grant admin consent](https://learn.microsoft.com/entra/identity/enterprise-apps/grant-admin-consent),
+read 2026-12-08).
 
+- **Never the Azure CLI's app.** It is a Microsoft first-party app, and
+  a first-party client asking a first-party resource for a scope it was
+  not preauthorized for gets `AADSTS65002`: such an app "must get
+  approval from the API owner before requesting tokens for that API",
+  and a caller "must move to another app ID they register"
+  ([error codes](https://learn.microsoft.com/entra/identity-platform/reference-error-codes#aadsts-error-codes),
+  read 2026-12-08). A grant in the tenant changes nothing: a `Principal`
+  grant of `ConfigurationMonitoring.ReadWrite.All` to its principal
+  returned `201`, and `az account get-access-token --scope https://graph.microsoft.com/ConfigurationMonitoring.ReadWrite.All`
+  still failed with `AADSTS65002` (observed 2026-12-08, az 2.90.0).
+  Remove such a grant.
 - **A scheduled job calls as an app**: a registration or managed
   identity the admin granted `ConfigurationMonitoring.ReadWrite.All`
   as an application permission, signed in to `az` without a secret
