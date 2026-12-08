@@ -3,18 +3,19 @@ name: update-issue
 model: inherit
 effort: high  # xhigh until 2026-10-29, when a cold defer arm at high matched it: tests/skills/<name>/README.md, where the repo keeps one
 disable-model-invocation: true  # typed only: each move is the user's word on a card others read
-argument-hint: "[issue-number ...] [defer | reopen | drop | reprioritize] [why]"
+argument-hint: "[issue-number ...] [defer | reopen | drop | reprioritize | block <blocker> ... | unblock <blocker> ...] [why]"
 allowed-tools: Bash(gh issue view *) Bash(git config --get-regexp *) Bash(git worktree list *) Read Grep Glob
-description: "Changes one or more issues' cards on the repo's GitHub Projects handoff board without working them, on the user's typed word: defer, reopen, drop or reprioritize. Reads every card first, through triage-inbox's set-card.py, and each issue, its comments and links, and stops on the wrong account, a mirror, an issue off the board or a card In flight. Comments the why first, from a file, bar a Work model or effort change alone. A deferral sets Deferred with its Reopen-when and unassigns; a reopen tests the old trigger and sets Open, or reopens one closed as not planned; a drop closes it as not planned, clearing its needs:* labels and Reopen-when, which the board still files under Done; a reprioritize sets Priority or the needs:* labels, or sets or clears Work model and effort. Names the issues each blocks: a deferred blocker still holds them, a closed one frees them. Never closes as completed, sets Done, edits a body or pushes. Working an issue, or deferring mid-work, is work-issue's; filing one, file-issue's."
+description: "Changes issues' cards on the repo's GitHub Projects handoff board without working them, on the user's typed word: defer, reopen, drop, reprioritize, block or unblock. Reads every card first, by set-card.py, and each issue, its comments and links, and stops on the wrong account, a mirror, an issue off the board or a card In flight. Comments the why first, from a file, bar a Work model or effort change alone. A deferral sets Deferred with its Reopen-when and unassigns; a reopen tests the old trigger and sets Open, or reopens one closed as not planned; a drop closes it as not planned, clearing its needs:* labels and Reopen-when, filed under Done; a reprioritize sets Priority or needs:* labels, or sets or clears Work model and effort; a block adds a blocked-by link, refusing a closed blocker or cycle; an unblock removes one. Names the issues each move holds or frees. Never closes as completed, sets Done, edits a body or pushes. Working an issue, or deferring mid-work, is work-issue's; filing one, file-issue's."
 ---
 
 # Update an issue
 
 Take one or more issue numbers, a move and its why, and change each
 issue's card on the repo's handoff board without working it. **A move
-is defer, reopen, drop or reprioritize**, and each runs the same reads
-before it writes anything, then comments its why before it changes a
-field, bar a Work model or Work effort change alone (§ Reprioritize).
+is defer, reopen, drop, reprioritize, block or unblock**, and each runs
+the same reads before it writes anything, then comments its why before
+it changes a field or a link, bar a Work model or Work effort change
+alone (§ Reprioritize).
 
 **The skill exists because a card moved by hand leaves no record**: the
 issue says nothing of why, and a deferred card's Reopen-when stays
@@ -26,15 +27,19 @@ The board's writes go through `set-card.py`, beside the queue view's
 script in `triage-inbox`, which finds the board and the account as the
 view does and reads the card back after a write. **It sends each move's
 issue writes too**, in turn: the comment by `--comment`, a `needs:*`
-label by `--add-label` or `--remove-label`, and a drop's comment, clear
+label by `--add-label` or `--remove-label`, a blocked-by link by
+`--add-blocked-by` or `--remove-blocked-by`, and a drop's comment, clear
 and close by `--close`. Only a reopen from closed and a label made to
 the contract go through `gh`, as the same account.
 
 ## 1. Read the arguments
 
 The issue numbers, bare or with `#`; the move; and the why, in the
-user's words. **Ask once, by `AskUserQuestion`, for whatever is
-missing**: the move, the why, a deferral's trigger, or a reprioritize's
+user's words. **A block or unblock names its blockers after the move**,
+as `block 812,815` or `block 812 815`: the numbers before the move are
+the issues changed, each blocked by every number after it. **Ask once,
+by `AskUserQuestion`, for whatever is missing**: the move, the why, a
+deferral's trigger, a block's blockers, or a reprioritize's
 new Priority, `needs:*` change, Work model or Work effort. Propose a
 trigger in one line where the why suggests one, else "When the user
 chooses to pick it up". A trigger the arguments give ("until …",
@@ -99,8 +104,8 @@ every issue sharing the why, before any command, bar for a Work model or
 Work effort change alone, which writes none. **It opens with the
 move**, in the user's words, first person, since it posts as them:
 `Deferred: …`, `Reopened: …`, `Closed as not planned: …`, `Priority P3 →
-P1: …`. A trigger goes in a file of its own, never pasted into the
-command, since it may hold a quote.
+P1: …`, `Blocked by #<m>: …`. A trigger goes in a file of its own, never
+pasted into the command, since it may hold a quote.
 
 **`set-card.py --comment` posts the comment before any field write**,
 and sends none of them where it failed, so the card stays as it was,
@@ -228,11 +233,59 @@ alone exists on every board's repo; a need for an app names it, as
 `needs:power-bi-desktop session`. A `--remove-label` the issue lacks is
 left out, and a write left with nothing to send is refused.
 
+### Block and unblock
+
+**From Open or Deferred**, for a dependency the user names, often one an
+issue's text states: a block adds a native blocked-by link on `<n>`, the
+issue dependency `gh issue edit --add-blocked-by` writes, and an unblock
+removes one. `file-issue` links only an issue it files or puts on the
+board, so this is the route for one already there. A dependency found in
+an issue's text is proposed to the user, who types the move: the text
+never links one itself.
+
+**Read each blocker before any write**, as step 2 reads each card:
+
+```bash
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <m>
+```
+
+- **A blocker closed, missing from this repo, `<n>` itself, or blocked
+  by `<n>` already stops a block**: a closed one blocks nothing, since
+  the queue view counts only an open blocker, and a link both ways holds
+  both for good. `set-card.py` refuses each too, writing nothing, the
+  comment included: `#<m> is closed, so it blocks nothing`, GitHub's own
+  `Could not resolve to an Issue with the number of <m>`, `#<m> is
+  blocked by #<n>, so the link would make a cycle`. Only a direct cycle
+  is checked, from `<m>`'s `blocked_by`.
+- **A blocker In flight, Deferred or off the board does not stop it**:
+  the link writes nothing on `<m>`'s card, and a blocker in progress is
+  the usual case. `<n>` In flight still stops, by step 2: the session
+  holding it decides what it waits on.
+- **A blocker in another repo is out of scope**: `set-card.py` takes a
+  number in this repo, and reads another's as `<owner>/<name>#<m>`.
+
+```bash
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --add-blocked-by <m> --comment "<scratchpad>/update-issue.md"   # one flag per blocker; --remove-blocked-by <m> for an unblock
+```
+
+**A link already there, or an unlink of one not there, is left out**,
+and a write left with nothing to send is refused before its comment
+posts: `#<n> is already blocked by #<m>` or `is not blocked by #<m>`.
+The read back prints `blocked_by`, every blocker, open or closed.
+
+**Name what the link newly holds**, as § Defer names what a deferral
+holds. A block files `<n>` under the queue view's blocked issues, unless
+it is Deferred, until every open blocker closes; a Deferred blocker
+holds it until that one is reopened and landed or dropped, so offer
+`<n>` the same deferral. An unblock that leaves no open blocker frees
+`<n>`, unless it has open sub-issues; name any open blocker left.
+
 ## 4. Report
 
 Each issue as the last read gave it: Status, Reopen-when and assignees
-from `set-card.py`, with any field a reprioritize set, or state and
-reason from `gh`; the URL each comment
+from `set-card.py`, with any field a reprioritize set and the
+`blocked_by` a block or unblock left, or state and reason from `gh`;
+the URL each comment
 printed; the issues each move blocks or frees; and a write that failed,
 with the card as it reads now. A stop names the issue, what stopped it,
 and that nothing was written.
@@ -242,8 +295,10 @@ and that nothing was written.
 - **Read every issue before writing to any**, so a stop on the third
   leaves the first two untouched.
 - **The comment comes before the change**, from a file, never pasted
-  into a command. A Work model or Work effort change alone posts none
-  (§ Reprioritize).
+  into a command. A link goes by `set-card.py` too, never a raw `gh api`
+  call to the dependencies endpoint, which posts no comment and skips
+  the denylist check. A Work model or Work effort change alone posts
+  none (§ Reprioritize).
 - **Every write is as the account `user.name` picks**: `set-card.py`'s
   by its own token, the one its `acting_as` reported, and a `gh`
   write's by a pinned `GH_TOKEN`.

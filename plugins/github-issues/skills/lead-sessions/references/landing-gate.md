@@ -115,8 +115,41 @@ commit without one, so a deferral that passed `commit-changes` has it.
 ## The stop
 
 ```powershell
-cd '<main checkout>' && claude --resume <session_id>
+cd '<main checkout>' && claude --resume <session_id> --model <m> --effort <e> (Get-Content -Raw '<S>/<stem>.gate-stop')
 ```
+
+**The prompt names the stop**, by [`worker-prompt.md`](worker-prompt.md)
+§ "A stop", and resumes the session with it as its first turn
+(cli-reference's `claude -r "<session>" "query"`, read 2026-12-08).
+Write it filled to `$S/<stem>.gate-stop`; with a denial, to
+`$S/<stem>.gate-stop.in`, its `<denials>` line left for this to fill
+from the JSON:
+
+```bash
+jq -b -j --rawfile t "$S/<stem>.gate-stop.in" '. as $j | $t | sub("<denials>"; [$j.permission_denials[] | "\(.tool_name): \(.tool_input.command // .tool_input.file_path // (.tool_input | tostring))"] | join("\n"))' "$J" > "$S/<stem>.gate-stop"; echo "exit=$?"
+```
+
+**A denial is filled, never retyped**: an `awk -v` fill turned `\|`
+into `|`, as `-v` reads escapes, where this kept a `\|`, quotes, a
+heredoc's lines and an Edit's backslashed path byte for byte, and
+PowerShell 7.7 passed the filled file to `claude.exe` as one argument
+that its transcript recorded identical (observed 2026-12-08, 2.1.339).
+**`--model` and `--effort` are the launch's**, where it passed them,
+since a resume keeps neither, as [the landing queue](#the-landing-queue)
+says of a bounce's. `(Get-Content
+-Raw …)` is PowerShell's; Bash takes `"$(cat '<S>/<stem>.gate-stop')"`.
+**A run stopped by a changed main checkout prints the line without
+the prompt**: that run lands nothing more, so no branch goes back to
+its lead.
+
+**A stopped worker that hands back is answered as a `work-issue`
+session, from its `land-ready` on**: every reply, `landed` and a bounce
+alike, goes by `SendMessage` to the message's `from`, never a background
+`--resume`, which would run a second process on the session the user
+has open, and its worktree is swept by the background wait in [the
+landing queue](#the-landing-queue), as a `work-issue` session's is,
+since it has not exited. A lead answered two hand-backs so, each
+`landed` by `SendMessage` (observed 2026-12-08, 2.1.339).
 
 Interactive, from the main checkout, which the line names as the lead's
 own directory, absolute, since the user runs what is printed: the session
@@ -182,6 +215,39 @@ the removal. There `<slug>` is this file's `<stem>`, and `<before>` is
 preflight's `HEAD`. The coordinator runs it as `SKILL.md` step 6 says,
 removing a brief file's worktree only with the brief gone from `main`.
 
+**The coordinator checks its parts before it writes the head's
+prompt**, by its own command, never in the head's run, since what it
+finds decides what that prompt holds; on the pull request route, before
+`pull-request-landing.md`'s pass. Where the plugin loads in place from a
+checkout, a commit to a part reaches the files at once, and a copy read
+hours earlier lands by the old text: three landings ran one `pre-commit`
+line after `fast-forward-landing.md` gained "Both `pre-commit` lines,
+never one" (reported: a lead in another repo, 2026-12-07). The check
+reads the hashes `SKILL.md` step 1 took, so a landing pays for one
+command, not a re-read of both landing parts:
+
+```bash
+sha1sum -c --quiet "$S/parts.sha1"   # nothing, exit 0: each part as hashed; exit 1 with "<part>: FAILED", or "FAILED open or read" for one gone: changed since
+```
+
+**Where it prints a line, run step 1's `sha1sum` line again, then Read
+in full each part named there that this session has read**, `SKILL.md`
+first, as after a compaction, and write the head's prompt from them:
+hashed first, a change made during the reads shows at the next check. A
+part this session has not read needs nothing, as its first Read is
+current, and one gone was moved or removed, so `SKILL.md`, read again,
+names what replaced it. The check printed as its comment says for a
+changed part, a gone one and a path holding a space (observed
+2026-12-08, GNU coreutils 8.32 in Git Bash).
+
+**A hash, not `git log --since` on the plugin's folder**: a plugin
+installed from a catalog lives in a cache folder that is no checkout;
+an edit not yet committed in a checkout loaded in place is live with no
+commit to date it; and `--since` reads committer dates, which a rebase
+sets and a fast-forward keeps, so a commit landed after the Read can
+date from before it: one dated 20:22:14 reached `main` at 20:32:02, by
+its reflog (observed 2026-12-08, git 2.55.0).
+
 **Its head and tail go to the `command-runner` agent**, as that section
 says, with the coordinator's changes. **The head starts at the
 rebase**, since the wait below has just run the clear. **The tail is
@@ -193,7 +259,10 @@ sweeps that worktree once the session closes, and the `landed` reply
 follows the report. **For a worker of this session's**, the mechanical
 commands its `OWED:` line names follow `<deploy-check>`, and the sweep's
 lines below, the lock line first, stand in place of the three removal
-lines, unless the brief file is still on `main`, whose worktree stays.
+lines, unless the brief file is still on `main`, whose worktree stays,
+or the worker handed back after a stop, whose worktree the wait below
+sweeps as a `work-issue` session's ([the stop](#the-stop)): its tail
+drops the three removal lines and takes no sweep.
 The lock line does in the run what `SKILL.md` step 6 item 3 says, and
 a lock stops only the removal, so it waits until then. A held clear, a
 held lock, a placement exit of 123, a conflict or a failed hook comes
@@ -318,7 +387,9 @@ A `work-issue` session's reply goes by `SendMessage` to the `from` of
 its `land-ready` message, or, with that gone from this session's
 context, to the row `claude agents --json` lists with `$W` as its
 `cwd`. A worker of this session's is resumed by the `session_id` in its
-result, in the background, its new result written to files of its own
+result, in the background, bar one that handed back after a stop, which
+is answered as a `work-issue` session ([the stop](#the-stop)), its new
+result written to files of its own
 and gated again, `J` the resume's JSON:
 
 ```bash

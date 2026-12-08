@@ -39,7 +39,7 @@ section of § 3.
 | Argument | Prints, after Findings |
 | --- | --- |
 | none | every section of § 3 |
-| `board` | each brief and board issue in its group: ready ones and issues off the board under Do now, Needs you, Needs `<need>`, and Waiting's blocked, in-flight and deferred ones |
+| `board` | each brief and board issue in its group: ready ones, issues off the board and the regroup cues under Do now, Needs you, Needs `<need>`, and Waiting's blocked, in-flight and deferred ones |
 | `test` | each item naming a stale skill: a pair under its brief's group, a retest under Waiting by § 2 rule 2, a stale skill alone under Do now |
 | `source`, or its alias `audit` | Drift sources, each with the issues waiting on its next audit |
 | `mine` | Mine: the board issues assigned to the acting login, in whatever group they sit, and this repo's pull requests requesting its review |
@@ -121,8 +121,13 @@ git worktree list --porcelain
 - **Print `repos[0].counts`, never a tally of your own.** It holds
   `briefs`, `groups` (one count per group, zero included), `needs` (the
   `needs something else` briefs by their heading), `in_flight`,
-  `off_board`, `notes` and `findings`. A count read off the rows came
+  `off_board`, `notes`, `findings` and `standalone`, the board issues
+  `group-issues` would group. A count read off the rows came
   out 48 and 49 against the script's 50 deferred (2026-11-02).
+- **`repos[0].regroup` is the script's cues to regroup**, empty when
+  none holds: it prints an entry only past its own floor, so print
+  every entry and judge none. `kind` `standalone` carries `count`, and
+  `kind` `parent` carries `path`, `open`, `triggers` and `places`.
 
 Then call `ListAgents`, and for **every** row not this session, however
 clean the tree looks, run `land-branch`'s script from the copy this
@@ -293,6 +298,12 @@ argument hides it, or when § 1 dropped its source:
      peer's when step 1 found one in this tree. With the tree clean, a
      peer prints on its own line under the heading instead (§ 6), since
      a landing from this tree may wait on it.
+   - A regroup cue, last, one line per `repos[0].regroup` entry: a
+     `standalone` one `<count> standalone issues`, `group-issues` with
+     no argument; a `parent` one `<path>: <open> open sub-issues across
+     <triggers> triggers`, adding `, <places> places` where `places` is
+     not 0, `group-issues` on the path's number. The user types it,
+     since it only runs typed.
 3. **Needs you**: briefs whose group is `needs you`, each with its
    path. A decision is the user's, so name it and leave it
    there.
@@ -349,6 +360,9 @@ Close with at most three items to start with, taken in this order:
    the issue number, or a brief file's filename; an item outside it
    keeps the order of its own list: `repos[0].off_board`, the stale
    rows, `gh pr list`
+
+**A regroup cue is never picked**: it tidies the board, and moves no
+work forward.
 
 **With an argument, pick only from what its report printed**, in the
 same order. `source` ranks its sources by the issues waiting on each,
@@ -417,6 +431,8 @@ Peers in this tree: <name>, ….
 **Do now**
 - P1 `<stem>.md` and skill `<stem>`, untested: `<test-skill> <stem>`
 - <n> stale since <sha> <subject> (<name> <verdict>, …): `<test-skill> <name>` each
+- <count> standalone issues: `/github-issues:group-issues`
+- #<n>: <open> open sub-issues across <triggers> triggers: `/github-issues:group-issues <n>`
 
 **Drift sources**
 - <id>: <date>, <n> days ago, <k> issues waiting: `<audit-source-drift> --sources <id>`

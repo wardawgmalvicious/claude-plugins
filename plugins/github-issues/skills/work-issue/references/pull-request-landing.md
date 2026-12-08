@@ -61,6 +61,7 @@ landing"](#a-leads-landing). `<type>/<slug>` is `<branch>`:
 git fetch origin
 git -C .claude/worktrees/<slug> rebase origin/<default>          # the first push only; never once a pull request is open
 (cd .claude/worktrees/<slug> && pre-commit run --from-ref origin/<default> --to-ref HEAD)
+(cd .claude/worktrees/<slug> && pre-commit run --hook-stage pre-push --from-ref origin/<default> --to-ref HEAD)   # the scans of the commits, as fast-forward-landing.md's head says why; the push runs them again only where the clone installed pre-push
 git range-diff <base>..<tip> origin/<default>..worktree-<slug>   # a prepped branch: = was reviewed; review-code reads each ! patch and any new one, intent: #<n>
 git diff --stat origin/<default>...worktree-<slug>               # no prep: a language review-code's description names, Markdown among them: invoke it on this range, intent: #<n>
 git branch -m worktree-<slug> <branch>                           # a commit type, as user-scope CLAUDE.md § "Branch naming" has it

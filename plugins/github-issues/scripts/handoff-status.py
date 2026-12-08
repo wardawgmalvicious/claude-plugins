@@ -160,7 +160,17 @@ Each repo's counts tallies what the rest prints, so no reader counts rows by
 hand and miscounts them (2026-11-02, 48 and 49 against 50): briefs, groups
 (one count per GROUPS entry, zero included), needs (the "needs something
 else" briefs by the heading the tables print them under), in_flight, off_board,
-notes and findings.
+notes, findings and standalone: the board issues group-issues would group,
+those with no parent, no sub-issue open or closed, and no In flight card,
+which it leaves alone.
+Each repo's regroup lists the cues to type group-issues, one entry a line,
+empty when none holds: {"kind": "standalone", "count"} where standalone
+reaches STANDALONE_CUE, and {"kind": "parent", "path", "open", "triggers",
+"places"} for a parent whose open sub-issues reach BROAD_OPEN and spread over
+BROAD_TRIGGERS distinct Reopen-when values or BROAD_PLACES distinct needs
+other than the user's, the signals group-issues groups by. open is GitHub's
+count; triggers and places read the sub-issues the board lists. A cue runs
+nothing: group-issues stays typed only.
 
 --no-board reads files alone; --board-answer FILE, for tests, reads each
 repo's GitHub answer from a JSON object keyed `owner/name` instead, a node
@@ -240,6 +250,16 @@ PLATFORM = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # A plain YAML scalar may not open with an indicator, nor hold ": " or " #".
 YAML_INDICATORS = tuple("`@&*!|>%{}[],#?'\"")
 GROUPS = ("ready", "needs you", "needs something else", "blocked", "deferred")
+# When a regroup cue prints: the inbox note behind it suggested 5 standalone
+# issues (2026-12-07); a parent's floor is set against two boards, the note's
+# over-broad parent at 9 open across four subjects and this repo's on
+# 2026-12-08, whose broadest held 8 open across 4 triggers and whose
+# tracking parents of 7, each sub-issue keeping its own trigger, stay quiet
+# below the floor. A retest of report-backlog moves them.
+STANDALONE_CUE = 5
+BROAD_OPEN = 8
+BROAD_TRIGGERS = 4
+BROAD_PLACES = 3
 # Claude Code locks the worktree a session holds as
 # "claude session <name> (pid <n>)" (the prune-branches skill).
 LOCK_PID = re.compile(r"\(pid (\d+)\)")
@@ -1332,6 +1352,33 @@ def print_report(report: RepoReport, today: dt.date) -> None:
     print()
 
 
+def standalone(report: RepoReport) -> list[Issue]:
+    """The board issues group-issues would group: no parent, no sub-issue, not In flight."""
+    return [i for i in report.issues
+            if not i.parent and not i.sub_total and not i.claim(report)]
+
+
+def regroup_cues(report: RepoReport) -> list[dict]:
+    """The lines that cue the user to type group-issues, standalone first, then by parent.
+
+    A parent's triggers and places are counted among the sub-issues the board
+    lists, a Reopen-when compared with its case and spacing folded, and a need
+    other than the user's, who is no place a session can go to.
+    """
+    cues: list[dict] = []
+    if (count := len(standalone(report))) >= STANDALONE_CUE:
+        cues.append({"kind": "standalone", "count": count})
+    for parent in sorted((i for i in report.issues if i.open_subs), key=lambda i: i.number):
+        children = [i for i in report.issues if i.parent == parent.name]
+        triggers = {" ".join(i.get("reopen-when").split()).casefold() for i in children} - {""}
+        places = {need for i in children for need in i.items("needs")} - {"user"}
+        if parent.open_subs >= BROAD_OPEN and (len(triggers) >= BROAD_TRIGGERS
+                                               or len(places) >= BROAD_PLACES):
+            cues.append({"kind": "parent", "path": parent.name, "open": parent.open_subs,
+                         "triggers": len(triggers), "places": len(places)})
+    return cues
+
+
 def report_json(report: RepoReport, today: dt.date) -> dict:
     """One repo's view as plain data: what print_report prints, unformatted."""
     repo = report.repo
@@ -1397,12 +1444,14 @@ def report_json(report: RepoReport, today: dt.date) -> dict:
         "off_board": len(report.off_board),
         "notes": len(report.notes),
         "findings": len(findings),
+        "standalone": len(standalone(report)),
     }
     return {
         "name": report.name,
         "path": repo.as_posix(),
         "board": board,
         "counts": counts,
+        "regroup": regroup_cues(report),
         "briefs": [entry(item) for item in queued],
         "off_board": [{"path": f"#{issue.number}", "title": issue.title, "url": issue.url}
                       for issue in report.off_board],
