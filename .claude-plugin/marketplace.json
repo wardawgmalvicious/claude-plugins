@@ -142,6 +142,17 @@
       "skills": [
         "./skills/public-api"
       ]
+    },
+    {
+      "name": "entra",
+      "source": "./plugins/entra",
+      "category": "development",
+      "skills": [
+        "./skills/groups",
+        "./skills/org-data",
+        "./skills/tenant-config",
+        "./skills/user-lifecycle"
+      ]
     }
   ]
 }
