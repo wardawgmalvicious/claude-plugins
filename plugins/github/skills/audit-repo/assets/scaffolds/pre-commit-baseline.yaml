@@ -3,7 +3,7 @@
 # delete-and-recreate that recreate-repo walks through.
 #
 # Three git hooks, not one: identity-guard gates the commit, its message
-# and the push. pre-commit installs only the types named here, writing no
+# and the push, and gitleaks the commit and the push. pre-commit installs only the types named here, writing no
 # hook for a stage it does not list and saying nothing, so every stage the
 # hooks use is named. default_stages keeps any hook without a stages: key on
 # pre-commit alone.
@@ -22,6 +22,36 @@ repos:
     hooks:
       - id: gitleaks
         name: Scan staged changes for secrets (gitleaks)
+      # The hook above reads the staged diff alone, so a secret no commit
+      # hook saw, in a rebase's resolution or a commit made with hooks off,
+      # a merge's resolution among them, reaches the push. This one reads
+      # the commits at the push: every one on a local branch, a tag or HEAD
+      # that the push's remote lacks, an over-read as identity-guard-push's
+      # below, since pre-commit hands a pre-push hook the first pushed ref
+      # alone. The remote is
+      # PRE_COMMIT_REMOTE_NAME where `git remote` lists it, never every
+      # remote's refs, which let a commit another remote holds go to this
+      # one unread; with no such name, as in a landing's `pre-commit run
+      # --hook-stage pre-push`, it is every remote's. A plain `pre-commit
+      # run` never runs it. --ignore-missing, since with an orphan branch
+      # checked out the unborn HEAD failed the log, and gitleaks read no
+      # commit and passed, a token on another branch unread (2026-12-07).
+      # --remerge-diff, since git log shows a merge no diff of its own, so
+      # a token a conflict's resolution added went unread; it shows what
+      # the resolution changed over git's own merge. A git before 2.36
+      # fails on it, and gitleaks then read no commit and passed, so there
+      # the probe falls back to -m, each merge against each parent, which
+      # re-reads what the merged branch brought (2026-12-08).
+      # always_run, since a range whose later commit deletes the file a
+      # secret went into passes no filename, and the hook would skip. bash
+      # as identity-guard's below, with the same caveat for a hand run.
+      - id: gitleaks
+        alias: gitleaks-push
+        name: Scan unpushed commits for secrets (gitleaks)
+        entry: bash -c 'n=--remotes; r=${PRE_COMMIT_REMOTE_NAME:-}; [ -n "$r" ] && git remote | grep -qxF -- "$r" && n="--remotes=$r"; m=--remerge-diff; git log -n0 $m --ignore-missing HEAD 2>/dev/null || m=-m; exec gitleaks git --redact --verbose --log-opts="$m --ignore-missing --branches --tags HEAD --not $n"' gitleaks-push
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
 
   # identity-guard is the user's Claude Code hook, in the hooks/ folder of
   # the Claude Code config folder unless IDENTITY_GUARD names another copy,

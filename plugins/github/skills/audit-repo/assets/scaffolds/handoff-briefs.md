@@ -42,7 +42,9 @@ a quote or backtick, or holding a colon before a space or `#` after one.
 - **A brief's worktree lands from the main checkout, with no push**:
   rebase its branch on the default branch, `<default>`, lint what it
   changed with `pre-commit run --from-ref <default> --to-ref HEAD` in
-  the worktree, `git merge --ff-only` the branch from the main checkout,
+  the worktree, then scan its commits by the same line with
+  `--hook-stage pre-push`, since the first run's scanners read only the
+  index, `git merge --ff-only` the branch from the main checkout,
   then remove the worktree and delete its branch. The user pushes.
   `lead-sessions` lands by this line, and stops in a repo that has none.
 - **Landing deletes the brief** in the commit that finishes its work:
