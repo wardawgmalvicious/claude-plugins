@@ -1,6 +1,6 @@
 {
   "name": "github",
-  "description": "GitHub repository administration for Claude Code: audit a repo's settings, rulesets and community files against a policy and scaffold what it lacks, set up a Projects board for its issues, and recreate a repo after a leak was pushed.",
+  "description": "GitHub repository administration for Claude Code: audit a repo's settings, rulesets and community files against a policy and scaffold what it lacks, set up a Projects board for its issues, set up the OIDC identity and deployment environments a GitHub Actions deploy job signs in to Azure with, and recreate a repo after a leak was pushed.",
   "author": {
     "name": "wardawgmalvicious",
     "url": "https://github.com/wardawgmalvicious"
