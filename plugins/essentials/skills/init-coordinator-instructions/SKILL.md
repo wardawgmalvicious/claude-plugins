@@ -186,8 +186,8 @@ Evidence rules:
 If gaps would materially change the result, ask up to 3 numbered
 questions, then stop and wait. Prioritize: what the project is for,
 where the work happens, how a thread checks its work, what needs the
-user's go-ahead, and what a thread does when something it needs is
-missing. Never ask what the context already answers. A project with no
+user's go-ahead, what a thread does when something it needs is
+missing, and how the coordinator runs threads (Step 4). Never ask what the context already answers. A project with no
 instructions, no memory, no files, and no threads always needs
 questions. Otherwise skip this step.
 
@@ -202,6 +202,16 @@ Structure the instructions:
   something it needs is missing; and what needs the user's go-ahead
   first. Add Scope, Decision Priorities, Deliverable Standards,
   Terminology, or Boundaries only where they change behavior.
+- Then how the coordinator runs the project, which the instructions
+  reach too, from what the user said or answered: whether it proposes
+  threads or starts them, how many run at once and when a follow-up
+  reuses one, when to answer in the conversation instead, when it posts
+  updates and opens pull requests, what it may settle alone, and what it
+  saves to memory. Claude keeps such preferences in memory, "not
+  enforced settings", so write here one the user wants worded exactly
+  and applied from the start (claude-projects page, read 2026-12-07).
+  Models and effort are Project settings > General's; write only an
+  exception, such as a smaller model for one kind of task.
 - Final line: `Last revised: YYYY-MM-DD` with today's date, for
   incremental reruns.
 
