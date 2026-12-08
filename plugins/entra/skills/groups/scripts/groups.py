@@ -25,7 +25,8 @@ is a folder of a repo, one JSON file per group:
       "rule": "user.department -eq \\"Finance\\"",
       "priority": "standard",          only with a memberOf or Transitive Reports To rule
       "processing": "on",              on | paused; on where left out
-      "visibility": "private",         microsoft365 only: private | public; private where left out
+      "visibility": "private",         microsoft365 only: private | public; private where left out,
+                                       and a problem where left out against a Public group
       "owners": ["<a user's object id>"],
       "notes": "anything for the reader; never sent"
     }
@@ -103,7 +104,8 @@ SELECT = ("id,displayName,description,mailNickname,mailEnabled,securityEnabled,g
           "isAssignableToRole,visibility")
 # Graph creates a Microsoft 365 group with no visibility as Public, and reads an
 # empty one as Public (the group resource; Update group), so a file that leaves
-# the key out asks for Private, sent at create and compared on every plan.
+# the key out asks for Private, sent at create and compared on every plan; against
+# a group that is Public, it is a problem until the file says which it means.
 VISIBILITIES = ("private", "public")
 # Each limit is the Learn page's: the group resource for the name and the mail
 # nickname, the dynamic membership rules page for the rule, Create group for the
@@ -572,6 +574,14 @@ def plan_update(spec: Spec, token: str) -> Change | None:
     held_visibility = group.get("visibility") or "Public"
     if kind == "microsoft365" and held_visibility.casefold() not in VISIBILITIES:
         spec.problems.append(hidden_problem(held_visibility))
+        return None
+    # A file written before the key asks for Private, so against a Public group it
+    # would plan a switch no one chose: it says which it means before anything is sent.
+    if (kind == "microsoft365" and "visibility" not in data
+            and held_visibility.casefold() == "public"):
+        spec.problems.append('the group is Public and the file sets no visibility, which '
+                             'asks for Private: add "visibility": "public" to keep it '
+                             'Public, or "private" to make it Private')
         return None
     body: dict = {}
     lines: list[str] = []

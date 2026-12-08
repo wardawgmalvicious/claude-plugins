@@ -4,8 +4,9 @@ Read from `SKILL.md` when a call is refused, a property comes back
 missing, or a step needs a call the body does not spell out. Every
 path is under
 `https://graph.microsoft.com/v1.0/admin/configurationManagement`, and
-every line is from the Learn page it links, read 2026-12-06. **None
-was run against a tenant.** The limits, and the licences that raise
+every line is from the Learn page it links, read 2026-12-06, bar the
+lines marked observed. **Only List monitors was run against a
+tenant.** The limits, and the licences that raise
 them, are in `SKILL.md` step 2 and nowhere else.
 
 ## The calls
@@ -143,11 +144,12 @@ as Graph's does.
 ## What a refusal means
 
 Each is what the pages imply, to check against Graph's own `code` and
-`message`, bar the first, seen in a tenant once.
+`message`, bar the first two, seen in a tenant.
 
 | Answer | Most likely | Then |
 | --- | --- | --- |
-| `403` on any call, `UnknownError` with an empty message (observed 2026-12-06, az 2.90.0) | the token lacks the `ConfigurationMonitoring` permission the table above names, or the service principal is not added: the answer does not say which | check both by `SKILL.md` step 1; an admin grants and consents; report and stop |
+| `403` on any call, `UnknownError` with an empty message (observed 2026-12-06, az 2.90.0) | the token lacks the `ConfigurationMonitoring` permission the table above names, or the service principal is not added: the answer does not say which, and it stayed once the principal was added (observed 2026-12-08, az 2.90.0) | check both by `SKILL.md` step 1; an admin grants and consents, to an app of the organization's own; report and stop |
+| `AADSTS65002` asking a token for a `ConfigurationMonitoring` scope (observed 2026-12-08, az 2.90.0) | the client is a Microsoft first-party app, as the Azure CLI's is, which no grant in the tenant reaches | an app of the organization's own (`setup.md` § "The caller's permission") |
 | a snapshot job `failed` or `partiallySuccessful` | the service principal cannot read a workload in the body | `errorDetails`, then `setup.md` |
 | a run `failed` with `driftsCount` 0 | the same, for a monitor | its `errorDetails`, then `setup.md` |
 | a create refused once twelve jobs stand | the kept-jobs limit | delete a job whose file is saved |

@@ -31,7 +31,14 @@ repo, beside the files it reads or with the repo's other scripts. It is
 one file of plain Python, 3.11 or later, with no dependency, so the
 runner's `python3` runs it, as `uv run --no-project` does. Copy it
 again when the skill's script changes; the copy's first lines hold its
-usage.
+usage. **Copy the script that adds the `visibility` key in one commit
+with the key in each file that needs it.** First run `plan` with the
+new script: each Public Microsoft 365 group whose file has no key is a
+problem, and its file takes `"visibility": "public"` unless the group is
+meant to change, while a Private group's file may leave the key out.
+`plan` lists only files with no other problem, so plan again after
+fixing those. A copy from before the key refuses any file holding one,
+`it holds a key this script does not know, visibility`, exit 2.
 
 ## The identity
 
@@ -168,12 +175,18 @@ jobs:
   applies, on the user's yes. The pipeline never applies either way.
 - **Exit 4 after a merge that adds a file** is the plan to create that
   group: expected until someone applies it.
-- **Exit 4 with `visibility: Public  ->  Private`** on a Microsoft 365
-  group whose file has no `visibility` key: a file with none asks for
-  Private. Where the group is meant to be Public, add
-  `"visibility": "public"` to its file; never apply it to Private
-  unasked.
 - **Exit 2.** A file broke a rule `plan` checks, or a group changed
-  type, membership type or was deleted: the message names the file.
+  type, membership type or was deleted: the message names the file, or
+  the folder, where the run line names one that is missing or holds no
+  group file. So does a file with no id whose name a group already
+  holds, and a group `plan` keeps out of the files: one synced from
+  on-premises Active Directory, a role-assignable one, or a Microsoft
+  365 group whose membership is hidden or whose visibility a file
+  cannot set. A file with no `visibility` against a Public Microsoft 365
+  group exits 2 as well, since a file with none asks for Private: keep
+  the file and add `"visibility": "public"` where the group is meant to
+  stay Public. A copy of the script from before the `visibility` key
+  refuses any file holding one, `it holds a key this script does not
+  know, visibility`: copy the script again, as above.
 - **Exit 1 with `403`.** The identity lost its permission or its
   consent. Exit 3: the sign-in step gave `az` no session.

@@ -32,7 +32,7 @@ script's suite holds their shape against a local stand-in.
 | `rule` | a dynamic group's rule, up to 3,072 characters | `membershipRule` |
 | `priority` | `standard`, only beside a MemberOf or Transitive Reports To rule | `dynamicMembershipPriority`, on beta |
 | `processing` | `on` or `paused`; `on` where absent | `membershipRuleProcessingState` |
-| `visibility` | `private` or `public`, a Microsoft 365 group's only; `private` where absent | `visibility`, on create and wherever it differs |
+| `visibility` | `private` or `public`, a Microsoft 365 group's only; `private` where absent, and a problem where absent against a Public group | `visibility`, on create and wherever it differs |
 | `owners` | 1 to 100 user object ids; at most 20 on a create | `owners@odata.bind`, then `owners/$ref` |
 | `notes` | anything, for the reader | never sent |
 
@@ -156,8 +156,8 @@ Content-Type: application/json
   and `membershipRuleProcessingState`. Update group's property table
   lists the first four, `visibility` as "Specifies the visibility of a
   Microsoft 365 group. The possible values are: **Private**, **Public**,
-  or empty (which is interpreted as **Public**)" (read 2026-12-08); the rule and its
-  processing state are changed through the same call by Learn's
+  or empty (which is interpreted as **Public**)" (read 2026-12-08); the rule
+  and its processing state are changed through the same call by Learn's
   [change membership type](https://learn.microsoft.com/entra/identity/users/groups-change-type)
   page, with `Update-MgGroup`.
 - **It never sends `groupTypes`.** That page changes a group between
