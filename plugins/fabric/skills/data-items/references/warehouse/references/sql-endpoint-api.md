@@ -63,6 +63,12 @@ selected tables, `recreateTables` with selected tables, and user-defined
 schemas. The operation is flagged long-running, so a `202` is polled as
 `rest-api` § Long-Running Operations says. Unmeasured here.
 
+**It does not clear every lag.** It brought tables rebuilt from an
+Eventhouse's OneLake copy level in seconds, yet left `Msg 24549`
+(`tablelog`) on others, which cleared on their own within hours
+(observed 2026-12-07 and 2026-12-08, 2.1.335): `rti-items`'
+`references/eventhouse/references/onelake-availability.md`.
+
 **`recreateTables` drops and recreates the endpoint's tables**, by the
 spec's own wording. What that does to objects defined on them in the
 endpoint (permissions, statistics) is not documented and unmeasured:
