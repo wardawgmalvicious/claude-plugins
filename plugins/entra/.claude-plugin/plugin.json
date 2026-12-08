@@ -1,0 +1,13 @@
+{
+  "name": "entra",
+  "description": "Microsoft Entra for Claude Code: the user attributes and reporting lines Org Explorer and dynamic groups read, groups designed and kept as files, tenant settings under version control by TCM, and joiners and leavers through Microsoft Graph, all by REST through az, with the admin center's path for each step an admin takes by hand.",
+  "author": {
+    "name": "wardawgmalvicious",
+    "url": "https://github.com/wardawgmalvicious"
+  },
+  "homepage": "https://github.com/wardawgmalvicious/claude-plugins",
+  "repository": "https://github.com/wardawgmalvicious/claude-plugins",
+  "license": "MIT",
+  "keywords": ["claude-code", "entra", "microsoft-entra", "microsoft-graph", "identity"],
+  "dependencies": [{ "marketplace": "wardawgmalvicious", "name": "toolchain" }]
+}
