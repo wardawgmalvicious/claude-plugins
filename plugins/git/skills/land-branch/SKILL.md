@@ -206,6 +206,17 @@ owes a reader:
 **A repo's pull request template shapes the body**: `--body-file` skips
 its prefill, so [look for one and fill it](references/pr-template.md).
 
+**An issue the merge must not close takes no closing keyword before its
+number, anywhere** in the body: GitHub reads close, fix or resolve, any
+tense or casing, colon or not, inside a sentence denying it too, so a
+body saying no issue closes closed a tracking parent on its merge
+(observed 2026-12-07, 2.1.335; a client repo). Write `Refs #<n>`. Once
+`gh pr create` returns, read `gh pr view <n> -R <owner>/<repo> --json
+closingIssuesReferences -q '[.closingIssuesReferences[].number]'`, the
+"issues that may be closed by this pull request" (docs.github.com,
+GraphQL *Pulls*, read 2026-12-07), against those the branch closes, and
+edit a surplus out of the body before step 6: that is the only unlink.
+
 **No GitHub remote, or no confirmed identity? Stop.** An `origin` that
 is not GitHub — a `file://` path, another host — means there is no PR
 to open; no `gh` login that matches the repo means the same thing for a

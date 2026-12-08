@@ -205,7 +205,10 @@ question.
   **Assume nothing catches this for you.** A hook can: an
   `identity-guard` reading a local denylist blocks a commit whose
   staged diff adds a listed term, hands back a message that carries
-  one, and blocks the push. But it is a *local* hook reading a *local*
+  one, and blocks the push. It reads the index as the call starts, so
+  after its refusal stage the fix in one call and commit in the next: a
+  `git add` chained before the commit is unseen, and the refusal repeats
+  (2026-12-08). But it is a *local* hook reading a *local*
   list — the list is itself the leak, so it lives in no repo and
   travels with no clone. Unless you installed both on this machine,
   nothing above is checked for you and the scan is entirely yours. Even
