@@ -39,9 +39,9 @@ rebuilds it from disk and resumes from the last landing; a message only
 wakes this session. A worker in flight is the row `claude agents
 --json` lists by its `-n` name, and the run's launch table, with the
 user's answer, is `$S/launch.md` in the scratchpad, which a compaction
-leaves. Nothing it writes outlives a run but the commits the workers
-made, the marks, which `git branch -d` drops with their branches, and
-the hold `lead.landHeld`, read with them, unset on the user's word.
+leaves. Nothing it writes outlives a run but the workers' commits, the
+marks, which `git branch -d` drops with their branches, and the freeze
+`lead.landFrozen` or `lead.landHeld`, read with them, unset on the user's word.
 
 **After a compaction, Read this file again in full, with
 `landing-gate.md` and each part of the per-issue procedure the next
@@ -156,8 +156,7 @@ same targets launches it once the merge reads there. Siblings that wait
 on nothing still run. No test has run this (`pull-request-landing.md`).
 
 **An issue's worktree takes its subject, never its number**, by
-`claim.md`'s § "Naming the worktree", and the slug is printed with the
-chain.
+`claim.md`'s § "Naming the worktree"; the chain prints its slug.
 
 **Skip any brief in the chain that a session cannot run alone**, with
 every brief it blocks, and run the rest:
@@ -193,9 +192,9 @@ ledger, such as this repo's `docs/evidence/` files, holds no brief back:
 two that each append to one meet at step 6's rebase, which bounces the
 second to its worker. **A branch outside the chain counts too**, a
 `work-issue` session's or another lead's: before each launch, run
-`claim.md`'s § "Checking for a shared file", and a match holds the
-launch as a shared file in the chain does. One still held when the run
-ends is reported parked, naming that branch.
+`claim.md`'s § "Checking for a shared file", and a match makes the
+launch wait as a shared file in the chain does. One still waiting when
+the run ends is parked, naming that branch, and the freeze if it is set.
 
 **Then print the launch table, the run's one gate**, and write it to
 `$S/launch.md`: each brief in launch order, with its slug, its
@@ -217,8 +216,7 @@ brief whose blockers in the chain have all landed and which waits on no
 shared file, as step 2's table says, while fewer workers than the cap
 are in flight. A worker resumed after a bounce counts toward the cap.
 Each launch below is its own background command. On the pull request
-route, `pull-request-landing.md`'s fetch and its checks run before each
-launch.
+route, `pull-request-landing.md`'s fetch and checks precede each launch.
 
 Fill [references/worker-prompt.md](references/worker-prompt.md) for the
 brief, or its issue variant, and write it to the scratchpad.
@@ -330,9 +328,9 @@ its resume command, for the user.
 queue behind any marked before it, as a `work-issue` session marks its
 own: its tip, the time and, for an issue, the `#<n>` description, by
 [references/landing-gate.md](references/landing-gate.md#the-landing-queue).
-A deferral with no commit has nothing to land: it takes no mark, and
-goes to step 6's last item. What a deferral blocks is skipped, as a
-stopped worker's is.
+A deferral with no commit takes no mark: it goes to step 6's last item.
+What a deferral blocks is skipped, marked or not; while the freeze is set,
+what another marked branch blocks, or any makes wait by a shared file, waits.
 
 ## 6. Land the queue
 
@@ -435,8 +433,8 @@ session's is resumed by its `session_id`, in the background, with
 prompt, then gated and marked again as step 5 says; a second bounce of the
 same branch stops it, with its resume command, for the user, and skips what
 it blocks, as step 5 does. A send that fails with `ENOINBOX` names a worker
-that is gone: say so, and leave its worktree for the user. A hook naming
-another branch's commit holds the queue: `lead-hand-off.md`'s `held` row.
+that is gone: say so, and leave its worktree for the user. After any bounce,
+take the next branch, bar a hook naming another branch's commit: `lead-hand-off.md`'s `frozen` row.
 
 **On the pull request route**, a marked branch, a `work-issue`
 hand-off's or a worker's, lands by `pull-request-landing.md`'s § "A
@@ -450,16 +448,18 @@ asked per merge**, else leaves the pull request open, the mark unset.
 With targets, each round re-reads the queue and launches what has
 become runnable, each worktree branching from the HEAD of its launch
 under `baseRef: head`, or from `origin/<default>` on the pull request
-route. **The run ends when nothing is left to run**:
-each brief in the chain landed, deferred, stopped, skipped, parked or
-held, and no worker in flight. **This session stays the lead** after it, as a bare
-one is from the start: land and sweep what the queue holds, report, and
-end the turn, which the next `land-ready` message opens again.
+route. **The run ends when nothing is left to run**: no worker in
+flight, each brief landed, deferred, stopped, skipped, frozen or
+waiting, and what waits then, behind a parked brief too, is parked.
+**This session stays the lead** after it, as a bare one is from the
+start: land and sweep what the queue holds, report, and end the turn,
+which the next `land-ready` message opens again.
 
 Report per brief: landed, deferred, bounced and why, stopped and why,
-skipped and why, naming what it was blocked by, or parked, naming the
-branch outside the chain, or the pull request, it waits for; for a
-worker of this session's, its session id, its resume command and the
+skipped and why, naming what it was blocked by; parked, naming what it
+waits for, a branch, a parked brief or a pull request, with the freeze
+where one is set; or frozen, naming the freeze's commit; for a worker of
+this session's, its session id, its resume command and the
 run's `total_cost_usd`, an estimate; the commits, by their post-rebase
 SHAs; what landing still owes, for a finished issue the push that
 closes it, or the pull request and the merge that closes it, with what

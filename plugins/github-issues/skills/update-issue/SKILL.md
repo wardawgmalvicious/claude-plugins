@@ -175,10 +175,11 @@ new issue, `file-issue`'s.
 
 **From Open or Deferred**, for work that will not be done.
 
-- **Name each issue it blocks**, from `blocking`: the view counts only
-  an open blocker, so each with no other open blocker turns ready in it
-  once this closes, with nothing said. Read each one in this repo, by
-  its `url`, as `set-card.py . <k>`, as step 2 reads `<n>`: where its
+- **Name each open issue it blocks**, from `blocking`, by its `state`:
+  the view counts only an open blocker, so each with no other open
+  blocker turns ready in it once this closes, with nothing said. Tell
+  one in this repo by its `url`, and read it by its `number`, `<k>`, as
+  `set-card.py . <k>`, as step 2 reads `<n>`: where its
   `hidden_blockers` is above 0, name that count too, since that many
   blockers the token cannot read may still hold it. Name one in another
   repo by its URL alone, since `set-card.py` reads only this repo's.
