@@ -68,7 +68,7 @@ in-flight issue or branch with the paths it shares, and asks by
 - **Wait for it to land**: stop here, unclaimed, for `work-issue` on
   `<n>` once it has.
 
-**Under `lead-sessions` a match holds the launch**, as a shared file in
+**Under `lead-sessions` a match makes the launch wait**, as a shared file in
 its own chain does, until that branch lands, which the lead does from
 its mark, or its card leaves In flight; the launch table names it as
 what the brief waits for, and its step 2 says how a run ends on one.

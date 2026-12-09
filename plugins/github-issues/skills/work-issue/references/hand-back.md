@@ -116,7 +116,7 @@ session commits on its own branch and pushes nothing.
    rename the branch or merge.
 6. A later message from <root> opening conflict, hook or critical
    names what to fix: fix it here, then run steps 3 to 5 again. One
-   opening held names another branch's commit: fix nothing, and run
+   opening frozen names another branch's commit: fix nothing, and run
    steps 3 to 5 again. One opening landed or opened ends the work:
    report it, and ask the user to close this session.
 7. If the user asks this session to push, open a pull request or
@@ -162,19 +162,22 @@ worktree holds nothing uncommitted. A branch failing either waits,
 unlanded, for its child to mark it again:
 
 ```bash
-git config --get-regexp '^lead\.landheld$'                       # lead.landheld <sha> <branches>: held, below; exit 1: none
+git config --get-regexp '^lead\.land(frozen|held)$'              # lead.landfrozen or lead.landheld <sha> <branches>: frozen, below; exit 1: none
 git config --get-regexp '^branch\..*\.landready$' | sort -k3   # branch.<branch>.landready <tip> <time>, oldest first
 git worktree list --porcelain                                    # each <branch>'s folder, <W>
 git rev-parse <branch>                                           # per branch: the mark's <tip>
 git -C <W> status --porcelain                                    # per branch: nothing
 ```
 
-**A hold lands nothing**: while the first line prints, a lead's or this
-root's own after a `held` bounce, which also stops the rest of that
-pass, the root names the hold in its question, as `lead-sessions`'
+**A freeze lands nothing**: while the first line prints, a lead's or
+this root's own after a `frozen` bounce, which also stops the rest of
+that pass, the root names the freeze in its question, as `lead-sessions`'
 `references/landing-gate.md` § "The landing queue" does, and on the
 user's word that the commit is cleared runs `git config --unset
-lead.landHeld`, then reads the queue again.
+lead.landFrozen`, then `git config --unset lead.landHeld`, an earlier
+release's name for the same freeze, each its own command, never joined
+by `&&`, since exit 5 means that key was already unset; then it reads
+the queue again.
 
 **The queue read lists every descendant's branch**, a child's child among them,
 since each mark sits in the one repository's config whichever session
@@ -228,10 +231,10 @@ it printed `[]` for one here that day, with no pattern rule to read).
 [lead-hand-off.md](lead-hand-off.md)'s reply shapes, the branch where
 `#<n>` stands: `landed <branch> <first>..<last>`, with the pull
 request's URL on that route, `opened <branch> <url>: <why>`, `conflict
-<branch>: <paths>`, `hook <branch>: <hook-id>`, `held <branch>:
+<branch>: <paths>`, `hook <branch>: <hook-id>`, `frozen <branch>:
 <hook-id> names <sha>, another branch's` or `critical <branch>:
 <finding>`. A bounce unsets the mark first, as a lead's does, and a
-`held` one sets the hold its row in that file names.
+`frozen` one sets the freeze its row in that file names.
 
 ## Why each choice
 
