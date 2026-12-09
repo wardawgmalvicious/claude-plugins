@@ -25,10 +25,13 @@ repos:
       # The hook above reads the staged diff alone, so a secret no commit
       # hook saw, in a rebase's resolution or a commit made with hooks off,
       # a merge's resolution among them, reaches the push. This one reads
-      # the commits at the push: every one on a local branch, a tag or HEAD
-      # that the push's remote lacks, an over-read as identity-guard-push's
-      # below, since pre-commit hands a pre-push hook the first pushed ref
-      # alone. The remote is
+      # the commits at the push: every one on a local branch, a tag, HEAD
+      # or the pushed ref, PRE_COMMIT_TO_REF, that the push's remote lacks,
+      # an over-read as identity-guard-push's below, since pre-commit hands
+      # a pre-push hook the first pushed ref alone, and none where the push
+      # carries a root commit the remote lacks; without that ref, a push of
+      # a commit no branch holds, `git push origin <sha>:main`, went unread.
+      # The remote is
       # PRE_COMMIT_REMOTE_NAME where `git remote` lists it, never every
       # remote's refs, which let a commit another remote holds go to this
       # one unread; with no such name, as in a landing's `pre-commit run
@@ -48,7 +51,7 @@ repos:
       - id: gitleaks
         alias: gitleaks-push
         name: Scan unpushed commits for secrets (gitleaks)
-        entry: bash -c 'n=--remotes; r=${PRE_COMMIT_REMOTE_NAME:-}; [ -n "$r" ] && git remote | grep -qxF -- "$r" && n="--remotes=$r"; m=--remerge-diff; git log -n0 $m --ignore-missing HEAD 2>/dev/null || m=-m; exec gitleaks git --redact --verbose --log-opts="$m --ignore-missing --branches --tags HEAD --not $n"' gitleaks-push
+        entry: bash -c 'n=--remotes; r=${PRE_COMMIT_REMOTE_NAME:-}; [ -n "$r" ] && git remote | grep -qxF -- "$r" && n="--remotes=$r"; m=--remerge-diff; git log -n0 $m --ignore-missing HEAD 2>/dev/null || m=-m; exec gitleaks git --redact --verbose --log-opts="$m --ignore-missing --branches --tags HEAD ${PRE_COMMIT_TO_REF:-} --not $n"' gitleaks-push
         pass_filenames: false
         always_run: true
         stages: [pre-push]

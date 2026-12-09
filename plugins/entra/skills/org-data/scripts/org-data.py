@@ -128,7 +128,7 @@ SHEET = ("id", "userPrincipalName", "displayName", "manager", *ATTRIBUTES)
 BASELINE = "fix-list.base.json"
 # Every file a run writes: each holds names, so git must ignore each.
 OUTPUTS = ("users.json", "findings.csv", "spellings.csv", "values.csv", "fix-list.csv", BASELINE,
-           "plan.csv", "apply-log.csv", "tree.mmd", "fix-list.csv.rename")
+           "plan.csv", "apply-log.csv", "tree.mmd", "fix-list.csv.rename", BASELINE + ".rename")
 # What Excel saved back for a cell nobody edited (observed 2026-12-06, Excel 16.0
 # build 20625, en-US): 00123 as 123 and 12.50 as 12.5; 123456789012 as 1.23457E+11
 # and 1E5 as 1.00E+05; 3-14, 3/14, 10-12, MAR1 and March 14 as 14-Mar, 12-Oct or
@@ -969,6 +969,16 @@ def rename(args: argparse.Namespace) -> int:
         written = {"manager": label(manager) if manager else (user.get("managerId") or ""),
                    **{attribute: user.get(attribute) or "" for attribute in ATTRIBUTES}}
         added.append((user, written))
+    # apply plans each cell set from the value recorded under it, and each added row from
+    # its holder's value: a --to it reads as a spreadsheet's conversion of that value, 3
+    # from 03, refuses the sheet, so nothing is written.
+    planned_from = {value.strip() for value in recorded.values()}
+    planned_from |= {(user.get(name) or "").strip() for user, _ in added}
+    for value in sorted(planned_from - {new}):
+        kind = spreadsheet_rewrite(value, new)
+        if kind:
+            fail(2, f"--to is what a spreadsheet saves {value} as, a {kind}, so apply would "
+                    "refuse the sheet: change that value in the admin center instead")
 
     spellings = len({user[name] for user in holders})
     print(f"rename {name}: {plural(spellings, 'spelling')}, "
@@ -1022,11 +1032,16 @@ def rename(args: argparse.Namespace) -> int:
         baseline.update({user["id"]: written for user, written in added})
         for uid, current in recorded.items():
             baseline.setdefault(uid, {})[name] = current
+        # Put in place whole, as the sheet is: a write cut short in place would leave a
+        # record apply cannot read, with the sheet put back below.
+        record = folder / (BASELINE + ".rename")
         try:
-            (folder / BASELINE).write_text(
-                json.dumps(baseline, indent=1, ensure_ascii=False) + "\n",
-                encoding="utf-8", newline="\n")
+            record.write_text(json.dumps(baseline, indent=1, ensure_ascii=False) + "\n",
+                              encoding="utf-8", newline="\n")
+            os.replace(record, folder / BASELINE)
         except OSError as exc:
+            with contextlib.suppress(OSError):
+                record.unlink(missing_ok=True)
             # A sheet renamed with no record plans wrongly, and a rerun finds neither a
             # row added nor a typed cell set, so the sheet goes back as it was and the
             # rerun does the whole rename again; report --new-list would replace the

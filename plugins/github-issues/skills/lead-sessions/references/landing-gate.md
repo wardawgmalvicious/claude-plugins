@@ -316,9 +316,29 @@ branch no worktree holds, one outside the main checkout or `main`
 (git 2.56.0, 2026-11-17):
 
 ```bash
+git config --get-regexp '^lead\.landheld$'                     # lead.landheld <sha> <branches>: held, below; exit 1: none
 git config --get-regexp '^branch\..*\.landready$' | sort -k3   # branch.<B>.landready <tip> <iso-time>
 git worktree list --porcelain | awk -v b="branch refs/heads/$B" '/^worktree /{p = substr($0, 10); if (m == "") m = p} $0 == b {if (index(p, m "/") == 1) print substr(p, length(m) + 2); exit}'   # per branch: its W; nothing: no worktree inside the main checkout holds it, so stop
 git merge-base --is-ancestor "$B" <default> && echo landed     # per branch: landed waits for the sweep; else it is queued
+```
+
+**A hold stops the queue before any marked branch is taken**; marking
+and the sweep go on. A pre-push hook that names another branch's commit
+while one branch lands stops the whole pass, since each later branch's
+scan reads that commit too (`work-issue`'s
+`references/lead-hand-off.md`, its `held` row). The lead records it in
+the repo-level key `lead.landHeld`, the first line above, which
+outlives a compaction or a restart as the marks do. **While it reads a
+value, land nothing**, on a `land-ready` wake as on any other: name the
+hold to the user, with whether any branch still holds `<sha>` and the
+unset line below for them to run, and wait. A branch marked but held
+is reported held, never landed or stopped. On the user's word that the
+commit is cleared, unset it and land the queue:
+
+```bash
+git config lead.landHeld "<sha> $(git branch --contains <sha> --format='%(refname:short)' | paste -sd, -)"   # the stop: every branch holding <sha>
+git branch --contains <sha>                                     # nothing: no branch holds it now, so the hold is stale
+git config --unset lead.landHeld                                # the lead's, on the user's word that <sha> is cleared; exit 5: already unset
 ```
 
 **Step 5 marks a worker's branch** as a `work-issue` session marks its

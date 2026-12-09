@@ -95,7 +95,9 @@ uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/org-data.py" fetch "<folder>"
 **`<folder>` is the session's scratchpad or a temp folder, outside any
 repo.** Everything a run reads and writes lives in it, and it holds
 employees' personal data. `fetch` refuses a folder inside a git working
-tree unless git ignores it, exit 2. Use one folder per tenant.
+tree unless git ignores it, exit 2: ignore the folder whole, never its
+files one by one, since a release may add a file it writes. Use one
+folder per tenant.
 
 It asks `GET /users` with `$select` for what the audit reads,
 `$expand=manager` and `$top=999`, then follows `@odata.nextLink` until
@@ -262,7 +264,12 @@ uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/org-data.py" rename "<folder>" 
 - **`--from` matches by spelling**, so one value takes each spelling
   `spelled several ways` groups with it; repeat it for an abbreviation
   or a typo. Where a note counts users holding another spelling of
-  `--to`, pass the `--to` value as a `--from` too, which takes them.
+  `--to`, pass the `--to` value as a `--from` too, which takes them. The run is
+  refused when no user in the tenant holds any `--from` value; beside a
+  held one, a `--from` only typed on the sheet sets each cell typed to
+  it, so name one only to correct those cells. A
+  `--to` a spreadsheet would make of a held value, `3` from `03`, is
+  refused, as `apply` cannot tell it from that conversion.
 - **A cell is read as `apply` reads it.** One `apply` plans nothing
   for, left as `report` wrote it or trimmed where the tenant moved on,
   follows the tenant: it is set only where its user still holds an old

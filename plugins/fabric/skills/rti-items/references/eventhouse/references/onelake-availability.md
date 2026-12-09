@@ -29,12 +29,25 @@ through a lakehouse shortcut too, so a notebook reading many tables
 stops at the first (observed 2026-12-07, 2.1.335; Learn's *Turn on
 OneLake availability* says only that adding a column is supported, read
 2026-12-07). Copies made more recently declare `"nullable":true`. Before
-the add, read the copy's `_delta_log` `metaData.schemaString` for
-`"nullable":false`; where it has one, rebuild the copy right after the
-add: `.alter-merge table T policy mirroring dataformat=parquet with (IsEnabled=false)`,
-then the same with `IsEnabled=true`, which rewrites it from version 0
-with every column nullable. Tables up to 10.9M rows came back in about 1
-to 2 minutes; follow `.show table T operations mirroring-statistics`
+the add, decode the copy's newest `metaData.schemaString` rather than
+grep the log: it is JSON inside a JSON string, so the file spells it
+`\"nullable\":false`; a later `metaData` overwrites an earlier one; and
+once log cleanup has run, the newest may sit only in a checkpoint
+file (Delta `PROTOCOL.md`, *Change Metadata* and *Checkpoints*,
+read 2026-12-08). Where a field has `"nullable":false`, rebuild the copy
+right after the add:
+`.alter-merge table T policy mirroring dataformat=parquet with (IsEnabled=false)`,
+then the same with `(IsEnabled=true)`, which rewrote it from version 0
+with every column nullable (observed 2026-12-07, 2.1.335), so a
+streaming or change-feed reader's checkpoint and time travel to the old
+versions no longer apply (inferred). `Backfill=true` is untested here:
+the command's page gives `Backfill` a default of `false` (Learn,
+*.alter-merge table policy mirroring command*, read 2026-12-08), while
+*Turn on OneLake availability* says turning availability back on
+backfills the history (read 2026-12-08), and every rebuild here, run
+without it, came back whole. Tables up to 10.9M rows came back in about
+1 to 2 minutes (observed 2026-12-07, 2.1.335); follow
+`.show table T operations mirroring-statistics`
 (`CompletionPercentage`, `IsExportRunning`). **No reader runs on the
 table until the copy is whole**: it reads a partial table without
 error, and the SQL analytics endpoint over a shortcut lagged that
