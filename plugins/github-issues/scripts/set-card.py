@@ -160,14 +160,17 @@ board, item, status, priority, work_model, work_effort, each "" where blank,
 reopen_when, assignees, needs, the issue's needs:* labels, blocked_by, each
 issue linked as blocking it, open or closed, as the view spells one, #N in
 this repo and OWNER/NAME#N in another, the first 50 read since GitHub's docs
-give no cap (read 2026-12-08), and mirrors, the brief file a mirror names or
-null.
+give no cap (read 2026-12-08), one hidden from the token, a SAML
+organization's, left out and noted on stderr, hidden_blockers, how many
+blocked_by left out so, open or closed, and mirrors, the brief file a
+mirror names or null.
 stderr says what was written, a comment by the URL GitHub gave it, and on a
 failure after the comment posted, the read back's included, that URL and to
 rerun without --comment, or for --close to finish the close by hand.
 
 --answer FILE, for tests, reads the query's answer from a JSON file instead
-of GitHub, its `data` object; --dry-run prints each mutation instead of
+of GitHub, its `data` object, or a whole {data, errors} answer, whose errors
+take graphql()'s rule; --dry-run prints each mutation instead of
 sending it, and is implied by --answer, so a test never writes.
 
 Stdlib only.
@@ -271,8 +274,9 @@ READ = Template("""query {
 def graphql(token: str, document: str) -> dict:
     """Send one query or mutation as the token's account; its `data`, or BoardError.
 
-    A partial answer is an error here, where the view keeps the rest: one
-    card is read or written, so any part missing leaves nothing to stand on.
+    A partial answer is an error here, bar a blocker the token cannot read
+    (hidden_blocker), where the view keeps the rest: one card is read or
+    written, so any other part missing leaves nothing to stand on.
     """
     try:
         result = subprocess.run(["gh", "api", "graphql", "-F", "query=@-"],
@@ -292,8 +296,38 @@ def graphql(token: str, document: str) -> dict:
     if not isinstance(answer, dict):
         raise BoardError(handoff_status.first_line(result.stderr)
                          or f"gh api exited {result.returncode}")
-    if errors := answer.get("errors"):
-        error = errors[0]
+    return answer_data(answer)
+
+
+def hidden_blocker(error: dict) -> bool:
+    """Whether an error only hides one blocker the token cannot read.
+
+    GitHub answers a node the token may not see, a SAML-protected
+    organization's or one an integration cannot reach, with a FORBIDDEN or
+    NOT_FOUND error at its path and null in its place (the shape gh's own
+    issue lookup and status tolerate). Under a blockedBy list that costs one
+    entry, which the reads skip, never the card.
+    """
+    path = error.get("path") or []
+    return (error.get("type") in ("FORBIDDEN", "NOT_FOUND") and len(path) >= 5
+            and path[0] == "repo" and path[2:4] == ["blockedBy", "nodes"]
+            and isinstance(path[4], int))
+
+
+# Each hidden blocker's path, noted once a run: a write reads again, a reopen waits.
+NOTED: set[tuple] = set()
+
+
+def answer_data(answer: dict) -> dict:
+    """An answer's `data`, or BoardError for any error but a hidden blocker."""
+    errors = answer.get("errors") or []
+    if new := [e for e in errors if hidden_blocker(e) and tuple(e["path"]) not in NOTED]:
+        NOTED.update(tuple(e["path"]) for e in new)
+        mine = sum(e["path"][1] == "issue" for e in new)
+        print(f"note: {mine} of this issue's blocker(s) and {len(new) - mine} of a named "
+              "blocker's are hidden from this token and left out", file=sys.stderr)
+    if fatal := [e for e in errors if not hidden_blocker(e)]:
+        error = fatal[0]
         raise BoardError("its gh token lacks the project scope"
                          if error.get("type") == "INSUFFICIENT_SCOPES"
                          else error.get("message", "an error"))
@@ -387,9 +421,12 @@ def find_card(data: dict, repo: pathlib.Path, key: str) -> dict:
     # Each blocker by the view's spelling, #N here and OWNER/NAME#N elsewhere,
     # so a remove names one in this repo by its number alone. Its own name:
     # node is the repo, read again below for its issue fields and duplicate.
-    blockers = {}
+    # A blocker hidden from the token reads null here (hidden_blocker): counted,
+    # so a reader never takes an issue it still holds for freed.
+    blockers, hidden = {}, 0
     for blocker in (issue.get("blockedBy") or {}).get("nodes") or []:
         if not blocker:
+            hidden += 1
             continue
         where = blocker["repository"]["nameWithOwner"]
         prefix = "" if where.lower() == key.lower() else where
@@ -406,7 +443,8 @@ def find_card(data: dict, repo: pathlib.Path, key: str) -> dict:
             "work_effort": values.get("Work effort", ""),
             "reopen_when": values.get("Reopen-when", ""),
             "assignees": [a["login"] for a in issue["assignees"]["nodes"] if a],
-            "needs": list(needs), "blocked_by": list(blockers), "mirrors": mirrors},
+            "needs": list(needs), "blocked_by": list(blockers), "hidden_blockers": hidden,
+            "mirrors": mirrors},
         "ids": {"viewer": data["viewer"]["id"], "issue": issue["id"], "project": board["id"],
                 "fields": fields, "needs": needs, "blockers": blockers,
                 "issue_fields": ((node.get("issueFields") or {}).get("nodes") or []),
@@ -769,6 +807,9 @@ def main() -> int:
         if args.answer:
             token = ""
             data = json.loads(args.answer.read_text(encoding="utf-8"))
+            # A whole GraphQL answer, data and errors, takes graphql()'s error rule.
+            if "data" in data:
+                data = answer_data(data)
         else:
             token = handoff_status.gh_token(account)
             data = graphql(token, query)

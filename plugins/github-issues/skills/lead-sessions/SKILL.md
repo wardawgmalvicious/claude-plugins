@@ -39,9 +39,9 @@ rebuilds it from disk and resumes from the last landing; a message only
 wakes this session. A worker in flight is the row `claude agents
 --json` lists by its `-n` name, and the run's launch table, with the
 user's answer, is `$S/launch.md` in the scratchpad, which a compaction
-leaves. Nothing it writes outlives a run but the commits
-the workers made and the marks, which `git branch -d` drops with their
-branches.
+leaves. Nothing it writes outlives a run but the commits the workers
+made, the marks, which `git branch -d` drops with their branches, and
+the hold `lead.landHeld`, read with them, unset on the user's word.
 
 **After a compaction, Read this file again in full, with
 `landing-gate.md` and each part of the per-issue procedure the next
@@ -371,9 +371,9 @@ with what the coordinator adds:
    gone or reused, `git worktree unlock` it; alive as `claude.exe`, or no
    pid in the reason, a lock set by hand, stop: a session or person holds
    it ([references/landing-gate.md](references/landing-gate.md#the-lock)).
-   A `work-issue` session holds its own lock while it waits for the
-   reply, as the protocol has it: a lock stops no rebase or
-   fast-forward, only the removal, so it waits for the sweep.
+   A `work-issue` session, or a worker back from a stop, holds its own
+   lock while it waits for the reply, as the protocol has it: a lock stops
+   no rebase or fast-forward, only the removal, so it waits for the sweep.
 4. **Rebase, check and review**, by `fast-forward-landing.md`'s commands,
    keeping its subshell. A rebase auto mode refuses goes to the user,
    whose word in the conversation lets it run. A branch whose `landReviewed`
@@ -388,7 +388,7 @@ with what the coordinator adds:
    a session that entered the main checkout since the wait never has
    the tree moved under it; then the tail's deploy and check, or the
    user's deploy line in the report, as the repo's instructions say.
-6. **Tell the worker.** A `work-issue` session gets
+6. **Tell the worker.** A `work-issue` session or stopped worker gets
    `landed #<n> <first>..<last>` by `SendMessage`, its post-rebase SHAs.
    A worker of this session's said what landing owes on its `OWED:`
    line: run the mechanical ones, a deploy the repo gives the session, a
@@ -397,8 +397,8 @@ with what the coordinator adds:
 7. **Sweep** a landed branch's worktree, with its branch, once no
    session sits in it, unlocked first where its lock's pid is gone,
    whoever's session took the lock. A worker of this session's has
-   exited, so its worktree goes now. A
-   `work-issue` session's is swept by a background wait started with
+   exited, so its worktree goes now; a stopped one's, as a
+   `work-issue` session's, is swept by a background wait started with
    the `landed` reply, so closing that session is the user's only step
    and no word need reach this one: no tool ends an interactive session,
    since `claude stop` and `rm` reach only background ones (2026-10-29).
@@ -422,21 +422,21 @@ with what the coordinator adds:
    A `work-issue` hand-off whose range has no `Closes #<n>` is a
    deferral its session releases from its worktree: write nothing.
 
-**The coordinator bounces, never fixes**, bar a tester's stamp
-conflict (`test-mode.md`): the worker that wrote a change mends it. A
-rebase conflict, a failed hook or a critical `review-code` finding
-aborts any rebase still stopped, unsets the mark
-and goes back in `lead-hand-off.md`'s words: `conflict #<n>: <paths>`,
+**The coordinator bounces, never fixes**, bar a tester's stamp conflict
+(`test-mode.md`): the worker that wrote a change mends it. A rebase
+conflict, a hook failed on the branch's own commits or a critical
+`review-code` finding aborts any rebase still stopped, unsets the mark and
+goes back in `lead-hand-off.md`'s words: `conflict #<n>: <paths>`,
 `hook #<n>: <hook-id>` or `critical #<n>: <finding>`. A `work-issue`
-session gets it by `SendMessage`, and marks and messages again once it
-has mended the branch. A worker of this session's is resumed by its
-`session_id`, in the background, with
-[references/worker-prompt.md](references/worker-prompt.md#a-bounce)'s
-bounce prompt, then gated and marked again as step 5 says; a second
-bounce of the same branch stops it, with its resume command, for the
-user, and skips what it blocks, as step 5 does. A send that fails with
-`ENOINBOX` names a worker that is gone: say so, and leave its worktree
-for the user. Then take the next branch.
+session, or a worker back from a stop, gets it by `SendMessage`, and marks
+and messages again once it has mended the branch. Any other worker of this
+session's is resumed by its `session_id`, in the background, with
+[references/worker-prompt.md](references/worker-prompt.md#a-bounce)'s bounce
+prompt, then gated and marked again as step 5 says; a second bounce of the
+same branch stops it, with its resume command, for the user, and skips what
+it blocks, as step 5 does. A send that fails with `ENOINBOX` names a worker
+that is gone: say so, and leave its worktree for the user. A hook naming
+another branch's commit holds the queue: `lead-hand-off.md`'s `held` row.
 
 **On the pull request route**, a marked branch, a `work-issue`
 hand-off's or a worker's, lands by `pull-request-landing.md`'s § "A
@@ -451,8 +451,8 @@ With targets, each round re-reads the queue and launches what has
 become runnable, each worktree branching from the HEAD of its launch
 under `baseRef: head`, or from `origin/<default>` on the pull request
 route. **The run ends when nothing is left to run**:
-each brief in the chain landed, deferred, stopped, skipped or parked,
-and no worker in flight. **This session stays the lead** after it, as a bare
+each brief in the chain landed, deferred, stopped, skipped, parked or
+held, and no worker in flight. **This session stays the lead** after it, as a bare
 one is from the start: land and sweep what the queue holds, report, and
 end the turn, which the next `land-ready` message opens again.
 

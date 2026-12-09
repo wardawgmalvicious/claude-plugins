@@ -175,8 +175,13 @@ new issue, `file-issue`'s.
 
 **From Open or Deferred**, for work that will not be done.
 
-- **Name each issue it blocks**: the view counts only an open blocker,
-  so each turns ready once this closes, with nothing said.
+- **Name each issue it blocks**, from `blocking`: the view counts only
+  an open blocker, so each with no other open blocker turns ready in it
+  once this closes, with nothing said. Read each one in this repo, by
+  its `url`, as `set-card.py . <k>`, as step 2 reads `<n>`: where its
+  `hidden_blockers` is above 0, name that count too, since that many
+  blockers the token cannot read may still hold it. Name one in another
+  repo by its URL alone, since `set-card.py` reads only this repo's.
 - **A parent with open sub-issues**, from `subIssuesSummary`: a parent
   closes with its last sub-issue (`board-contract.md` § "Parents and
   sub-issues"). Ask whether each goes too, and drop each that does by
@@ -271,20 +276,25 @@ uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --add-bloc
 **A link already there, or an unlink of one not there, is left out**,
 and a write left with nothing to send is refused before its comment
 posts: `#<n> is already blocked by #<m>` or `is not blocked by #<m>`.
-The read back prints `blocked_by`, every blocker, open or closed.
+The read back prints `blocked_by`, every blocker, open or closed, bar
+one hidden from the token, which `hidden_blockers` counts.
 
 **Name what the link newly holds**, as § Defer names what a deferral
 holds. A block files `<n>` under the queue view's blocked issues, unless
 it is Deferred, until every open blocker closes; a Deferred blocker
 holds it until that one is reopened and landed or dropped, so offer
 `<n>` the same deferral. An unblock that leaves no open blocker frees
-`<n>`, unless it has open sub-issues; name any open blocker left.
+`<n>` in the queue view, unless it has open sub-issues: name any open
+blocker left. Where `hidden_blockers` is above 0, the view frees it
+all the same, so name that count too: that many blockers the token
+cannot read, open or closed, may still hold it.
 
 ## 4. Report
 
 Each issue as the last read gave it: Status, Reopen-when and assignees
 from `set-card.py`, with any field a reprioritize set and the
-`blocked_by` a block or unblock left, or state and reason from `gh`;
+`blocked_by` and `hidden_blockers` a block or unblock left, or state
+and reason from `gh`;
 the URL each comment
 printed; the issues each move blocks or frees; and a write that failed,
 with the card as it reads now. A stop names the issue, what stopped it,
