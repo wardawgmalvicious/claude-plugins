@@ -102,12 +102,16 @@ if [[ -f $MAP ]]; then
     fi
 fi
 # Each directory's registry entries, where it has any.
-REGISTRY=()
-shopt -s nullglob
-for dir in "${CONFIG_DIRS[@]}"; do
-    REGISTRY+=("$dir"/sessions/*.json)
-done
-shopt -u nullglob
+glob_registry() {
+    local dir
+    REGISTRY=()
+    shopt -s nullglob
+    for dir in "${CONFIG_DIRS[@]}"; do
+        REGISTRY+=("$dir"/sessions/*.json)
+    done
+    shopt -u nullglob
+}
+glob_registry
 
 # What the registry holds under $n, as "<entries carrying it><tab><detail>":
 # for one, its `cwd` when that is a string; for none, a clause naming each
@@ -140,22 +144,27 @@ kept() {
 # lookup <name>: the registry's answer in $got; fails when it did not read.
 # A session that exits takes its file with it, and jq fails the whole read
 # over one gone since the glob, which held whichever row was being looked up
-# (2026-12-07). So such a file is dropped and the rest read again. One still
-# there that does not read stays a doubt.
+# (2026-12-07). So the registry is globbed again and read again, up to five
+# reads, while a file the last read named is gone: a fresh glob also finds
+# the file of a session started since, which may carry the name, where
+# dropping the gone file alone missed it. One still there that does not
+# read stays a doubt.
 lookup() {
-    local file there
+    local file gone reads=1
     while :; do
         # With no file, jq would read stdin instead.
         ((${#REGISTRY[@]} > 0)) || return 1
         got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$1" "$FILTER" "${REGISTRY[@]}" 2> /dev/null) && return 0
-        there=()
+        gone=0
         for file in "${REGISTRY[@]}"; do
-            [[ -e $file ]] && there+=("$file")
+            [[ -e $file ]] || gone=1
         done
-        ((${#there[@]} < ${#REGISTRY[@]})) || break
-        REGISTRY=("${there[@]}")
+        ((gone && reads < 5)) || break
+        glob_registry
+        reads=$((reads + 1))
     done
-    # Nothing vanished: read once more with stderr shown, so a failure says why.
+    # Nothing vanished, or five reads did not settle: once more with stderr
+    # shown, so a failure says why.
     got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$1" "$FILTER" "${REGISTRY[@]}")
 }
 

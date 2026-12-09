@@ -164,6 +164,11 @@ the user rules on fixes, ending the turn for a background run, not for
 findings in it (observed 2026-11-21, 2.1.328). **Unreviewed code is not
 clean**: step 6 names it.
 
+**A closing keyword in a commit message closes its issue too**, on the
+merge into the default branch: where one names an issue the merge must
+not close (step 5), [references/closing-keywords.md](references/closing-keywords.md)
+says when to ask to reword it, else step 6 discloses and step 8 reports it.
+
 ```bash
 git push -u origin <branch>
 ```
@@ -214,8 +219,8 @@ body saying no issue closes closed a tracking parent on its merge
 `gh pr create` returns, read `gh pr view <n> -R <owner>/<repo> --json
 closingIssuesReferences -q '[.closingIssuesReferences[].number]'`, the
 "issues that may be closed by this pull request" (docs.github.com,
-GraphQL *Pulls*, read 2026-12-07), against those the branch closes, and
-edit a surplus out of the body before step 6: that is the only unlink.
+GraphQL *Pulls*, read 2026-12-07), against those the branch closes: a surplus
+the body gives a keyword, edit out before step 6; any other is step 3's.
 
 **No GitHub remote, or no confirmed identity? Stop.** An `origin` that
 is not GitHub — a `file://` path, another host — means there is no PR
@@ -237,8 +242,9 @@ result here** ([references/code-review.md](references/code-review.md)).
 
 Report where things stand — the PR URL, or what blocked it — and state
 exactly what happens next: which route step 7 will take and what chose
-it (a repo document, by name, or the default), its write to `main`, and
-**then deleting the branch locally and on `origin`** (step 9). The
+it (a repo document, by name, or the default), its write to `main`, each
+issue a commit's keyword closes against step 5 ([closing-keywords.md](references/closing-keywords.md#on-origin-or-the-reword-declined-disclose-and-report)),
+and **then deleting the branch locally and on `origin`** (step 9). The
 deletion is disclosed here rather than prompted for afterwards — one
 decision taken before the work, not a third gate on an action this
 recoverable. Ask in the same breath whether anything outside git is
@@ -253,8 +259,7 @@ user's to name, never inferred, since the request notifies them: ask
 whom, with none an option, and request it with `gh pr edit <n> -R
 <owner>/<repo> --add-reviewer <login>`, then read it back with
 `gh pr view <n> -R <owner>/<repo> --json reviewRequests` (gh 2.101.0,
-2026-10-28). Then stop: the merge waits for a
-later go-ahead.
+2026-10-28). Then stop: the merge waits for a later go-ahead.
 
 Everything past this point writes to `main`. Do not continue on your own
 initiative, even when the merge looks routine, and even when the local
@@ -372,6 +377,8 @@ gh pr checks <n> -R <owner>/<repo>                       # CI conclusions
   origin/<default>` prints two identical lines, after `git fetch origin
   <default>:<default>` with HEAD off `main`, since a plain fetch moves
   `origin/main` alone. Never `--short`, exit 128; the reference has both.
+- **Report each issue step 3 found closing against step 5**, by
+  [§ "After the merge"](references/closing-keywords.md#after-the-merge).
 
 Report the PR number, the merged state, and the CI conclusions. If CI is
 still running, say so rather than implying it passed, at once where the
