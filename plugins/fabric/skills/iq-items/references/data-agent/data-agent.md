@@ -43,11 +43,11 @@ Each layer has a specific job — don't conflate them. Source-specific query log
 | **1. Agent instructions** | Every source | Objective, cross-source routing rules, business-wide terminology, response guidelines |
 | **2. Data source instructions** | One source | General knowledge about the source, table descriptions, "when asked about X do Y" query logic |
 | **3. Data source descriptions** | One source, routing only | One or two sentences: what's in it, what it answers, **and what it isn't for** |
-| **4. Example queries** | One source | Question + correct query pairs; the agent retrieves the top three most relevant per user question |
+| **4. Example queries** | One source | Question + correct query pairs; the agent retrieves the most relevant, "typically the top four" (Learn, 2026-12-10), per user question |
 
 Hard limits, and the caveat that catches people:
 
-- **5 data sources** per agent; **100 example queries** per source.
+- **5 data sources** per agent; **100 example queries** per source, and none on ontology sources (Learn's example queries page, 2026-12-10).
 - **Example queries are not supported on Power BI semantic model sources.** The UI won't stop you in all flows, but they have no effect — rely on the model's own AI instructions and TMDL metadata instead. Learn adds Verified Answers, saying the agent looks for a matching one before it writes DAX, yet in one client estate on 2026-10-15 trigger phrases of two verified answers left the DAX unsteered on both runtimes, as an earlier project had: review each answer's DAX, as Learn's own workflow asks, before counting on one.
 - **Data source routing went GA in August 2026** and feeds on layers 2–4 plus schema metadata. A weak description ("contains sales data") makes the agent guess; always say what a source IS good for AND what it ISN'T.
 
@@ -122,7 +122,7 @@ The positive-form counterpart — the authoring loop, regression question banks,
 
 ## Limitations to be aware of
 
-Restating the caps from above: **read-only**, **5 data sources** per agent, **100 example queries** per source, **none on semantic model sources**. Beyond those:
+Restating the caps from above: **read-only**, **5 data sources** per agent, **100 example queries** per source, **none on semantic model or ontology sources** (Learn's example queries page, 2026-12-10). Beyond those:
 
 - **Structured data only**: no `.pdf`, `.docx`, `.txt`. For lakehouse sources, only tables are queried — standalone files under `Files/` are not read unless exposed as tables.
 - **Response row/column cap**: the preview runtime returns up to 1,000

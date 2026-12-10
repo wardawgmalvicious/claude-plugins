@@ -195,6 +195,17 @@ model Model
 
 ## Direct Lake Configuration
 
+- **A model a semantic view (preview) generated takes none of this.** It
+  is a read-only Direct Lake on OneLake model, a child of its lakehouse
+  and named for a folder under the lakehouse's `Context/Semantic Views`,
+  with no XMLA endpoint, no Desktop remote modeling, no definition edit
+  by REST and no Git integration; web modeling opens it for inspection
+  only. A change to its tables, relationships or measures is an edit to
+  the view's YAML and a publish, and the TMDL under the lakehouse's
+  `SystemContext` is generated output: `iq-items`'
+  `references/semantic-views.md` (Learn's
+  [semantic views overview](https://learn.microsoft.com/fabric/fundamentals/semantic-views-overview)
+  and consume page, read 2026-12-10).
 - ALL partitions must use `EntityPartitionSource` — no M/Power Query
 - A named expression pointing to the Lakehouse/Warehouse must be defined before tables:
 

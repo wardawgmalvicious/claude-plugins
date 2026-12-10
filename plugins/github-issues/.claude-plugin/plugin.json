@@ -9,5 +9,8 @@
   "repository": "https://github.com/wardawgmalvicious/claude-plugins",
   "license": "MIT",
   "keywords": ["claude-code", "github", "issues", "github-projects"],
-  "dependencies": [{ "marketplace": "wardawgmalvicious", "name": "toolchain" }]
+  "dependencies": [
+    { "marketplace": "wardawgmalvicious", "name": "toolchain" },
+    { "marketplace": "wardawgmalvicious", "name": "git" }
+  ]
 }
