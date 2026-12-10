@@ -138,6 +138,18 @@ Python notebook has `kernel_info.name: "jupyter"`, a
 - **Cross-lakehouse Spark SQL** uses 3-part names, `lakehouse.schema.table`, within a workspace and 4-part ones, `workspace.lakehouse.schema.table`, across workspaces. Verify access permissions on each lakehouse.
 - Lakehouse delete cascades irreversibly: SQL Endpoint deleted, all OneLake data permanently removed, shortcuts pointing in become inaccessible, dependent notebooks fail at runtime.
 - **Shortcuts as definition payload**: `shortcuts.metadata.json` and its target types are in [lakehouse-api.md](references/lakehouse-api.md) § Definition.
+- **`Context` and `SystemContext`, beside Tables and Files in the
+  Explorer pane, are semantic views' (preview).**
+  `Context/Semantic Views/<view>/` holds a view's YAML, and
+  `SystemContext/Semantic Views/<view>/` the TMDL a publish generates,
+  read-only. The folder name `Semantic Views` is exact, and renaming or
+  deleting it by OneLake breaks every view in it; a published view also
+  puts a read-only semantic model in the workspace, as a child of the
+  lakehouse, and cannot publish where the workspace is connected to Git.
+  The YAML, the publish and the lakehouse's two beta `semanticViews`
+  calls are `iq-items`' `references/semantic-views.md` (Learn's
+  [semantic views overview](https://learn.microsoft.com/fabric/fundamentals/semantic-views-overview),
+  read 2026-12-10).
 
 ### Spark views
 

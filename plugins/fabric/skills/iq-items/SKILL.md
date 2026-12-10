@@ -1,7 +1,7 @@
 ---
 name: iq-items
-description: "Use for Microsoft Fabric IQ items, in Git or by REST, `fab` or a script: an ontology (`.Ontology`, `/ontologies`: entity types, properties, relationships, data binding, semantic enrichment, its MCP server), a graph model or graph queryset (`.GraphModel`, `/graphModels`, `.GraphQuerySet`, `/graphQuerySets`: GQL over a labeled property graph), a data agent (`.DataAgent`, `/dataAgents`: natural-language Q&A over Fabric data, its MCP server, evaluation) or an operations agent (`.OperationsAgent`, `/operationsAgents`, `Configurations.json`: watches live data and acts on it). Picks the item, then reads its reference."
-when_to_use: "Use before a Read, edit or REST call on an item of type Ontology, GraphModel, GraphQuerySet, DataAgent or OperationsAgent, or before writing GQL for a Fabric graph model."
+description: "Use for Microsoft Fabric IQ items, in Git or by REST, `fab` or a script: an ontology (`.Ontology`, `/ontologies`: entity types, properties, relationships, data binding, semantic enrichment, its MCP server), a graph model or graph queryset (`.GraphModel`, `/graphModels`, `.GraphQuerySet`, `/graphQuerySets`: GQL over a labeled property graph), a data agent (`.DataAgent`, `/dataAgents`: natural-language Q&A over Fabric data, its MCP server, evaluation) or an operations agent (`.OperationsAgent`, `/operationsAgents`, `Configurations.json`: watches live data and acts on it). Also semantic views (preview), no item: Apache Ossie YAML of datasets, relationships and DAX metrics under a lakehouse's `Context/Semantic Views`, published, in the portal or by the beta `/semanticViews` calls, to `SystemContext` and a read-only Direct Lake semantic model; a model authored directly is pbi-items'. Picks the item, then reads its reference."
+when_to_use: "Use before a Read, edit or REST call on an item of type Ontology, GraphModel, GraphQuerySet, DataAgent or OperationsAgent, before writing GQL for a Fabric graph model, or before writing, publishing, sharing by shortcut or deleting a semantic view, or changing the model one generated."
 model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
@@ -16,6 +16,10 @@ holds the depth, and this file picks the item and carries only what
 crosses items. Take the steps in order: the wrong item sends every later
 step to the wrong file.
 
+Semantic views (preview) have a fifth reference and are no item: a
+Fabric IQ capability, YAML kept in a lakehouse and published as a
+semantic model (Learn's semantic views overview, read 2026-12-10).
+
 ## 1. Pick the item
 
 By the job asked for, or by the folder of the file in hand:
@@ -26,6 +30,7 @@ By the job asked for, or by the folder of the file in hand:
 | GQL over a labeled property graph built from OneLake tables | `<name>.GraphModel/` | [graph.md](references/graph.md) |
 | Natural-language Q&A over a domain's data, read-only, asked by a user | `<name>.DataAgent/` | [data-agent.md](references/data-agent/data-agent.md) |
 | Watching live data and acting on it, unattended | `<name>.OperationsAgent/` | [operations-agent.md](references/operations-agent.md) |
+| Metrics, relationships and descriptions defined once in YAML beside a lakehouse's tables, and published as a read-only Direct Lake model: a semantic view | `Context/Semantic Views/<view>/` in the lakehouse's OneLake, and in no Git folder | [semantic-views.md](references/semantic-views.md) |
 
 [operations-agent.md](references/operations-agent.md) § 7 sets the two
 agents side by side. Near these items, and not them:
@@ -56,6 +61,11 @@ agents side by side. Near these items, and not them:
   is a published data agent
   ([data-agent-mcp.md](references/data-agent/references/data-agent-mcp.md)).
   The URLs differ in shape, so neither is built from the other.
+- **A semantic view's model grounds a data agent and no ontology.** A
+  data agent adds the generated model as it does any semantic model; no
+  ontology is generated from one, and nothing changes it but the view's
+  YAML and a publish
+  ([semantic-views.md](references/semantic-views.md) § 8).
 - **Each item has its own tenant settings**; check them first when an
   item won't create. The ontology's are in
   [ontology.md](references/ontology.md) § Before you start, and, with
@@ -92,6 +102,7 @@ folder, then Learn, by `microsoft-learn-mcp`, or with no server, `curl -sL -H 'A
 | A graph queryset's definition (`exportedDefinition.json` live, named by neither Learn nor the spec) or its REST calls (the generic seven only) | [graph-queryset-api.md](references/graph-queryset-api.md) |
 | An operations agent's definition (`Configurations.json`) or its REST calls (the generic seven only) | [operations-agent.md](references/operations-agent.md) |
 | An operations agent's MCP server: its configure and query endpoints, token, tool discovery | [operations-agent-mcp.md](references/operations-agent-mcp.md) |
+| A semantic view's List and Publish calls, both beta and the lakehouse's, or its YAML by the OneLake API | [semantic-views.md](references/semantic-views.md) § 6 |
 
 A live page that contradicts a line here wins: say so, act on the page,
 and route the fix by `capture-learning`, bar a dated measured line that

@@ -167,7 +167,7 @@ Weak descriptions ("contains sales data") make the agent guess at routing. Alway
 
 ## 4. Example queries (few-shot)
 
-Paired question + correct query. The agent retrieves the top three most relevant examples per user question and uses them as guidance.
+Paired question + correct query. The agent retrieves the most relevant examples per user question, "typically the top four" ([Learn's example queries page](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-example-queries), 2026-12-10), and uses them as guidance.
 
 Up to **100 example queries per data source**. Add examples for:
 
