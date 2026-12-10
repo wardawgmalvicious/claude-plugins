@@ -191,12 +191,19 @@ their environments, `yq`, and `SKIP` set. Its listing held
 `disable-model-invocation: true` keeps it typed only, as intended.
 **Of 76 suites, 58 passed**: 45 before `sh` became
 bash, every hook suite failing on `set: Illegal option -o pipefail`. Of the
-other 18, 16 need real `pwsh`, not the image's stub, so they fail here
+other 18, 16 needed real `pwsh`, not the image's stub, so they failed here
 rather than read NOT RUN; `edit-video`'s render got ffmpeg exit 8,
 unexamined; and `spec-ops` fails on a uv warning the container's own
 `UV_NATIVE_TLS` prints, which an environment variable cannot override.
-`packages.microsoft.com` answered, so `pwsh` could be installed, but no one
-has measured those 16 under Linux `pwsh`.
+`packages.microsoft.com` answered, so `pwsh` could be installed.
+**Suites that need `pwsh` have since run on Linux `pwsh`, in a local
+Linux container with PowerShell 7 installed** (2026-12-09): of the 17
+suites that called `pwsh` by then, a different set from the 16 above as
+suites changed between the runs, 7 passed, two
+of them skipping some cases, and the other 10 test Windows alone, so
+they now exit 77 off Windows and read NOT RUN, with `pwsh` or without.
+So off Windows, a cloud session included, only those 7 depend on real
+`pwsh`, and a cloud image with it installed is still unmeasured.
 
 **The copied `claude/CLAUDE.md` is Windows guidance**: in the container it
 says `python` resolves nowhere and that commands for the user are

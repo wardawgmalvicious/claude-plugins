@@ -10,7 +10,9 @@ The route ran once end to end, in a new organization repository under a
 client root (Claude Code 2.1.301, gh 2.101.0, git 2.55.0.windows.3,
 2026-10-16): repo created, base and branch pushed, PR opened, CI green,
 the fast-forward checked with `git merge-base --is-ancestor`, the branch
-deleted on both sides. Nothing here has been re-run since.
+deleted on both sides. Nothing here has been re-run since, bar
+§ "No credential prompt on the push", re-checked under GCM 3.1.0 on
+2026-12-09.
 
 ## Telling it apart
 
@@ -97,8 +99,12 @@ git config --get credential.https://github.com.username
 
 On 2026-10-16 the first listed both accounts, and the identity root's
 `includeIf` file set the second to the work login, so the HTTPS push
-took that account unprompted. A prompt blocks a tool call to its
-timeout, so settle this before pushing.
+took that account unprompted. Both still run under GCM 3.1.0, which
+Git for Windows v2.56.1(2) ships. With two accounts listed and no
+username, GCM asks which to use, as 2.x did, and fails where it cannot
+ask: `fatal: Cannot prompt because user interactivity has been
+disabled` (`GCM_INTERACTIVE=never`, 2026-12-09). A prompt blocks a tool
+call to its timeout, so settle this before pushing.
 
 ## Match the local hash algorithm
 
