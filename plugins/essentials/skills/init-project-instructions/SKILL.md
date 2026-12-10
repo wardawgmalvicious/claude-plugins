@@ -1,6 +1,6 @@
 ---
 name: "init-project-instructions"
-description: "Writes or revises the current classic Claude Project's instructions, the kind that groups chats and knowledge files, from its existing instructions, files, and past chats; use whenever the user wants project instructions created, updated, audited, or regenerated. For a Project with a coordinator, which starts threads for its work, use `init-coordinator-instructions` if it's available."
+description: "Writes, revises, or audits the custom instructions of a classic Claude Project, the kind that groups chats and knowledge files: a new Project's from the user's description, short or complete, or an existing one's from its instructions, files, and past chats. Use whenever the user asks for a Project's custom instructions to be written, drafted, updated, audited, or regenerated, inside the Project or in any other chat, a Project not yet created included, even when the request looks simple enough to draft directly: the skill sets what belongs in the instructions, what to keep out, and the paste-ready format with its revision stamp. For a Project with a coordinator, which starts threads for its work, use `init-coordinator-instructions` if it's available."
 ---
 
 # Init Project Instructions
@@ -78,7 +78,7 @@ Style:
 
 When revising: keep rules that still hold; rewrite or cut ones that are vague, redundant, contradictory, too task-specific, obsolete, or covered globally.
 
-Before responding, verify: no placeholders, no duplication of or conflict with global or org instructions beyond noted overlaps, no secrets, every line passes the deletion test, and the block works as a full replacement with zero edits.
+Before responding, verify: no placeholders, no duplication of or conflict with global or org instructions beyond noted overlaps, no secrets, every line passes the deletion test, the final line is `Last revised:` with today's date, and the block works as a full replacement with zero edits.
 
 ## Step 5: Respond
 
@@ -87,7 +87,7 @@ Deliver in the chat reply, not as a file, doc, or artifact, since it's pasted st
 2. **Changes** (revisions only): main additions, removals, consolidations, and resolved conflicts. No line-by-line changelog.
 3. **Kept out:** context deliberately excluded and where it belongs instead. Offer to draft a knowledge file if warranted.
 4. **Assumptions and low-confidence items:** anything inferred rather than stated, so the user can veto it.
-5. **The block**, last: the complete instructions in one fenced block opened with four backticks plus `markdown`, so inner fences survive. No placeholders or commentary inside.
+5. **The block**, last: the complete instructions in one fenced block opened with four backticks plus `markdown`, so inner fences survive, its last line the `Last revised:` stamp. No placeholders or commentary inside.
 
 On follow-up edits, re-emit the complete block; the user pastes full replacements.
 
