@@ -70,7 +70,7 @@ post-deploy checks, App Service, the rollout, served skills' reach) and
 Bad Request`, while a dual-era server answers `initialize` and serves
 the older revision (versioning, compatibility matrix, read 2026-11-16).
 
-**Claude's hosted chats name 2026-07-28 for two features alone, each
+**Claude's hosted chats need 2026-07-28 for three features, each
 limited**, and their sign-in still names the older revisions: "Claude
 follows the 2025-03-26, 2025-06-18, and 2025-11-25 authorization
 specifications"
@@ -83,12 +83,24 @@ MCP tasks reach claude.ai connectors on 2026-07-28 in cloud sessions
 people start themselves, not routines, and in new chats on Pro, Max,
 Ultra and Team plans, not in every existing chat, and on Free and
 Enterprise for some accounts only
-(code.claude.com, *MCP*, read 2026-11-30). Claude Code's
+(code.claude.com, *MCP*, read 2026-11-30). On 2026-07-28 a server can
+also use MCP elicitation, a form or a link it sends during a tool call
+(claude.com, *Build an MCP server for Claude*, read 2026-12-09), which a
+chat shows when the call declares `elicitation`, never on the TypeScript
+SDK's 1.x, which "stops at 2025-11-25"; a secret goes by link, never a
+form, which the spec forbids and a chat does not mask
+(claude.com, *Ask the user for input with MCP elicitation*, read
+2026-12-09). Claude Code's
 v2 runtime asks HTTP, stdio and claude.ai connector servers whether they
 speak the newer revision and uses it where they do, the connectors of
 cloud and Remote Control sessions included
 (code.claude.com, *MCP*, read 2026-11-30). **So a server for claude.ai
-must keep serving legacy clients.**
+must keep serving legacy clients**: "Some Claude connections use the
+older `initialize` handshake without asking first". Where Claude does
+ask, it is by `server/discover`: "Answer within a second or two and list
+`2026-07-28` in `supportedVersions`. Otherwise, Claude uses
+`initialize`" (claude.com, *Ask the user for input with MCP
+elicitation*, read 2026-12-09).
 
 **Claude Code picks its runtime at startup**: v2 from v2.1.232 where it
 fetches feature flags, and by default from v2.1.274 where it does not,
@@ -107,11 +119,11 @@ credentials only to a token endpoint on HTTPS or at `localhost`,
 six months after the v2 release (2026-07-27)" (SDK README, read
 2026-11-16). v2's default legacy posture, `legacy: 'stateless'`, serves
 each older request from a fresh server, and `legacy: 'reject'` makes the
-endpoint modern-only, which shuts out any client still on a 2025
-revision; no page read puts claude.ai's chats on 2026-07-28 outside the
-two features above, though Claude Code's cloud sessions use it with any
-connector that serves it. v2 froze the authorization-server helpers,
-§ 3.
+endpoint modern-only, shutting out every 2025-revision client, among them
+the Claude connections that send `initialize` unasked; where Claude asks,
+it takes 2026-07-28 by `server/discover` from a server listing it within
+a second or two, as Claude Code's v2 runtime does for cloud-session
+connectors. v2 froze the authorization-server helpers, § 3.
 
 ## 2. The endpoint
 
