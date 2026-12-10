@@ -22,11 +22,18 @@ rejects the whole plugin.
 | Hooks, `hooks/hooks.json` | ignored, except in a unified conversation (below) | loads | loads |
 | Remote MCP server, `http` or `sse`, fixed URL | listed under **Connectors** on the plugin's page; works once added or connected there | loads; connect it under **Connectors** on the plugin's page | loads |
 | Local MCP server, a command the app starts, `.mcpb` included | ignored | loads when the session runs on the user's computer | loads |
-| MCP server referencing `${user_config.*}` | ignored when the URL holds the reference | ignored when a referenced option has no default; never prompts | loads and prompts |
+| MCP server referencing `${user_config.*}` | ignored when the URL holds the reference | ignored when a referenced option has no default; never prompts | loads; may prompt (below) |
 | Executables in a top-level `bin/` | refused | refused | loads |
 | LSP servers, output styles, themes | ignored | ignored | loads |
 | Workflows, `workflows/*.js` | no page says | no page says | loads, run as `/<plugin>:<meta.name>` |
 | `settings`, a root `settings.json` or the manifest key | ignored | ignored | its `agent` key alone, deprecated (below) |
+
+**Claude Code does not prompt for every unset `userConfig` option.**
+Installing with `/plugin` or `/plugin install` opens the configuration
+dialog only for an unset option marked `required` that has no `default`,
+and enabling from the **Installed** tab for any unset one
+(plugins/components, read 2026-12-09). The shell `claude plugin install`
+never prompts (the same page).
 
 **Claude Desktop can miss a command a marketplace entry defines by
 name**, in a plugin with no `plugin.json` of its own: to keep it, ship it
@@ -213,7 +220,10 @@ The repository must pass these, or the plugin is rejected:
 - **Private sources**: a github.com source sharing the marketplace
   repository's owner, a GitHub Enterprise source with the App installed,
   or a `url` or `git-subdir` source on the same GitLab host (on
-  gitlab.com, under the same top-level group or user). Any other source
+  gitlab.com, under the same top-level group or user). Where that
+  github.com owner is a personal account and the marketplace is added on
+  or after 2026-12-10, the source must also be in the marketplace
+  repository itself (plugins/org-sync, read 2026-12-09). Any other source
   must be public on github.com, gitlab.com or bitbucket.org. Keeping
   each plugin inside the marketplace repository, by relative path,
   avoids the question: the sync packages it.
@@ -224,10 +234,75 @@ The repository must pass these, or the plugin is rejected:
   `claude plugin validate --strict` passed, where on that folder it
   failed (observed 2026-12-05, 2.1.336).
 
+**The organization's marketplace lists can refuse the repository**
+(plugins/admin § "Restrict which marketplaces can be added", read
+2026-12-09). No list is set by default. An Owner sets
+`strictKnownMarketplaces`, the allowlist, `blockedMarketplaces`, the
+blocklist, or both, under **Managed settings** in
+**Organization settings > Claude Code**, a GitHub entry being
+`{ "source": "github", "repo": "<owner>/<repo>" }`. claude.ai then checks
+each Git repository added as a marketplace and refuses one the lists
+don't permit, one on both lists included; **Sync from GitHub** or **Sync
+from GitLab** names the repository and the list that refused it.
+
+- Among what claude.ai does not check: Anthropic-built marketplaces,
+  uploaded plugins, and a marketplace added before the lists were set or
+  changed, which stays.
+- A list in a computer's settings file does not reach claude.ai.
+- Claude Code applies the same lists to its own marketplaces, the
+  official one included: a plugin installed from one they don't permit
+  stops loading.
+- With Enterprise group configurations, put the lists in every one and in
+  the catch-all.
+
 When it syncs: on **Re-sync**, or **Check for updates** where the button
 shows that instead (plugins/admin, read 2026-12-05), or on each push to
 the default branch while **Sync automatically** is on, which needs the
 repository webhook. Nothing syncs on a schedule, and tags are not read.
+
+**The GitLab token** is a personal, group or project access token that
+can read the marketplace project and any plugin source project on the
+same host (plugins/org-sync, read 2026-12-09):
+
+| To | Legacy token scope | Fine-grained token | Role, at least |
+| --- | --- | --- | --- |
+| sync | `read_api` | **Project: Read**, **Branch: Read**, **Repository: Read** | Reporter |
+| also create the webhook | `api` | the above and **Webhook: Create and Delete** | Maintainer |
+
+**With a token that can't create webhooks, automatic sync starts once the
+webhook is added in GitLab** (the same page). Claude shows **Finish
+webhook setup in GitLab** with a URL and a token, the token once. In the
+project's **Settings > Webhooks**, paste it into **Secret token**, or
+select **Generate signing token** and replace the generated value with
+it, as the dialog names; turn on **Push events** and save. A lost token
+means replacing the webhook: **Configure webhook** beside **Sync
+automatically**, **Remove webhook**, **Configure webhook** again, **Enable
+webhook**, then in GitLab delete the old webhook and add one with the new
+URL and token.
+
+**On Enterprise with security scanning on, a synced version reaches
+members only once its scan passes, ends in a warning, or is allowed**
+(plugins/scanning, read 2026-12-09). Each sync that brings in a new
+version scans the plugin's skills and hooks, not its MCP servers.
+Scanning is on by default for an Enterprise organization that had not
+chosen before 2026-10-02, and does not apply under customer-managed
+encryption keys, zero data retention or HIPAA configurations. A version
+the organization had when scanning was turned on keeps working until an
+upload, edit or sync replaces it.
+
+| Result | Marked | Can members use it |
+| --- | --- | --- |
+| **Pass** | nothing | yes |
+| **Warning** | **Caution** | yes |
+| **Failed** | **Blocked** | no, unless the version is allowed |
+| **Still scanning** | **In review**, usually 1–2 minutes | not yet |
+| **Couldn't finish** | **Not reviewed** | no |
+
+A synced plugin whose new version fails is not available to members until
+a version passes, ends in a warning or is allowed, so don't count on the
+previous one. An Owner, a Primary Owner, or a custom role with
+**Libraries** set to **Can manage** allows one by **Allow anyway…**, or
+**Allow this update anyway…**; some results can't be allowed.
 
 In Claude Code a change arrives as each `<name>@synced` plugin syncs at
 the next session start, or, for a plugin installed from the marketplace
@@ -243,7 +318,10 @@ where (plugins/loading, read 2026-11-30):
 - `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` or an `apiKeyHelper`
   script supplies the credential in place of the claude.ai sign-in;
 - feature flags are not fetched from Anthropic, as with
-  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` set;
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` set. With only
+  `DISABLE_TELEMETRY` or `DO_NOT_TRACK` set, plugins can still sync from
+  v2.1.341, though not with `ANTHROPIC_BASE_URL` also pointed at a host
+  other than Anthropic's (plugins/loading, read 2026-12-09);
 - it runs in bare mode or under `--safe-mode`;
 - it starts with a `--setting-sources` list that leaves out `user`.
 
@@ -287,6 +365,39 @@ it `required by your org` (plugins/loading, read 2026-11-30).
   **Version history**. Fix forward in the repository and **Re-sync** or
   **Check for updates**, with the plugin **Not available** meanwhile, and
   on Enterprise any group with its own setting too.
+- **Availability applies to the whole plugin, not to one version**:
+  setting it back from **Not available**, or giving more groups access,
+  lets the members who gain access open its earlier versions, those
+  added while it was hidden included (plugins/admin, read 2026-12-09).
+- **No fix or revert removes a file, as every version is kept**: to take
+  one out of every version, such as a leaked key, change the key or
+  password first, since people may already have a copy, then delete the
+  plugin and add it again (plugins/admin, read 2026-12-09, § "Remove a
+  file or sensitive information from all versions"):
+  - **Synced**: remove the plugin's entry from `marketplace.json` and
+    sync; check it is gone from the **Inventory** tab or the **Plugins**
+    page; add the fixed plugin back, sync again, and check its
+    availability and any group settings. This purges claude.ai's
+    versions alone: a Claude Code user who added the same repository by
+    source reads `Plugin "<name>" not found in marketplace` while the
+    entry is gone, and loses the plugin where the marketplace sets
+    `forceRemoveDeletedPlugins` (code.claude.com plugins/host-marketplace
+    § "Rename or remove a plugin" and plugins/marketplace-reference,
+    read 2026-12-09), and the repository's history and every cached copy
+    keep the file, so changing the key is all that reaches them.
+  - **Synced, and alone in its marketplace**: removing its entry deletes
+    nothing. Use the marketplace's delete option in **Marketplaces**,
+    such as **Delete source**, then connect the fixed repository and set
+    availability again. **First check the fixed repository passes as a
+    fresh add**: the reconnect is one, held to the private-source rules
+    and the marketplace lists above, where an add from before them
+    stays; one they refuse leaves the plugin deleted with no way back,
+    so fix that first, or take **Not deletable yet** below.
+  - **Uploaded**: delete it from **Inventory** or **Plugins**, upload the
+    fixed plugin, and set its availability and group settings again;
+    until then it takes the marketplace's **Default access**.
+  - **Not deletable yet**: set it **Not available** for everyone, groups
+    with their own setting included, which hides it and deletes nothing.
 - **Delete source** "permanently deletes every plugin in that
   marketplace for every member".
 - **Both routes at once**: a developer whose managed settings install the

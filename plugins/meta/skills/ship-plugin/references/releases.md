@@ -1,10 +1,40 @@
-# Releases, tags and `engines`
+# Releases, versions, tags and `engines`
 
-The detail of `SKILL.md` step 4's `engines` bullet: the value, the
-clients that reject it, what `claude plugin validate` says of it, and
-how a client outside the newest release's range gets an earlier one.
-Each section names the code.claude.com pages it was read from, and
-when.
+Mostly the detail of `SKILL.md` step 4's `engines` bullet: the value,
+the clients that reject it, what `claude plugin validate` says of it,
+and how a client outside the newest release's range gets an earlier
+one. The first section is what moves a computed version. Each section
+names the code.claude.com pages it was read from, or the calls that
+measured it, and when.
+
+## What moves a version computed from a commit SHA
+
+plugins/loading § "How Claude Code computes the version" gives a
+relative path "The commit SHA of the installed directory", which reads
+as the folder's last commit. It is the marketplace repository's `HEAD`
+(measured 2026-12-09, plugins/loading). On 2.1.341, with the
+marketplace added by git URL and no `version` set unless a row says so:
+
+| Change committed | `claude plugin update` |
+| --- | --- |
+| a file outside every plugin, relative path | new version |
+| the entry's `description` alone, relative path | new version |
+| the entry gains `dependencies`, relative path | new version, `(+ 1 dependency: dep)` |
+| the entry's `description` alone, `git-subdir` from another repository | `already at the latest version` |
+| a file outside the subdirectory, in that other repository | new version, the path hash unchanged |
+| the entry gains `dependencies`, its `version` unchanged | `already at the latest version (1.0.0)` |
+| then the entry's `version` bumped | new version, `(+ 1 dependency: dep)` |
+
+The unbumped row also printed `Some of the marketplace's changes to
+"rel" aren't applied. They arrive with the next version. To take them
+now, if you trust them, uninstall and reinstall.` The calls, in
+`SKILL.md` step 6's throwaway `CLAUDE_CONFIG_DIR`, after each commit:
+
+```bash
+CLAUDE_CONFIG_DIR=<scratch>/config claude plugin marketplace update <marketplace>
+CLAUDE_CONFIG_DIR=<scratch>/config claude plugin update <plugin>@<marketplace>
+CLAUDE_CONFIG_DIR=<scratch>/config claude plugin list
+```
 
 ## The value and the clients that reject it
 
