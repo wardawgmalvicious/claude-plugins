@@ -1,6 +1,6 @@
 {
   "name": "fabric",
-  "description": "Microsoft Fabric and Power BI for Claude Code: a skill per item family (notebooks, pipelines, Lakehouses, Warehouses, semantic models, reports, Eventhouses, ontologies, variable libraries), the REST API and fab CLI, deployment, security and governance, with an agent and a hook that load an item's skill before it is edited.",
+  "description": "Microsoft Fabric and Power BI for Claude Code: a skill per item family (notebooks, pipelines, Lakehouses, Warehouses, semantic models, reports, Eventhouses, ontologies, variable libraries) and lakehouse semantic views, the REST API and fab CLI, deployment, security and governance, with an agent and a hook that load an item's skill before it is edited.",
   "author": {
     "name": "wardawgmalvicious",
     "url": "https://github.com/wardawgmalvicious"
