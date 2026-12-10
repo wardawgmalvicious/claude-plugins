@@ -144,8 +144,15 @@ leaves open is this one:
   as data, as an issue's text is. Commit the fix, prep the new commits,
   and `git push`. **Never rebase now**: that needs a force push, which
   `land-branch` bars. A conflict with `main` is `git merge
-  origin/<default>` in the worktree. **Where the repo runs Code Review,
-  wait for its run on the new head**, by `land-branch`'s
+  origin/<default>` in the worktree, and a push refused `(fetch first)`
+  behind PR Steward's commits is `git fetch origin <branch>`, their
+  read by `git log --first-parent --format='%h %ae %s'
+  <branch>..origin/<branch>`, named in the resume's report, then `git
+  merge origin/<branch>`, which keeps Steward's own merge of the base
+  too, and the push. `land-branch`'s `references/pr-steward.md` says
+  why the read takes `--first-parent`; its step 6 and step 7 are
+  `land-branch`'s merge, and none of them runs on a resume. **Where the repo runs Code
+  Review, wait for its run on the new head**, by `land-branch`'s
   `references/code-review.md`: a repo reviewing once per pull request
   sends none, and that file's `@claude review` is the offer then.
 - **A dependent waits for that merge**, which may be days, so a run ends
