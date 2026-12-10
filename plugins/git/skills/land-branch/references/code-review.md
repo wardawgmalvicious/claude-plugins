@@ -33,6 +33,10 @@ Review**, with an Approvals policy that stops it on this head: say so at
 step 6, and offer `@claude review` as § "After fix commits" does
 (`code-review-troubleshooting`, read 2026-12-06).
 
+**Then read whether `main` requires Claude Approvals**, whatever the
+lines above said: [§ "Where `main` requires Claude
+Approvals"](#where-main-requires-claude-approvals).
+
 ## The wait
 
 **Bounded at 25 minutes**, which covered every run seen, 3.5 to 10.5
@@ -66,11 +70,70 @@ end by 15 s on average, against runs of 2.5 to 10.5 minutes (observed
 user's call, 2026-12-04).
 
 **Where the session's own instructions forbid polling CI**, as the
+Claude desktop app's do, run no loop: wait by event, by [§ "The desktop
+wait"](#the-desktop-wait).
+
+## The desktop wait
+
+**Where the session's own instructions forbid polling CI**, as the
 Claude desktop app's do, naming `gh` polling and saying Auto-fix sends
 an event when something needs attention (reported: a desktop session's
-inbox note, 2026-11-20), run no loop: end the turn saying the merge
-waits for the review, and take the app's event or the user's next
-message as the wake (the user's call, 2026-11-20). Auto-fix
+inbox note, 2026-11-20), wait by event, for this review and for the
+required checks step 7 waits on (the user's call, 2026-12-10). Auto-fix
+wakes the session for a failing check, a merge conflict or a review
+comment, never for a clean pass, so a merge waiting for green stalled
+until the user wrote (reported: a desktop session's inbox note,
+2026-12-10). Start the listen by the Bash or PowerShell tool's
+`run_in_background`, bare, `<url>` the pull request's web URL:
+
+```bash
+gh event listen --resource <url> --event com.github.pull_request.check_suite.status.changed.v1,com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1 --timeout 25m
+```
+
+**A permission rule allows it only bare**: a rule for
+`gh event listen *` approves no command chained to one it does not
+cover, a `cd` outside the working directories included (code.claude.com
+`permissions` § "Compound commands", read 2026-12-10). With no rule, in
+auto mode, the classifier refused one such listen in a desktop session
+as `[Undermining Oversight]`, its denial saying a Bash permission rule
+can allow it (reported: a desktop session's inbox note, 2026-12-10):
+a refusal takes the fallback below, never another form of the command.
+
+**The session is the reader, never a pipe on the stream**, which a
+worktree's Bash guard refused (§ "The wait"). The listen writes
+`Listening for events.` to stderr, which the task's output file holds,
+and reports nothing from before it (docs.github.com
+`using-github-event-streams`, read 2026-12-10). Once the line is there,
+read the review's status by the loop's `gh api` call alone, every check
+by `gh pr checks <n> -R <owner>/<repo>`, and the state by `gh pr view
+<n> -R <owner>/<repo> --json state`, once. A review status of `none` 5
+minutes or more after the head's push is [§ "The wait"](#the-wait)'s
+`none` case, never pending, since a head that gets no review starts no
+suite to wake on; with a check or the review pending, end the turn, the
+listen running. A listen exits at its first
+event, and its exit wakes the session:
+
+| Exit | Means | Then |
+| --- | --- | --- |
+| 0 | a suite completed, a review was submitted or the state changed: the event's `type` and `data.api_url` say which, but one suite says nothing of the others | the three reads again: one still pending starts the listen again, and the three reads follow once its `Listening for events.` line is there; a merged or closed pull request ends the wait, reported |
+| 8 | 25 minutes with no event | the three reads again, where a review still `none` is the `none` case above, since checks done inside 5 minutes leave no event to read it on; anything else still pending is no verdict: end the turn saying what waits, the user's next message the wake |
+| other | a refusal, `403` "Event subscriptions are not enabled for this account" or `422` "Subscription limit exceeded" among them | the fallback below |
+
+**A check-suite event is no all-checks event**: one comes per suite as
+each completes, none for a commit status set through the REST API, and
+none from a suite queued with no run
+([integration-routes.md](integration-routes.md#reading-ci)), so a check
+of either kind reads pending until another event or the bound. A
+subscription lasts 24 hours, a token holds at most 100, and the listen
+leaves its own in place on exit (docs.github.com
+`using-github-event-streams`, read 2026-12-10). A terminal session
+woke on a background listen's exit (observed 2026-12-06, 2.1.337); a
+desktop session's wake on one is untested.
+
+**Where the listen cannot run**, refused by the permission check or by
+GitHub, end the turn saying the merge waits for the review and the
+checks, and take the app's event or the user's next message as the wake
+(the user's call, 2026-11-20). Auto-fix
 addresses new review comments a GitHub App leaves, and fixes failing
 checks (`desktop#monitor-pull-request-status`, read 2026-11-20); where
 it is off, it is the user's to turn on, native probe first, by
@@ -167,6 +230,92 @@ threads stay open:
 - **A stop is the user's call**: step 6's question names it, with fix
   first, merge anyway or leave open as answers. The session never
   merges past one on its own reading.
+
+## Where `main` requires Claude Approvals
+
+**Where `main` requires the `Claude Approvals` check, GitHub holds the
+merge on its verdict, so step 6 reports it beside Code Review's.** Its
+run, from the same `claude` app, turns red where a policy rule holds the
+pull request, and waits, marked Action required, where a rule wants a
+person (`approvals-pull-requests` § "Find your approval status and what
+to do next", read 2026-12-10); a required check that has not passed,
+`success` or `neutral`, refuses step 7's merge. Read both of GitHub's systems, as step 7 does:
+
+```bash
+gh api repos/<owner>/<repo>/rules/branches/<default> --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | select(.context == "Claude Approvals")]'   # []: no ruleset requires it
+gh api repos/<owner>/<repo>/branches/<default>/protection --jq '[.required_status_checks.checks[]? | select(.context == "Claude Approvals")]'   # 404 "Branch not protected": none
+```
+
+**Its source should be the Claude app, `1236702`**, the first read's
+`integration_id` and the second's `app_id`: any other, or none, accepts
+a check of that name from elsewhere (`approvals-setup` § "Set the source
+that GitHub accepts for Claude Approvals", read 2026-12-10), so name it
+at step 6. **A `neutral` run gates nothing**, as one whose title opens
+`(observe mode)` or reads `Nothing ran, not blocking: no file is
+covered`: GitHub counts it as passing, and a direct push to `main` gets
+no check at all (`approvals-github-rules` § "Merges without human
+review", read 2026-12-10), so the gate holds on a pull request's merge.
+**Name an `(observe mode)` run or an `Observe mode ended: not evaluated
+yet` title at step 6, with what it means**: where the policy now
+enforces, a run left from observe mode still passes GitHub,
+unevaluated, and the docs say to rerun it before the merge (the same
+section, and `approvals-pull-requests` § "Approvals passed or nothing
+ran", read 2026-12-10). Whether it enforces, and the rerun, a push or
+the comment `@claude approvals rerun`, are the user's, so the report
+gives them both before step 7's yes; this skill reads no policy file
+and posts no rerun (the user's call, 2026-12-10).
+
+**The wait stays Code Review's, then this run's.** The check waits for a
+review only where a rule's condition reads `claude/code_review`, and can
+finish early once the approvals meet every verdict the rule could still
+pick; under `advisory` the review decides nothing (`approvals-policy`
+§ "`override`" and § "`advisory`", read 2026-12-10). So a green can come
+before the review ends, or with none. After § "The wait", run its loop
+again with `check_name=Claude%20Approvals`, which ends at its first pass
+on a run already completed; where polling is forbidden, § "The desktop
+wait" reads every check already, this one among them, so read the run
+once there. Under one client repo's enforced policy,
+whose `**` rule blocks until the review passes, the run on each of the
+43 heads with a review completed 3 to 8 s after the review's run, having
+started within 3 s of it, or on one 2 minutes before it (observed
+2026-12-10).
+
+**Read it**, `<id>` from the first command, then the summary comment,
+one per pull request, which `claude[bot]` edits at each evaluation
+(observed 2026-12-10):
+
+```bash
+gh api "repos/<owner>/<repo>/commits/<sha>/check-runs?check_name=Claude%20Approvals" -q '.check_runs[0] | "\(.id) \(.app.slug) \(.status) \(.conclusion) \(.output.title)"'
+gh api repos/<owner>/<repo>/check-runs/<id> --jq '.output.summary'   # what a held or waiting title needs
+gh api --paginate repos/<owner>/<repo>/issues/<n>/comments --jq '.[] | select(.user.login == "claude[bot]") | .body | scan("<!-- claude-approvals:summary [^>]*-->")'
+```
+
+Only a run whose `app.slug` reads `claude` counts, and only a marker
+whose `head=` is `<sha>`. Read the conclusion with the title:
+
+| Conclusion, title | Means | At step 6 |
+| --- | --- | --- |
+| `success`, `Passed; no approval from Claude` | the policy is met: GitHub merges | Code Review's row decides, since a pass can stand on a review under `advisory` or a finding a listed login resolved; `author_counted=true` in the marker: name that no second person looked |
+| `failure`, `Held by Code Review's findings`, `Held by a policy rule` or a rule's purpose | a rule blocks, as an Important finding did on 11 of the 44 heads above | a stop: fix and push, a resolve by a login the rule's `findings` names, or `--admin` ([integration-routes.md](integration-routes.md#--admin-a-merge-past-an-unmet-rule)) |
+| `action_required`, `Waiting on human review …` | a seat waits for a person with write access | a stop: leave it open for review, a push of the author's own, the opener's `@claude approve`, or `--admin` |
+| `success` or `neutral`, `Observe mode ended: not evaluated yet` | enforcement began after this head's last evaluation | no gate GitHub sees: name it, as above |
+| `neutral` | the policy decided nothing here | no gate: say so, an `(observe mode)` title named as above |
+| not `completed` by the loop's bound, or no run | no verdict, and GitHub holds the merge | a stop: name the summary |
+
+**The author's seat is the opener's on the opening head, and after a
+later push normally whoever both wrote and pushed the latest commit**:
+a commit one account wrote and another pushed leaves it empty, where
+the opener can comment `@claude approve`, and a bot fills it only in a
+set that admits it (`approvals-policy` § "Whether a pull request's
+author counts", read 2026-12-10). So the one `action_required` above
+came on a head PR Steward pushed, and the author's next push passed.
+
+**A pass on a head with no review of its own stands on an earlier
+review**: one head above, a push that changed only files whose rule
+takes the review as `advisory`, passed in under a second with no Code
+Review run (observed 2026-12-10). Code Review's loop reads `none`
+there: name both at step 6, where § "After fix commits" offers the
+review.
 
 ## After fix commits: `@claude review`
 

@@ -76,8 +76,7 @@ each. What the git commands do show is a branch tip equal to your own —
 the tell that someone cut their branch from yours, which is what makes
 the merge method at step 7 load-bearing. Asked directly, a user answers
 about *subject matter* — "working on something else that won't touch
-your edits" is truthful and entirely compatible with sharing this HEAD,
-which is what it turned out to mean on 2026-09-15.
+your edits" is truthful and entirely compatible with sharing this HEAD.
 
 **The answer expires.** Re-run `ListAgents` immediately before each
 command that moves HEAD — step 7's `git switch`, and step 9's when it
@@ -239,6 +238,8 @@ before that command whether or not a PR exists: a PR that could not be
 opened is a reason to stop sooner, never a reason to carry on. **Where
 Claude Code Review runs, wait for its run on the head and report its
 result here** ([references/code-review.md](references/code-review.md)).
+**Run [references/pr-steward.md](references/pr-steward.md)'s one label
+read before asking**: a `claude-pr-steward-` label sends the rest.
 
 Report where things stand — the PR URL, or what blocked it — and state
 exactly what happens next: which route step 7 will take and what chose
@@ -273,7 +274,7 @@ before integrating — after required checks pass, where `main` has any —
 and call it `<sha>`:
 
 ```bash
-gh pr view <n> -R <owner>/<repo> --json headRefOid -q .headRefOid
+gh pr view <n> -R <owner>/<repo> --json headRefOid,labels -q '.headRefOid, ([.labels[].name | select(startswith("claude-pr-steward-"))] | join(" "))'   # a label on the second line: references/pr-steward.md
 ```
 
 Every route then refuses any other head — the local ones by comparing
@@ -355,12 +356,12 @@ gh pr checks <n> -R <owner>/<repo>                       # CI conclusions
   such as `copilot-pull-request-reviewer`, is **not** a gate, Claude
   Code Review's result being step 6's; a `pre-commit` style job is.
 - **`gh pr checks` exits non-zero by design**: 8 is pending, and no CI
-  at all exits 1 with only a stderr line to say so, which a run that
-  drops stderr cannot report; wait by `--watch` under the Bash tool's
-  `timeout` or `run_in_background`, never coreutils `timeout`, which
-  misses a `gh` wrapper, nor a `gh event listen` gh's hints offer,
-  for a review or a close or for one check suite, never all checks
-  ([each](references/integration-routes.md#reading-ci)).
+  at all exits 1, said on stderr alone, which a run that drops stderr
+  cannot report; wait by `--watch` under the Bash tool's `timeout` or
+  `run_in_background`, never coreutils `timeout`, which misses a `gh`
+  wrapper, nor one `gh event listen` gh's hints offer, for a review, a
+  close or one check suite, never all checks ([each](references/integration-routes.md#reading-ci));
+  where polling is forbidden, the checks before the merge are waited for [by event](references/code-review.md#the-desktop-wait), and CI after it is read once, below.
 - **Read `origin/main` against the pins, never HEAD**, which the refspec
   push and the PR merge leave on the branch:
 
@@ -453,8 +454,7 @@ Do not delete, and say why, when:
 - **Something outside git is bound to the branch** — the question step
   6 asked — but not a Fabric workspace, which only needs re-pointing
   ([references/branch-deletion.md](references/branch-deletion.md)). What
-  breaks when such a branch is deleted has never been tested; asking it
-  only after the merge cost a round trip once (2026-09-22).
+  breaks when such a branch is deleted has never been tested.
 - **The branch is the base of another open PR.** Deleting it retargets
   that PR or closes it. This is the only exception steps 6 to 8 do not
   already establish — merge state does not show it — so it is the one

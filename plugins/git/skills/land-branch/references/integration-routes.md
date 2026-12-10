@@ -84,7 +84,9 @@ workflow's push also stays off `main`, since what lands is the local
 tip rather than the PR head, and the PR stays open because its head is
 not reachable. A mismatch is the answer rather than an error to retry:
 find which side moved — `git log <sha>..<branch>` for the local branch,
-`git fetch origin pull/<n>/head` for the PR — before anything else.
+`git fetch origin pull/<n>/head` for the PR — before anything else. **A
+commit authored by `noreply@anthropic.com` among them**, as PR Steward's
+are, is read by [pr-steward.md](pr-steward.md#at-step-7-a-moved-head).
 
 **`gh`'s refusal is exercised.** On a private scratch repo, with gh
 2.103.3 and a push after the pin, `--match-head-commit <old>` answered
@@ -317,7 +319,10 @@ listed waits out its `--timeout` and exits 8, its stdout holding only
 the suites that did complete: no verdict. The hint goes to stderr
 alone, so the URL `gh pr create` prints stays clean, and the one it
 printed named review and state events, neither of which says CI has
-finished (observed 2026-12-02, gh 2.106.0).
+finished (observed 2026-12-02, gh 2.106.0). **Where the session's
+instructions forbid polling**, as the Claude desktop app's do, the wait
+is [code-review.md § "The desktop wait"](code-review.md#the-desktop-wait)
+instead: a listen, every check read again after each event.
 
 ## Reading what `main` requires
 
@@ -401,6 +406,15 @@ confirmed account, `--is-ancestor` exit 0, one merge in
 `<base>..origin/main` (gh 2.101.0, 2026-10-27). Nine of nine pull
 requests in a second such repo went in that way, by its only
 developer's knowing choice (2026-10-26).
+
+**A red or waiting `Claude Approvals` check is a required check left
+unmet**, so `--admin` skips it and, with it, the Code Review gate its
+policy holds: step 6 names both, with the review's findings, and asks
+for `--admin` by name
+([code-review.md](code-review.md#where-main-requires-claude-approvals)).
+Only an account that can bypass every rule requiring the check merges
+past it (`approvals-github-rules` § "Who can change or loosen a
+policy", read 2026-12-10).
 
 **Auto mode denies the bypass merge unless an ask rule covers it.** The
 classifier refused `gh pr merge … --admin`, retry included, as
