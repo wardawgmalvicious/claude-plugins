@@ -20,7 +20,7 @@ The 3 highest-leverage entry points (Monitor Fabric DW overview, Query Insights,
 - [queryinsights.exec_sessions_history (Transact-SQL)](https://learn.microsoft.com/sql/relational-databases/system-views/queryinsights-exec-sessions-history-transact-sql?view=fabric) — completed-session log, login info.
 - [queryinsights.long_running_queries (Transact-SQL)](https://learn.microsoft.com/sql/relational-databases/system-views/queryinsights-long-running-queries-transact-sql?view=fabric) — aggregate by `query_hash`, median vs last-run elapsed time.
 - [queryinsights.frequently_run_queries (Transact-SQL)](https://learn.microsoft.com/sql/relational-databases/system-views/queryinsights-frequently-run-queries-transact-sql?view=fabric) — recurring patterns by run count.
-- [queryinsights.sql_pool_insights (Transact-SQL)](https://learn.microsoft.com/sql/relational-databases/system-views/queryinsights-sql-pool-insights-transact-sql?view=fabric) — per-pool (SELECT vs NON SELECT) resource %, capacity, `is_pool_under_pressure` event log; pressure logged only once sustained a minute, and nothing while the warehouse is idle.
+- [queryinsights.sql_pool_insights (Transact-SQL)](https://learn.microsoft.com/sql/relational-databases/system-views/queryinsights-sql-pool-insights-transact-sql?view=fabric) — per-pool (SELECT vs NON SELECT) resource %, capacity, `is_pool_under_pressure` event log; pressure logged only once sustained a minute, and nothing while the warehouse is idle. Also vnode utilization (`vnodes_used`, `max_vnodes_available`, `includes_cache_vnodes`) with example queries, and the known issue of duplicate rows under warehouse snapshots.
 
 ## SQL pools
 

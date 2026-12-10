@@ -191,7 +191,11 @@ of 2026-12-05:
   nor through a cloud provider, a custom `ANTHROPIC_BASE_URL`,
   `apiKeyHelper` or `ANTHROPIC_AUTH_TOKEN`; nor in an organization under
   HIPAA or zero data retention, or, for a connector, customer-managed
-  keys (code.claude.com, *MCP*, read 2026-12-05).
+  keys (code.claude.com, *MCP*, read 2026-12-05). From a phone or
+  browser, Remote Control into an interactive terminal session: ask
+  Claude to use the skill, or from v2.1.332 send its command, which
+  needs the same approval as a skill Claude loads (code.claude.com,
+  *MCP*, read 2026-12-09).
 - **Not from the desktop app's own servers**: its connectors, Desktop
   extensions and servers from `claude_desktop_config.json`
   (code.claude.com, *MCP*, read 2026-12-05).
@@ -205,11 +209,11 @@ of 2026-12-05:
   settings > Connectors, with the organization's **Skills** setting on,
   or, for a server that is no connector, managed settings set
   `disableDirectMcpSkills` to `false`. An Owner can hold one
-  connector's skills at **Restrict to Ask** or **Restrict to Blocked**
-  by its **Default restriction for unconfigured tools**, which also
-  restricts its tools that have no restriction of their own, since
+  connector's skills at **Restrict to Always ask** or **Restrict to
+  Blocked** by its **Default restriction for unconfigured tools**, which
+  also restricts its tools that have no restriction of their own, since
   per-tool controls do not reach skills
-  (code.claude.com, *MCP*, read 2026-12-05).
+  (code.claude.com, *MCP*, read 2026-12-09).
 - **The scan goes by how the server was added.** Anthropic scans skills
   from a third-party Directory connector added on claude.ai, and from a
   custom connector while an Enterprise organization keeps **Skill and
@@ -227,4 +231,7 @@ of 2026-12-05:
   Anthropic keeps skills off for some connectors, which no setting
   changes; and where a connected server's `/mcp` page has no
   **Protocol** row, the page says to confirm it serves 2026-07-28 or
-  later (code.claude.com, *MCP*, read 2026-12-05).
+  later (code.claude.com, *MCP*, read 2026-12-05). Some servers list
+  skills only to v2.1.332 or later: on v2.1.331 that shows as a
+  **Protocol** row with no **View skills** option (code.claude.com,
+  *MCP*, read 2026-12-09).

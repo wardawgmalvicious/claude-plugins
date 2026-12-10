@@ -156,7 +156,8 @@ Every distributed request runs in a SQL pool: `SELECT` or `NON SELECT`
 by default, or one of the workspace's custom pools.
 `exec_requests_history` records each request's `program_name` and
 `sql_pool_name`, and `queryinsights.sql_pool_insights` logs each pool's
-configuration, capacity and pressure changes:
+configuration, capacity and pressure changes, and the vnodes (virtual
+nodes) it used against its limit:
 
 ```sql
 -- Which application ran in which pool, at what cost
@@ -173,13 +174,45 @@ FROM queryinsights.sql_pool_insights
 WHERE is_pool_under_pressure = 1
   AND [timestamp] > DATEADD(WEEK, -1, GETDATE())
 ORDER BY [timestamp] DESC, sql_pool_name;
+
+-- How close each pool came to its vnode limit in the last 24 hours
+SELECT sql_pool_name, [timestamp], vnodes_used, max_vnodes_available,
+       CAST(100.0 * vnodes_used / NULLIF(max_vnodes_available, 0)
+            AS decimal(5,1)) AS utilization_pct,
+       includes_cache_vnodes, is_pool_under_pressure
+FROM queryinsights.sql_pool_insights
+WHERE vnodes_used IS NOT NULL
+  AND [timestamp] >= DATEADD(DAY, -1, SYSUTCDATETIME())
+ORDER BY sql_pool_name, [timestamp];
 ```
+
+The three vnode columns, as Learn words them (read 2026-12-09):
+
+- `vnodes_used` (`int`): "Highest number of vnodes the pool used during
+  the reporting interval, across all warehouses and SQL analytics
+  endpoints in the workspace that use the pool. `NULL` when vnode data
+  isn't available for the interval."
+- `max_vnodes_available` (`int`): "Maximum number of vnodes the pool can
+  use, based on the workspace capacity and `max_resource_percentage`.
+  `NULL` when vnode data isn't available."
+- `includes_cache_vnodes` (`bit`): "`1` when `vnodes_used` includes
+  vnodes kept warm for caching."
+
+Joining busy rows to `exec_requests_history` on `sql_pool_name`, with
+the row's `timestamp` between a request's `start_time` and `end_time`,
+names the queries that ran while the pool was busy, **not the vnodes
+each used** (Learn's example D, read 2026-12-09).
 
 **The view is an event log, not a sample.** It records a pressure change
 only once the pressure has held for a minute, and records nothing while
 the warehouse is idle, so a gap is not evidence of calm. Reading it takes
 Contributor, or Viewer with Monitor. A request overlapping a pressure
 interval supports a correlation, not a cause (Learn, read 2026-10-24).
+
+**Known issue: a warehouse with warehouse snapshots can get duplicate
+rows** for the same `sql_pool_name` and `timestamp`, with identical
+values. Until it is fixed, remove them with `SELECT DISTINCT` before
+aggregating (Learn, read 2026-12-09).
 
 **Custom SQL pools** replace the two defaults with up to eight pools a
 workspace, each capped at a percentage of the backend nodes. Only a

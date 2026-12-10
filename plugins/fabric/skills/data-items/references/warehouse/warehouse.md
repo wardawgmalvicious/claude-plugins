@@ -21,6 +21,25 @@ changed since its date sends back to re-measure. An observed claim is cited
 or marked pending a doc check, and stands, marked observed, only where no
 page covers it.
 
+**No local engine checks a claim here**: the Warehouse and the SQL
+analytics endpoint run a T-SQL surface of their own
+([T-SQL surface area](https://learn.microsoft.com/fabric/data-warehouse/tsql-surface-area),
+read 2026-12-09), leaving out what SQL Server supports, such as triggers
+and recursive queries, and supporting what it lacks, such as `QUALIFY`
+and a `GROUP BY ALL` with no column list, where SQL Server's deprecated
+`GROUP BY ALL <columns>` parses and means something else. So a SQL
+Server or Azure SQL Database container passing or failing a statement
+is evidence neither way: Learn is, and a Fabric workspace where a claim
+needs a run. **A command Learn's unsupported list names outright takes
+no run**, such as `CREATE USER`, triggers or `SET ROWCOUNT`: Learn says
+"Don't try to use these commands", which may "appear to succeed" and
+still cause problems for the warehouse, so a success there is no
+support. An entry that qualifies a feature forbids only what its words
+do: `FOR JSON` anywhere but last, the table-valued regular-expression
+functions, whose scalar ones are a preview, and `BULK LOAD`, where
+`bcp` is a preview, as [t-sql-surface.md](references/t-sql-surface.md)
+lists what works.
+
 ## Unsupported Data Types — Use These Alternatives
 
 | Unsupported Type | Use Instead | Notes |
