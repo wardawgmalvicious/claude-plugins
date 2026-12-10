@@ -43,11 +43,13 @@ request Claude opened in the session merges. In any other case with
 uncommitted changes the worktree stays on disk with them, and for a
 local session Desktop removes both about 30 days after the session is
 archived or last opened, whichever is later. The release notes
-(claude.com/docs/cowork/changelog.md, read 2026-12-05) record fixes for
+(claude.com/docs/cowork/changelog.md, read 2026-12-09) record fixes for
 some cases of a worktree's work being lost on archive, delete or cleanup,
-in v18.19841.1 (2026-12-01) and v18.35363.2 (2026-12-04). Neither the
-page nor those two entries say whether archiving detaches a worktree it
-keeps.
+in v18.19841.1 (2026-12-01), v18.35363.2 (2026-12-04) and
+v18.57950.1 (2026-12-08), the last for a separate repository inside the
+worktree deleted on archive or delete, and for new files deleted by the
+automatic cleanup of unused worktrees. Neither the page nor those three
+entries say whether archiving detaches a worktree it keeps.
 
 ## Before step 3: a generated branch name
 
