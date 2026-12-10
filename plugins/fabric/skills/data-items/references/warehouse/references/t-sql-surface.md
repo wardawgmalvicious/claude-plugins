@@ -1,7 +1,9 @@
 # Supported T-SQL surface and OPENROWSET
 
 What works (as opposed to the unsupported lists in `warehouse.md`, which are the
-ones that bite), plus the OPENROWSET read/ingest surface.
+ones that bite), plus the OPENROWSET read/ingest surface. No local engine
+checks a line here, as `warehouse.md` says: a SQL Server or Azure SQL
+Database container's verdict on a statement is evidence neither way.
 
 ## Supported features
 
