@@ -33,10 +33,12 @@ for f in .claude/settings.json .claude/settings.local.json "${CLAUDE_CONFIG_DIR:
 done | tee "$S/rules.tsv"   # kind, rule, source file: one line per rule; nothing, none to match; a jq error on stderr is a failed read, never none
 ```
 
-**The bracket stands for an escaped parenthesis**, which the Bash tool
-breaks: it turns `\\` into `\` even in single quotes, and jq then fails
-to compile, `syntax error, unexpected '|'`, leaving the file empty
-(observed 2026-12-06, 2.1.337).
+**The bracket stands for an escaped parenthesis**, which needs no
+backslash. On Windows, 2.1.339 and earlier turned `\\` into `\` even in
+single quotes, and jq then failed to compile,
+`syntax error, unexpected '|'`, leaving the file empty
+(observed 2026-12-06, 2.1.337). 2.1.340 changed that to match Git Bash
+(Claude Code changelog, read 2026-12-09).
 
 **Only file rules are matched.** A `Bash`, `PowerShell` or MCP rule
 gates a command no brief's file list names, and a worker pushes

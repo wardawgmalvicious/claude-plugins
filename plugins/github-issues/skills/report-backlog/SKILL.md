@@ -141,9 +141,9 @@ name it gives, and never report the row as unplaced. A row it keeps in
 this tree is a peer, whose edits may be among the uncommitted changes.
 
 **Undeployed payload.** `Read` `~/.config/claude-accounts.json`. For
-**each** account's `configDir`, written with forward slashes (Bash turns
-`\\` into `\`), run all seven lines below, each as its own command (a
-loop loses `allowed-tools`' grant). Two accounts is fourteen commands.
+**each** account's `configDir`, written with forward slashes, run all
+seven lines below, each as its own command (a loop loses
+`allowed-tools`' grant). Two accounts is fourteen commands.
 Say "the payload copies match" for an account only after its seven have
 run, and name the accounts you diffed:
 
