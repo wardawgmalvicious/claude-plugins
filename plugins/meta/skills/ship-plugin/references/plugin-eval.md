@@ -24,6 +24,12 @@ evals/
 └── results/<timestamp>/  # written by each run: gitignore it
 ```
 
+- **Gitignore each suite's `results/`**: `evals/results/` in the
+  plugin's own `.gitignore`, or `/<plugins dir>/*/evals/results/`, such
+  as `/plugins/*/evals/results/`, in a marketplace's root one, where a
+  bare `evals/results/` matches only a root `evals/`, as a pattern with
+  a slash before its end is relative to its `.gitignore` (git-scm.com
+  `gitignore`, read 2026-11-14).
 - **`claude plugin eval init`**, from the plugin root, interviews the user
   and writes the cases; inside a Claude Code session it prints the
   interview for that session to follow. `--bare <name>` writes a blank
