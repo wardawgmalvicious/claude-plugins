@@ -16,7 +16,7 @@ check, and stands, marked observed, only where no page covers it.
 | A Spark job definition's V1 or V2 definition, or its run and Livy calls | [spark-job-definition-api.md](references/spark-job-definition-api.md) |
 | An environment's definition parts, or its staging, library and publish calls | [environment-api.md](references/environment-api.md) |
 | A lakehouse's definition, shortcuts, `enableSchemas` create payload, or its table, maintenance and MLV calls | [lakehouse-api.md](references/lakehouse-api.md) |
-| Workspace Spark settings and custom pools (the spec's `spark` folder, not an item) | Learn's [Workspace Settings](https://learn.microsoft.com/rest/api/fabric/spark/workspace-settings) and [Custom Pools](https://learn.microsoft.com/rest/api/fabric/spark/custom-pools); nothing here is measured |
+| Workspace Spark settings and custom pools (the spec's `spark` folder, not an item) | Learn's [Workspace Settings](https://learn.microsoft.com/rest/api/fabric/spark/workspace-settings) and [Custom Pools](https://learn.microsoft.com/rest/api/fabric/spark/custom-pools); the default runtime, `environment.runtimeVersion`, is read and set as *Delta MERGE* shows; nothing else here is measured |
 | A Spark job queued, slow or failed; Livy sessions; the History Server | [spark-monitoring.md](references/spark-monitoring.md) |
 | Error handling in a notebook's code | [error-handling.md](references/error-handling.md) |
 | A materialized lake view | [mlv.md](references/mlv.md) |
@@ -273,6 +273,30 @@ page, on by default in every runtime, does not say so (read
 by clause conditions only in a MERGE with no `NOT MATCHED` clause
 (`ClassicMergeExecutor.findTouchedFiles`, v3.2.0), so off Fabric
 filter unchanged rows out of the source instead.
+
+**A named `INSERT` list takes schema evolution on Runtime 2.0, not
+1.3.** With `spark.databricks.delta.schema.autoMerge.enabled` on, a
+MERGE whose `WHEN NOT MATCHED THEN INSERT (<cols>) VALUES (<exprs>)`
+names a column the target lacks added it on 2.0 and failed on 1.3 with
+``[DELTA_MISSING_SET_COLUMN] SET column `<col>` not found given columns: [...]``,
+the name lowercased: one table, statement and data on both runtimes
+(observed 2026-12-11, a client workspace pair, Delta 3.2.1.20261021.2 on 1.3 and 4.2.0.20260929.1 on 2.0).
+Learn's
+[schema evolution](https://learn.microsoft.com/fabric/data-engineering/delta-lake-schema-evolution)
+page shows only `INSERT *` and `UPDATE SET *` (read 2026-12-11), and
+which Delta release began to cover a named list is unread. So read the
+runtime first: the workspace default is `environment.runtimeVersion` in
+`GET /v1/workspaces/{id}/spark/settings`, an attached environment's is
+its `Setting/Sparkcompute.yml` `runtime_version`, and each commit's
+`commitInfo.engineInfo` names its engine. A workspace made before 2.0
+became the default keeps 1.3, and no item definition holds that
+default, so a step rehearsed in one stage can fail in the next. On 1.3,
+`ALTER TABLE ... ADD COLUMNS` first, or use `INSERT *` and
+`UPDATE SET *`; moving the workspace to 2.0 is a `PATCH` to the same
+path with `{"environment":{"runtimeVersion":"2.0"}}`, live from the next
+Spark session
+([runtimes](https://learn.microsoft.com/fabric/data-engineering/runtime),
+read 2026-12-11), and a migration its guide plans.
 
 ### New SQL analytics endpoint metadata sync (GA, November 2026)
 
