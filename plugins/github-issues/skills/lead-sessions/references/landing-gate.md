@@ -126,8 +126,14 @@ Write it filled to `$S/<stem>.gate-stop`; with a denial, to
 from the JSON:
 
 ```bash
-jq -b -j --rawfile t "$S/<stem>.gate-stop.in" '. as $j | $t | sub("<denials>"; [$j.permission_denials[] | "\(.tool_name): \(.tool_input.command // .tool_input.file_path // (.tool_input | tostring))"] | join("\n"))' "$J" > "$S/<stem>.gate-stop"; echo "exit=$?"
+jq -b -j --rawfile t "$S/<stem>.gate-stop.in" '. as $j | $t | sub("<denials>"; [$j.permission_denials[] | "\(.tool_name): \(.tool_input.command // .tool_input.file_path // (.tool_input | tostring))" | .[0:2000]] | join("\n") | .[0:20000])' "$J" > "$S/<stem>.gate-stop"; echo "exit=$?"
 ```
+
+**Each denial is cut at 2,000 characters and the list at 20,000**: the
+filled file goes to `claude.exe` as one argument, and Windows caps a
+command line at 32,767 characters, so one denied heredoc could
+otherwise stop the resume from starting; the worker's own transcript
+keeps each call whole.
 
 **A denial is filled, never retyped**: an `awk -v` fill turned `\|`
 into `|`, as `-v` reads escapes, where this kept a `\|`, quotes, a
