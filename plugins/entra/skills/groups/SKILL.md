@@ -96,8 +96,16 @@ the user's act, never the agent's.
 **Whether an eligible built-in role is active is the token's `wids`
 claim**, the template ids of the user's directory roles, Groups
 Administrator's being
-`fdd7a751-b60b-444a-984c-02652fe8fa1c`: the command above with `.wids`
-for `.scp`, on a token minted after the activation. Learn sets `wids`
+`fdd7a751-b60b-444a-984c-02652fe8fa1c`: the command above with
+`[.wids, .iat]` for `.scp`. The CLI can hand back a token it cached
+before the activation, whose `wids` lacks the role, so read the role as
+inactive only where `.iat`, its issue time in Unix seconds, is after the
+activation. On an older token, read the role from the directory instead,
+by the `transitiveMemberOf` call below; a write that needs the role
+waits for a fresh token, which the user takes on their yes, by
+`az logout` and `az login --tenant <tenant> --allow-no-subscriptions`,
+which an admin with no Azure subscription there needs, with the pinned
+`AZURE_CONFIG_DIR` set, then `az account show`. Learn sets `wids`
 per application, and only "from the section of roles present in
 Microsoft Entra built-in roles"
 ([access token claims](https://learn.microsoft.com/entra/identity-platform/access-token-claims-reference),

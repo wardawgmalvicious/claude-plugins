@@ -16,7 +16,7 @@
 <skill> is the org-data skill's folder, wherever it is installed; --no-project
 keeps uv from syncing the Python project of whatever repo it runs in. <folder>
 holds everything a run reads and writes, and it holds employees' personal data:
-fetch refuses one that git would track.
+fetch, report and rename refuse one that git would track.
 
 fetch reads every user with $expand=manager, following @odata.nextLink until
 none comes back, and writes users.json. It selects only what the audit reads
@@ -45,7 +45,7 @@ slips from eight. Two names one team goes by are past any check: the column
 sorts by spelling, so the user reads them side by side.
 
 rename sets, on fix-list.csv, one attribute to the --to value for each user
-holding a value spelled like a --from value, adding a row for each audited
+holding a --from value, case and spacing folded, adding a row for each audited
 holder the sheet lacks. It reads a cell as apply does: one apply plans
 nothing for, as report wrote it or trimmed once the tenant moved on, follows
 the tenant, so it is set only where its user holds an old spelling now, never
@@ -126,9 +126,13 @@ SHEET = ("id", "userPrincipalName", "displayName", "manager", *ATTRIBUTES)
 # What report wrote into each cell of the sheet, so apply can tell a cell the
 # user changed from one the tenant has changed since.
 BASELINE = "fix-list.base.json"
+# rename's drafts, put in place whole; each keeps its file's extension, so a folder
+# ignored by extension ignores it too.
+SHEET_DRAFT = "fix-list.rename.csv"
+BASELINE_DRAFT = "fix-list.base.rename.json"
 # Every file a run writes: each holds names, so git must ignore each.
 OUTPUTS = ("users.json", "findings.csv", "spellings.csv", "values.csv", "fix-list.csv", BASELINE,
-           "plan.csv", "apply-log.csv", "tree.mmd", "fix-list.csv.rename", BASELINE + ".rename")
+           "plan.csv", "apply-log.csv", "tree.mmd", SHEET_DRAFT, BASELINE_DRAFT)
 # What Excel saved back for a cell nobody edited (observed 2026-12-06, Excel 16.0
 # build 20625, en-US): 00123 as 123 and 12.50 as 12.5; 123456789012 as 1.23457E+11
 # and 1E5 as 1.00E+05; 3-14, 3/14, 10-12, MAR1 and March 14 as 14-Mar, 12-Oct or
@@ -351,6 +355,16 @@ def spelling_key(value: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", value.casefold().replace("&", " and ")).split())
 
 
+def rename_key(value: str) -> str:
+    """What rename matches --from by: case and spacing folded, every symbol kept.
+
+    spelling_key drops symbols, so C# Developer and C++ Developer share a key: fine for
+    a report a person reads, wrong for a rename that writes, so the user names each
+    spelling to replace, as values.csv lists them.
+    """
+    return " ".join(value.casefold().split())
+
+
 def variants(population: list[dict], attribute: str) -> list[Counter]:
     """Values of one attribute that differ only in case, spacing or punctuation."""
     groups: dict[str, Counter] = defaultdict(Counter)
@@ -511,6 +525,7 @@ def label(user: dict) -> str:
 
 def report(args: argparse.Namespace) -> int:
     folder = Path(args.folder).resolve()
+    refuse_tracked(folder)
     users = load(folder)
     by_id = {user["id"]: user for user in users}
     population = people(users, args.include_guests)
@@ -874,6 +889,7 @@ def apply(args: argparse.Namespace) -> int:
 def rename(args: argparse.Namespace) -> int:
     """Set one attribute to --to on the sheet wherever a --from spelling is held."""
     folder = Path(args.folder).resolve()
+    refuse_tracked(folder)
     users = load(folder)
     name = args.attribute
     new = args.to.strip()
@@ -881,18 +897,18 @@ def rename(args: argparse.Namespace) -> int:
         fail(2, "--to is empty, and a rename never clears a value")
     if len(new) > MAX_LENGTH.get(name, len(new)):
         fail(2, f"--to is {len(new)} characters, over {name}'s {MAX_LENGTH[name]}")
-    old_keys = {spelling_key(value) for value in args.old} - {""}
+    old_keys = {rename_key(value) for value in args.old} - {""}
     if not old_keys:
         fail(2, "--from names no value")
 
     def renamed(value: str | None) -> bool:
-        """A value this rename replaces: spelled like a --from value, and not --to itself."""
-        return bool(value) and spelling_key(value) in old_keys and value != new
+        """A value this rename replaces: a --from value, and not --to itself."""
+        return bool(value) and rename_key(value) in old_keys and value != new
 
     holders = [user for user in users if renamed(user.get(name))]
     if not holders:
-        fail(2, f"no user read holds a {name} spelled like --from, other than --to itself: "
-                "check it against values.csv")
+        fail(2, f"no user read holds a {name} matching --from, case and spacing folded and "
+                "every symbol kept, other than --to itself: check it against values.csv")
     sheet = folder / "fix-list.csv"
     header, rows = read_sheet(sheet)
     if name not in header:
@@ -994,14 +1010,29 @@ def rename(args: argparse.Namespace) -> int:
         print("left out nobody holding it")
     if typed:
         print(f"kept {plural(typed, 'cell')} the sheet already changed to another value")
+    # Audited holders of a value this rename leaves alone: a spelling of --to, or a spelling
+    # of a --from that a symbol sets apart, unless the sheet already gives them --to.
     new_key = spelling_key(new)
-    if new_key not in old_keys:
-        others = sum(1 for user in users if user["id"] in audited
-                     and (user.get(name) or "") not in ("", new)
-                     and spelling_key(user[name]) == new_key)
-        if others:
-            print(f"note: another spelling of --to is held by {plural(others, 'audited user')}: "
-                  "pass the --to value as a --from too, which takes every spelling of it")
+    old_spellings = {spelling_key(value) for value in args.old} - {""}
+    cells = {(row.get("id") or "").strip(): (row.get(name) or "").strip() for row in rows}
+    others = skipped = 0
+    for user in users:
+        value = user.get(name) or ""
+        if user["id"] not in audited or value in ("", new) or rename_key(value) in old_keys:
+            continue
+        key = spelling_key(value)
+        if key == new_key:
+            others += 1
+        elif key in old_spellings and cells.get(user["id"]) != new:
+            skipped += 1
+    if others:
+        print(f"note: a value values.csv lists as a spelling of --to, which no --from takes, "
+              f"is held by {plural(others, 'audited user')}: pass each that is the same value "
+              "as a --from too, never one a symbol sets apart, as C++ from C#")
+    if skipped:
+        print(f"note: a value values.csv lists as a spelling of a --from, which no --from "
+              f"takes, is held by {plural(skipped, 'audited user')}, who keep it: pass each "
+              "that is the same value as a --from too, never one a symbol sets apart")
     if not (set_held or added):
         print("nothing to write: the sheet is as it was")
         return 0
@@ -1011,7 +1042,7 @@ def rename(args: argparse.Namespace) -> int:
                      "displayName": user.get("displayName") or "", **written, name: new})
     # Written whole beside it, then put in its place, so a write that fails leaves the
     # filled sheet as it was.
-    draft = sheet.with_name(sheet.name + ".rename")
+    draft = folder / SHEET_DRAFT
     try:
         # Kept to put back, should the record of this rename fail below.
         original = sheet.read_bytes()
@@ -1034,7 +1065,7 @@ def rename(args: argparse.Namespace) -> int:
             baseline.setdefault(uid, {})[name] = current
         # Put in place whole, as the sheet is: a write cut short in place would leave a
         # record apply cannot read, with the sheet put back below.
-        record = folder / (BASELINE + ".rename")
+        record = folder / BASELINE_DRAFT
         try:
             record.write_text(json.dumps(baseline, indent=1, ensure_ascii=False) + "\n",
                               encoding="utf-8", newline="\n")
@@ -1141,7 +1172,8 @@ def main() -> int:
     rename_parser = commands.add_parser(
         "rename", help="set every cell holding one value to another on the fix list, for apply to plan")
     rename_parser.add_argument("--from", dest="old", action="append", required=True, metavar="VALUE",
-                               help="a value to replace, matched by spelling; repeat for more")
+                               help="a value to replace, matched with case and spacing folded and "
+                                    "every symbol kept; repeat for each spelling")
     rename_parser.add_argument("--to", required=True, metavar="VALUE", help="the value to set")
     apply_parser = commands.add_parser("apply", help="plan the fix list's changes; --write sends them")
     apply_parser.add_argument(
