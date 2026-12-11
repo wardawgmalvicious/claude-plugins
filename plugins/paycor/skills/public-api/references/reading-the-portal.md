@@ -20,6 +20,13 @@ the repo, run nothing from it, and commit none of it.
    last `<script src>` names the main script,
    `/static/js/main.<hash>.chunk.js`, and an inline script maps each
    lazy chunk's number to its hash, as `static/js/<n>.<hash>.chunk.js`.
+   Its keys are unquoted, as `16:"88318d0d"`, so a grep for `"16":`
+   finds none. The same script prints the CSS chunk map first, built as
+   `static/css/<n>.<hash>.chunk.css`, most of its hashes `31d6cfe0`:
+   take the map that ends `.chunk.js`, whose 30 pairs are the real
+   chunks (observed 2026-12-11, curl). A chunk path that does not exist
+   answers 200 with the shell itself, `text/html`, not 404, so an
+   answer of the shell's size is a wrong path (observed 2026-12-10).
 2. **The main script holds every sentence**, as a dictionary of
    `"key":"text"` pairs, English first, then French and Spanish. A
    `grep -o` for a phrase finds its pair: the guide's wording on the
@@ -33,10 +40,13 @@ the repo, run nothing from it, and commit none of it.
 4. **Another holds the News list**, as objects with `date`, `type`,
    `title` and `description`: `grep -l '"linkText"'`.
 5. **The API reference is two OpenAPI 3.0.0 documents**, v1 and v2,
-   each inside a `JSON.parse('...')` call. `grep -l
-   '"openapi":"3.0.0"'` found them in two chunks, either of which
-   serves. Cut the string out, undo the script's escaping of `\` and
-   `'`, and the rest parses as JSON for `jq`.
+   each inside a `JSON.parse('...')` call whose string opens
+   `{"x-generator":"NSwag…`, not `{"openapi"`. `grep -l
+   '"openapi":"3.0.0"'` found them in two chunks, each holding both, so
+   either serves. Cut the string from the last `JSON.parse('` before
+   that match to the first `')` no backslash precedes, undo the script's
+   escaping of `\` and `'`, and the rest parses as JSON for `jq`
+   (observed 2026-12-10, curl).
 
 ## What to check there
 

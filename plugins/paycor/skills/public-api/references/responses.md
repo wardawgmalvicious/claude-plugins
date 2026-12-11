@@ -26,13 +26,14 @@ The v1 document holds 84 paged schemas, and 83 of them, each named
 
 | Property | Holds |
 | --- | --- |
-| `records` | the page, at most 100 |
+| `records` | the page, at most 100, or 200 on the legal entity employee list (`SKILL.md` §4) |
 | `hasMoreResults` | "Whether additional API result records exist on the Paycor system" |
 | `continuationToken` | a GUID to send back as the `continuationToken` query parameter, "Used when partner is building their own URL" |
 | `additionalResultsUrl` | the next request's path and query, filters and `include` kept |
 
 The document calls it "pagination of results if maximum of 100 records
-per response is exceeded".
+per response is exceeded", which the legal entity employee list's own
+200 response raises to 200 (`SKILL.md` §4).
 
 The 84th, `ReportDetailsPublic`, differs: it is the 200 response of
 `GET /v1/Reporting/Details/Public/{transactionId}`, a file-import
@@ -79,7 +80,7 @@ the second null in the one answer seen
 | 429 | the application's shared budget is spent | wait the seconds the message names |
 | 500 or 502 on a large list (a client, 2026-12-01) | a timeout upstream | retry the GET with backoff; narrow by filter |
 | 500 on a POST or PUT | unknown: the write may have happened | never retry automatically |
-| A list of exactly 100 records | the first page only | follow `hasMoreResults` (`SKILL.md` §4) |
+| A list of exactly 100 records, or 200 from the legal entity employee list | the first page only | follow `hasMoreResults` (`SKILL.md` §4) |
 | A new endpoint answers 403 right after its Data Access was ticked | the scope was saved, not activated | as the first 403 row |
 
 ## The IDs
