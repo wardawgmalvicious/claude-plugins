@@ -161,9 +161,9 @@ and parts a type takes is its owner's, by the index below.
 POST /v1/workspaces/{wsId}/items/{itemId}/updateDefinition[?updateMetadata=true]
 ```
 
+- **All definition parts in one create or `updateDefinition` request total at most 128 MB**, whatever the item type ([Create Item](https://learn.microsoft.com/rest/api/fabric/core/items/create-item) and [Update Item Definition](https://learn.microsoft.com/rest/api/fabric/core/items/update-item-definition), read 2026-12-11; REST spec `f9be01f`, 2026-12-08, on the typed routes too).
 - **`?updateMetadata=true` controls whether `.platform` is honored.** Without it, any `.platform` part in `definition.parts` is silently ignored — `displayName`/`description` won't update.
-- Conversely, setting `?updateMetadata=true` *requires* a `.platform` part. The flag without `.platform` returns 400.
-- For content-only updates (typical), omit the flag.
+- Conversely, setting `?updateMetadata=true` *requires* a `.platform` part. The flag without `.platform` returns 400. For content-only updates (typical), omit the flag.
 - **`updateDefinition` replaces the whole definition**: send every part,
   changed or not. Learn's page says only that it "overrides the
   definition for the specified item" (read 2026-10-20); the symptom of a

@@ -7,9 +7,10 @@ people reason in the same terms.
 
 **Item type name: `Ontology`** — the `metadata.type` written into
 `.platform`, so a Git-synced workspace serializes it as
-`<display name>.Ontology`. Git integration lists it under **"IQ (preview)
-items"** alongside Plan — *not* under Data Science or Real-Time
-Intelligence, which is where people look first.
+`<display name>.Ontology`. Git integration lists it under **Fabric IQ**,
+as *Ontology (preview)* beside Plan, Graph Model and Graph QuerySet (read
+2026-12-10) — *not* under Data Science or Real-Time Intelligence, which
+is where people look first.
 
 Everything below is **preview**, verified against the docs on
 **2026-09-02** unless a section gives a later date. Re-check before

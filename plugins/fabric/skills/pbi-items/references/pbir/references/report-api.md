@@ -15,7 +15,7 @@ references: [pages.md](pages.md), [visual-json.md](visual-json.md),
 | Git folder | `<display name>.Report/` |
 | Learn definition | [Report definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/report-definition) |
 | Spec folder | [`report/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/report): `swagger.json`, `definitions.json`, `examples/` |
-| Spec read | `6f817cb`, 2026-11-03: 7 operations, all generic |
+| Spec read | `f9be01f`, 2026-12-11: 7 operations, all generic |
 
 ## Definition
 

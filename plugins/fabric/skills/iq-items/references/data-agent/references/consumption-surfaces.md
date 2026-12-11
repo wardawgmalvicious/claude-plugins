@@ -52,7 +52,7 @@ Beyond in-product chat (GA), a published data agent can be consumed from several
   apart, this client and the MCP endpoint named different months as the
   lowest (four runs, two per runtime, 2026-10-15): grade a run, not a
   question.
-- **Copilot Studio tool — GA.** In a Copilot Studio agent built on the GitHub Copilot harness, add the **Fabric IQ Data MCP** tool, pick a published data agent from the OneLake catalog, write the description the orchestrator routes on, and set the auth mode: **User** or **Maker** (see [authentication.md](authentication.md)). Repeat per data agent.
+- **Copilot Studio tool — GA.** In a Copilot Studio agent built on the GitHub Copilot harness, add the **Fabric IQ Data MCP** tool, pick a published data agent from the OneLake catalog, write the description the orchestrator routes on, and set the auth mode: **User** or **Maker** (see [authentication.md](authentication.md)). Repeat per data agent. The tool's connection uses the **Microsoft Fabric IQ** connector, which Learn says "is built only for the Fabric integration in Copilot Studio": it can't be used on its own or in other solutions, such as Power Automate flows, Power Apps or Azure Logic Apps (read 2026-12-10).
 - **Copilot Studio connected agent / Azure AI Foundry (Agent Service) — preview.** The earlier path, adding the data agent from the **Agents** category as a connected agent. Identity passthrough (On-Behalf-Of); see [authentication.md](authentication.md). Foundry now connects through MCP.
 
   **Tracing a Foundry agent's calls (preview, read 2026-12-03).** With

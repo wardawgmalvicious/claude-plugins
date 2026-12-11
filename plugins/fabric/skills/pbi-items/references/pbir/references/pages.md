@@ -42,10 +42,23 @@ Schema: `https://developer.microsoft.com/json-schemas/fabric/item/report/definit
 | Default 16:9 (Fluent 2 base theme — **the default for new reports**) | 1920 x 1080 |
 | Default 16:9 (Classic 2018 / Classic 2026 base theme) | 1280 x 720 |
 | Large 16:9 | 1920 x 1080 |
+| QHD 16:9 | 2560 x 1440 |
+| 4K UHD 16:9 | 3840 x 2160 |
 | Letter portrait | 816 x 1056 |
 | Tooltip | 320 x 240 |
 
 The Fluent 2 base theme is GA and is the default for new reports in Desktop and the service; it bumps the new-page default to 1920x1080. That a new report's initial page stays 1280x720 dates from the preview and is unverified since GA (2026-10-07); existing reports and existing pages don't auto-resize when switching base themes. The **Theme** pane (**Design** ribbon → **Customize theme**) also surfaces aspect-ratio presets for common page sizes. See [themes.md](themes.md) for base-theme switching.
+
+A custom theme can set the default page size for new pages; existing pages
+keep theirs
+([Learn](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-display-settings#set-default-page-size-in-a-theme),
+2026-12-11). Learn shows no key. The published
+[`reportThemeSchema-2.160.json`](https://github.com/microsoft/powerbi-desktop-samples/blob/main/Report%20Theme%20JSON%20Schema/reportThemeSchema-2.160.json)
+has `visualStyles` > `page` > `*` > `pageSize`, an array of objects with
+`pageSizeTypes` (`Widescreen`, `Standard`, `Letter`, `Tooltip` or `Custom`),
+`pageSizeWidth` and `pageSizeHeight`. That this is the key Learn means is
+read from the schema, not tested. See [themes.md](themes.md) for the theme
+file.
 
 ### pages.json
 

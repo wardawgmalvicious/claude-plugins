@@ -74,6 +74,53 @@ notebookutils.powerquery.executeQuery(query_name, script, connections=None)
 - `notebookutils.powerquery.help()` and `help("executeQuery")` list the
   module's own help.
 
+## Spark or a Python notebook
+
+**Write a Lakehouse table a Direct Lake model reads from Spark**, for
+V-Order and deletion vectors. **A new workspace writes no V-Order**: its
+default `writeHeavy` resource profile sets
+`spark.sql.parquet.vorder.default` to `false`, so before that write set
+it to `true`, or set `spark.fabric.resourceProfile` to `readHeavyForPBI`.
+`readHeavyForSpark` doesn't set it, though Learn's
+[V-Order](https://learn.microsoft.com/fabric/data-engineering/delta-optimization-and-v-order)
+page says it does; its
+[profiles overview](https://learn.microsoft.com/fabric/data-engineering/resource-profiles-overview)
+and
+[profile configurations](https://learn.microsoft.com/fabric/data-engineering/configure-resource-profile-configurations)
+agree it doesn't (read 2026-12-10). A Python notebook with DuckDB or Polars
+suits small reads, API ingestion and admin or metadata jobs, and pandas
+only where a library needs it. Learn's
+[Choosing a notebook kernel](https://learn.microsoft.com/fabric/data-engineering/fabric-notebook-selection-guide)
+weighs the choice (read 2026-12-10). Its Delta feature table per engine
+is dated June 2026, against Runtimes 1.3 and 2.0, and the open-source
+engines ship often, so check a feature there, not here. In its order:
+
+- **The table's Delta features.** No Python engine, delta-rs, DuckDB or
+  Polars, writes deletion vectors, on by default from Runtime 2.0, and
+  a write from one to a table that has them fails with compatibility
+  errors. Spark alone writes V-Order, which speeds Direct Lake reads,
+  and liquid clustering, identity and generated columns, Change Data
+  Feed and type widening. delta-rs and Polars lack column mapping, and
+  no Python engine reads a shallow clone.
+- **The compressed data size.** Python engines are faster under about
+  140 MB and still ahead at 1 to 2 GB; at 10 to 13 GB Spark with the
+  Native Execution Engine is competitive and a single-node engine can
+  run out of memory at low vCore counts; at 100 GB and above Spark is
+  fastest. Learn's line: the Python kernel under about 1 GB, Spark at
+  1 GB or growing to it, starting on a single-node 8-vCore session from
+  the starter pool, which starts in about 5 seconds and scales out with
+  no rewrite. Between 1 and 10 GB, where the engines trade places,
+  benchmark on real data.
+- **The workload's shape.** API orchestration, REST or gRPC calls and
+  small interactive exploration suit the Python kernel, whose default
+  node is 2 vCores to the starter pool's 8.
+- **The upkeep.** A table written only from Python engines needs
+  OPTIMIZE and VACUUM LITE run by hand through delta-rs, and only
+  Spark's full VACUUM clears orphaned files. DuckDB writes by INSERT
+  alone and never writes a checkpoint, so its log grows unbounded.
+  DuckDB and Polars have no live monitoring, Microsoft supports only
+  their OneLake integration, and their APIs change between versions.
+
 ## Python notebooks (no Spark)
 
 A Python notebook runs no Spark session, so most of this file does not
@@ -118,6 +165,8 @@ Python notebook has `kernel_info.name: "jupyter"`, a
 - **Delta needs no Spark here: delta-rs and DuckDB come preinstalled
   to read and write it**, with Polars and scikit-learn, though "some
   Delta Lake features might not be fully supported" (Python experience, read 2026-11-12).
+  Which ones, and when they rule a Python notebook out: § Spark or a
+  Python notebook, above.
   pandas, pyodbc and `requests` imported with no install as well (observed 2026-11-07, a client workspace's probe runs).
 - **`notebookutils.data.connect_to_artifact()` returns a T-SQL
   connection** to a lakehouse, a warehouse or a SQL database, in
@@ -186,7 +235,11 @@ To keep the results, use a table or an MLV ([mlv.md](references/mlv.md)).
 
 - Run `OPTIMIZE` regularly to compact small files (target 128 MB – 1 GB per file)
 - Run `VACUUM` to remove unreferenced files
-- V-Order write optimization is default — do not disable
+- V-Order is on by default in a workspace created before April 2025 and
+  off in a newer one (§ Spark or a Python notebook, above; Learn's
+  [Lakehouse and Delta Lake tables](https://learn.microsoft.com/fabric/data-engineering/lakehouse-and-delta-tables),
+  read 2026-12-10), so read `spark.sql.parquet.vorder.default` in the
+  session
 - Avoid high-cardinality partition columns; aim for partitions ≥ 1 GB
 - SQL Endpoint metadata sync lag is normally < 1 minute but increases with: many lakehouses per workspace, small-file fragmentation, large ETL volume, or SQLEP idle > 15 min (this describes the legacy background sync)
 

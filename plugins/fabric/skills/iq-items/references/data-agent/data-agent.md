@@ -148,6 +148,6 @@ Restating the caps from above: **read-only**, **5 data sources** per agent, **10
 Detail lives in [references/](references/) — each section above links the file that carries its full version.
 
 - Microsoft Learn: [Fabric data agent concept](https://learn.microsoft.com/en-us/fabric/data-science/concept-data-agent)
-- Microsoft Learn: [Data agent configurations](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-configurations)
+- Microsoft Learn: [Data agent context](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-context)
 - Microsoft Learn: [Data agent tenant settings](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-tenant-settings)
 - Comprehensive MS Learn link bundle (create / consume / Foundry / governance): [references/REFERENCE.md](references/REFERENCE.md)

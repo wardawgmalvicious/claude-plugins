@@ -58,9 +58,14 @@ changes: `configuration.goals` is removed, with goals now written in
 `instructions`, and `configuration.recipient` is replaced by
 `messageDestination` (§ 3). The [item definition
 overview](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/item-definition-overview)
-did not list the type when this file was written (2026-09-02, ~30
-types), and its index is incomplete; do not read an absence there as "no
-item definition". The schema above is live and returns 200.
+lists **Operations agent definition** under *Definition Details for
+Supported Item Types* (read 2026-12-10; absent on 2026-09-02). Its index
+is still incomplete: Apache Airflow job is not on it, though Data
+Factory's [API
+page](https://learn.microsoft.com/fabric/data-factory/apache-airflow-jobs-api-capabilities)
+shows that item's `getDefinition` (read 2026-12-10). So do not read an
+absence there as "no item definition". The schema above is live and
+returns 200.
 
 **One item type, two front doors.** Real-Time Intelligence documents the
 general item; Data Factory documents [Operations Agent for
@@ -72,19 +77,16 @@ Save/Start/Stop ribbon. There is also an ontology-grounded front door in
 [IQ](https://learn.microsoft.com/fabric/iq/ontology/how-to-create-operations-agent).
 All three write this same `Configurations.json`.
 
-## 2. The ALM listing trap
+## 2. Where the ALM lists put it
 
-**Look for its Git story under *Data Factory*, not Real-Time
-Intelligence.** [Git integration → Supported
+**Git integration and deployment pipelines both support it, in preview,
+under *Real-Time Intelligence*.** [Git integration → Supported
 items](https://learn.microsoft.com/fabric/cicd/git-integration/intro-to-git-integration#supported-items)
-carries **Operations Agent *(preview)*** in the *Data Factory items*
-group, linking to the pipeline page. The Real-Time Intelligence group
-lists ten items and **not** this one. Deployment pipelines files it the
-same way.
-
-Reasoning "it is an RTI item, so its Git story is on the RTI Git page"
-finds nothing and concludes it is unsupported. It is supported, in both,
-and both say preview.
+and [Deployment pipelines → Supported
+items](https://learn.microsoft.com/fabric/cicd/deployment-pipelines/intro-to-deployment-pipelines#supported-items)
+each carry **Operations Agent *(preview)*** in that group, and neither
+lists it under Data Factory (both read 2026-12-10). On 2026-09-02 it sat
+under Data Factory, so a note that sends you there is out of date.
 
 ## 3. The definition schema
 
@@ -203,14 +205,15 @@ equivalent exists on `fabricItemConnection`, which is
 `additionalProperties: false`. So a data source can be swapped per
 environment through a variable library and an action target cannot.
 
-**Two caveats on that, both dated 2026-09-02.** The [variable library
+**The docs back that; no live resolve does yet.** The [variable library
 supported-items
 list](https://learn.microsoft.com/fabric/cicd/variable-library/variable-library-overview#supported-items)
-names seven consumers — Pipeline, lakehouse shortcut, Notebook, Dataflow
-Gen 2, Copy job, User data functions, Plan — and **Operations Agent is
-not one of them**. The schema permits the string; nobody has confirmed
-the *service* resolves it. **Round-trip it before relying on it**, and if
-it does not resolve, that is the finding worth recording.
+names **Operations agent data sources** under Real-Time Intelligence,
+linking to the definition page's variable-references section (read
+2026-12-10; absent on 2026-09-02). The schema permits the string; nobody
+has confirmed the *service* resolves it. **Round-trip it before relying
+on it**, and if it does not resolve, that is the finding worth
+recording.
 
 **Learn's definition page now documents the string** (read 2026-10-20):
 a `dataSources` entry may be a variable reference, inline objects and
@@ -348,9 +351,9 @@ same split [graph.md](graph.md) documents for `GraphModel`.
   will fail on the `$schema` key Fabric wrote, and may fail again on an
   absent `playbook` (§6).
 - **Don't rely on the variable reference in `dataSources`** until it has
-  been round-tripped — the schema and Learn's definition page permit it,
-  but the variable library's supported-items list does not name this
-  item (§4).
+  been round-tripped — the schema, Learn's definition page and the
+  variable library's supported-items list all claim it, but nobody has
+  confirmed the service resolves it (§4).
 - **Choose the Eventhouse or ontology against the agent's limits**, not
   after. Regular tables only, ontology in the same workspace, no `AND`
   conditions on an ontology — none is workaroundable later, and all are

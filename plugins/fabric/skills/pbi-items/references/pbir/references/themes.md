@@ -330,7 +330,7 @@ The 3 highest-leverage entry points (use report themes / create custom themes / 
 
 #### Filter pane styling (cross-skill — owned by theme)
 
-- [Format filters in Power BI reports — Theming for Filters pane](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-filter#theming-for-filters-pane) — the theme keys (`outspacePane`, `filterCard`) where filter-pane colors/text/widths live (per the parent skill's split: `outspacePane` *visibility* on report.json, *styling* in theme).
+- [Format filters in Power BI reports — Customize the Filters pane with a theme](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-filter#customize-the-filters-pane-with-a-theme) — the theme keys (`outspacePane`, `filterCard`) where filter-pane colors/text/widths live (per the parent skill's split: `outspacePane` *visibility* on report.json, *styling* in theme).
 
 ### See also
 
