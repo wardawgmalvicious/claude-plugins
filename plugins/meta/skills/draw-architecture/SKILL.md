@@ -78,12 +78,12 @@ show, or what one side starts and the outside answers:
 - what it reaches over the network.
 
 [references/finding-crossings.md](references/finding-crossings.md) has
-each kind's question and the greps that answered it for a Tauri app.
-**For another stack, find its own names for these kinds by reading its
-entry points**; that reference lists no other stack's, since none was
-read. A repo's own rule or README on its invariants names most
-crossings in prose: read it before grepping, and check each against the
-code.
+each kind's question and the greps that answered them for a Tauri app
+and a one-runtime Express server. **For another stack, find its own
+names for these kinds by reading its entry points**; that reference
+lists no other stack's, since no other was read. A repo's own rule or
+README on its invariants names most crossings in prose: read it before
+grepping, and check each against the code.
 
 **Record, per crossing**: the two ends, the mechanism, what it carries,
 and the file and pattern that proved it. That last column becomes the
@@ -157,8 +157,32 @@ size in pixels at scale 1, `ok` or what it is over, and its path.
 **Look for**, in each image: a label cut off or laid over another; an
 arrow that cannot be followed from end to end; a part drawn far from
 what it talks to; `TALL` or `WIDE`, which is a diagram over 1,200
-pixels high or 1,600 across, this skill's own limits. Redraw and render
-again until it reads at one screen.
+pixels high or 1,600 across, this skill's own limits. In a draw, redraw
+and render again until it reads at one screen.
+
+**On `TALL` in a draw, cut in this order**; in an audit it is a finding
+for step 8's table, cut only on the yes. Drop each edge that crosses
+nothing: in a one-runtime repo, a call between two of the process's own
+parts, bar one a bold claim needs. Move what the host hands the
+process, such as its settings or a health probe, into the subgraph's
+title and the prose: drawn as edges, they pulled their node above its
+subgraph. Then
+widen the label wrap with frontmatter in the fence, Mermaid's
+`flowchart.wrappingWidth` (Mermaid's config schema, read 2026-12-11),
+unchecked on GitHub, where 260 turned four-line labels into two
+(observed 2026-12-11, mermaid-cli 12.2.0):
+
+```text
+---
+config:
+  flowchart:
+    wrappingWidth: 260
+---
+flowchart TD
+```
+
+A one-runtime server's first render, 15 nodes and 19 edges, drew 784 by
+1,345; cut so, 11 and 13 drew 784 by 775 (observed 2026-12-11).
 
 **With no `mmdc`, exit 3, the diagram is unrendered: say so, and never
 report it as checked.** The install is the user's, once:
@@ -246,17 +270,23 @@ whole, then:
 1. **Find its sources section.** Each bullet names a pattern and a
    file: run every one again, as step 2 does.
 2. **Compare both ways.** A crossing the code has and the diagram
-   lacks; an edge or a node with no code behind it; a label naming a
-   mechanism the code no longer uses.
+   lacks, bar what the host hands the process where a subgraph's title
+   or the prose names it; an edge or a node with no code behind it; a
+   label naming a mechanism the code no longer uses.
 3. **Check the prose against the code and against itself**: every
    count, name and path a paragraph states, and any fact the file
    states twice. Two statements of one fact that differ are a finding
-   even before the code is read.
+   even before the code is read. Render the file too, where it is, by
+   step 5's command, and edit nothing before the yes: `TALL`, `WIDE`, an
+   unreadable part or a parse error is a finding, not step 5's cue to
+   fix it, and a file with no fence has nothing to render.
 4. **List the findings in one table**: where in the file, what it says,
    what the code shows with its file and line, and the fix. Ask once,
    by `AskUserQuestion`, whether to make them.
 5. **On a yes, make each with Edit**, changing only the lines a finding
-   names, and render again by step 5 where a fence changed.
+   names, and render again by step 5 where a fence changed. A `TALL`,
+   `WIDE` or unreadable part that only this render shows is reported,
+   not cut.
 6. **With no finding, change nothing**, and say the file matched the
    code at the commit read.
 
@@ -274,7 +304,9 @@ section exists to save.
 ## 9. Report
 
 - **Drawn**: the file, its line count, the diagram's size from the
-  render, and the pointer added or offered.
+  render, and the pointer added or offered; on a stack
+  [references/finding-crossings.md](references/finding-crossings.md)
+  gives no patterns for, say the patterns were found in this run.
 - **Declined**: why no diagram serves, and the table that does.
 - **Audited**: each finding as fixed or left, and what was not checked.
 - **Unrendered**: say it in the first line, with the install line.

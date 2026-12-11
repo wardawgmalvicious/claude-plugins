@@ -2,11 +2,11 @@
 
 Read at step 2 of `draw-architecture`, and at step 8 to rerun a file's
 sources. It holds the question each kind of crossing answers, and the
-greps that answered them for one stack, Tauri 2, the only one read
-(observed 2026-11-21). **For any other stack the questions hold and the
-patterns do not**: find that stack's own names by reading its entry
-points, and write them into the file's sources section, so the next
-audit has them.
+greps that answered them for two stacks, a Tauri 2 app (observed
+2026-11-21) and a one-runtime Express server (observed 2026-12-11).
+**For any other stack the questions hold and the patterns do not**: find
+that stack's own names by reading its entry points, and write them into
+the file's sources section, so the next audit has them.
 
 ## The questions
 
@@ -33,6 +33,17 @@ edge by which it is.
 **A gate has no edge.** What cannot cross is said in a paragraph, such
 as "the webview's own script reaches no network", with the setting that
 makes it so in the sources section.
+
+**A browser a server redirects is a party of its own.** It carries
+every hop of a sign-in (the server's redirect to the identity provider,
+the provider's return, the redirect back to the client), so it takes a
+node and edges, though the code never calls it (observed 2026-12-11,
+2.1.345).
+
+**Grep where an object is built and passed, not only its class.** A
+cache found as a class's default parameter was the wrong one: the shared
+cache was built in the app factory and passed in, and a review of the
+diagram caught it (observed 2026-12-11, 2.1.345).
 
 ## The worked example: a Tauri 2 app
 
@@ -96,6 +107,33 @@ What it shows that no single file did: four mechanisms join the webview
 and the core, a command, an event, a `Channel` and the asset protocol,
 so a new feature picks one of the four; and the core starts other
 programs in different ways, which decides what each can do.
+
+## The worked example: a one-runtime Express server
+
+A Node/Express server hosted on Azure App Service, its Bicep in the
+repo. It has one runtime, so no halves: each crossing is between the
+process and something outside it. These patterns were run, each
+confirmed by a hit or an absence (observed 2026-12-11, 2.1.345). In the
+table, `\|` is Markdown's escape (GFM spec, example 200, read
+2026-12-11): **pass Grep a bare `|`**, since `\|` there matches a
+literal pipe, so the pattern finds nothing and says nothing.
+
+**The verbs and names in these patterns are that app's own.** In another
+repo, add `put`, `patch`, `delete` and `route` to the route pattern, run
+it for each router's variable name as well as `app`, and put the repo's
+fetcher and store names in place of these.
+
+| Pattern | Run over | Answers |
+| --- | --- | --- |
+| `app\.(get\|post\|use\|all)\(` | the app factory | every route of this app: the calls from clients and browsers |
+| `router\.use\(` | a mounted library router and its handlers | the endpoints a router serves for the app |
+| `fetch\(` | `src/` | the direct outbound calls |
+| `this\.fetcher\(`, `opts\.fetch \?\? fetch` | `src/` | an outbound call through an injected fetcher, which `fetch\(` misses |
+| `res.redirect\(` | the sign-in handlers | not calls: hops the browser carries, a sign-in's redirects |
+| the store's methods, `TableClient` | the store layer | what persists, and where |
+| `new Map`, `new WeakMap` | `src/`, the app factory included | per-process caches, which no second instance shares |
+| `child_process`, `writeFile` | `src/` | none there: it starts no program and writes no file |
+| `@Microsoft.KeyVault`, `healthCheckPath`, the instance count | the Bicep | what the host hands the process, and how many copies run |
 
 ## Not read
 
