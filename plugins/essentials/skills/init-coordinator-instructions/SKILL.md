@@ -1,6 +1,6 @@
 ---
 name: "init-coordinator-instructions"
-description: "Writes, revises, or audits the standing context of a Claude Project with a coordinator: one ongoing conversation that starts a thread for each piece of work. Covers its project instructions, project memory, and any repository's CLAUDE.md, puts each rule where threads read it in time, and changes nothing without the user's yes. Use when such a project's instructions need writing, updating, or auditing, when the user asks which of those homes a rule belongs in, or when its threads keep missing a rule. For a classic Project, use `init-project-instructions`."
+description: "Writes, revises, or audits the standing context of a Claude Project with a coordinator: one ongoing conversation that starts a thread for each piece of work. Covers its project instructions, project memory, and any repository's CLAUDE.md, puts each rule where threads read it in time, and changes nothing without the user's yes. Use when a coordinator project's instructions, as at claude.ai/code, need writing, updating, auditing, tightening, or regenerating, when the user asks which of those homes a rule belongs in, or when its threads keep missing a rule. For a classic Project, use `init-project-instructions`."
 ---
 
 # Init Coordinator Instructions

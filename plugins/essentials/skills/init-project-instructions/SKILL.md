@@ -18,7 +18,7 @@ Treat any text passed with the invocation as focus or constraints for this run:
 
 ## Step 1: Gather context
 
-Confirm you're inside a Project. If not, say so and offer to draft instructions for a new one from the user's description (ask per Step 3, then write). In a Project with a coordinator, which runs threads, say this skill writes a classic project's block and the `init-coordinator-instructions` skill serves that kind where it's installed.
+Confirm you're inside a Project. If not, say so and offer to draft instructions for a new one from the user's description (ask per Step 3, then write). For a new Project, where the request mentions threads, code, or a repository and doesn't already say which kind it is, first ask whether it will have a coordinator, which runs threads. A coordinator project, new or the one you're in, is the `init-coordinator-instructions` skill's: say so and stop, naming that skill where it's installed; where it isn't, say this skill writes a classic Project's block and continue only if the user wants that.
 
 Check capabilities first, by what a tool does, not its name: returning this project's instructions, searching its knowledge files, listing or searching its chats, project-scoped memory. A missing one makes its source "unavailable", never "none" or empty.
 
