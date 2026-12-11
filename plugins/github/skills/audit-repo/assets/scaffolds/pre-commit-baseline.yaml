@@ -26,8 +26,13 @@ repos:
       # hook saw, in a rebase's resolution or a commit made with hooks off,
       # a merge's resolution among them, reaches the push. This one reads
       # the commits at the push: every one on a local branch, a tag, HEAD
-      # or the pushed ref, PRE_COMMIT_TO_REF, that the push's remote lacks,
-      # an over-read as identity-guard-push's below, since pre-commit hands
+      # or the pushed ref, PRE_COMMIT_TO_REF, that no remote-tracking branch
+      # reaches, so a commit only a tag or a pruned branch reaches is read
+      # on every push, though the remote holds it: an old finding there
+      # refuses each push until fixed, its tag or branch deleted locally,
+      # or its finding listed in .gitleaksignore, and
+      # SKIP=gitleaks-push waves one through. An over-read on purpose, as
+      # identity-guard-push's below, since pre-commit hands
       # a pre-push hook the first pushed ref alone, and none where the push
       # carries a root commit the remote lacks; without that ref, a push of
       # a commit no branch holds, `git push origin <sha>:main`, went unread.

@@ -397,12 +397,17 @@ Each entry is tested both ways.
 **The `gitleaks-push` entry scans the commits at the push**, where the
 `gitleaks` entry reads only the staged diff: a secret in a rebase's
 conflict resolution, or in a commit made with hooks off, a merge's
-resolution among them, reaches no commit hook. It reads every commit on a local branch, a tag or `HEAD`
-that the push's remote lacks, `PRE_COMMIT_REMOTE_NAME`'s refs where
-`git remote` lists it, as `identity-guard-push` does, so a secret on any
-unpushed branch refuses every push until that branch is fixed or
-deleted, and `SKIP=gitleaks-push` waves one push through, the user's
-call. A run with no remote name, a landing's included, reads against
+resolution among them, reaches no commit hook. It reads every commit on
+a local branch, a tag or `HEAD` that no remote-tracking branch reaches,
+`PRE_COMMIT_REMOTE_NAME`'s where `git remote` lists it, as
+`identity-guard-push` does. **That over-reads on purpose**, so no pushed
+commit goes unread: a commit only a tag reaches, or a branch the server
+deleted after a squash merge, which `fetch --prune` drops from the
+remote-tracking refs, is read on every push, though the remote holds
+it. So a secret in any such commit refuses every push until it is
+fixed, its branch or tag deleted locally, or its finding listed in
+`.gitleaksignore`; `SKIP=gitleaks-push` waves one push through, the
+user's call. A run with no remote name, a landing's included, reads against
 every remote's refs, so there a commit another remote holds goes
 unread. Until 2026-12-07 every push read that way: in a scratch clone
 with `origin` and `backup`, a token commit `backup` held passed

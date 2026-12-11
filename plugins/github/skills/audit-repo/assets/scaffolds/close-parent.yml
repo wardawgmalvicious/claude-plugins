@@ -22,7 +22,9 @@ name: close-parent
 # one with none as not planned, so stateReason still tells a landing from
 # a drop. A parent labelled `standing` takes more sub-issues later, so it
 # stays open and the walk stops there. A parent in another repository is
-# out of this token's reach, so the walk stops there too.
+# out of this token's reach, so the walk stops there too. A sub-issue it
+# cannot read counts as open, so its parent stays open; what GitHub
+# returns for one is unread (2026-12-10).
 on:
   issues:
     types: [closed]
@@ -39,6 +41,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
+          # A parent holds 100 sub-issues at most (read 2026-12-10), so one
+          # page of subIssues reads them all.
           # The $ names below are GraphQL's variables, not the shell's.
           # shellcheck disable=SC2016
           query='query($owner: String!, $name: String!, $number: Int!) {
@@ -50,6 +54,7 @@ jobs:
                   repository { nameWithOwner }
                   labels(first: 100) { nodes { name } }
                   subIssues(first: 100) {
+                    totalCount
                     nodes { number state stateReason repository { nameWithOwner } }
                   }
                 }
@@ -71,6 +76,8 @@ jobs:
             # The parent this run closed a step ago counts as closed, with
             # the reason written: a read that still showed it open would stop
             # the walk, and its close starts no run to come back for this one.
+            # A sub-issue this token cannot read, null in nodes or left out
+            # of them and counted in totalCount, counts as open.
             fields=$(jq -rb --arg repo "$GITHUB_REPOSITORY" \
               --arg closed "$closed" --arg closed_as "$closed_as" \
               '.data.repository.issue.parent // empty
@@ -81,7 +88,8 @@ jobs:
                    else . end] as $subs
               | [.number, .state, .repository.nameWithOwner,
                  ([.labels.nodes[].name] | index("standing") != null),
-                 ([$subs[] | select(.state == "OPEN")] | length),
+                 ([$subs[] | select(. == null or .state != "CLOSED")] | length)
+                   + ([.subIssues.totalCount - (.subIssues.nodes | length), 0] | max),
                  ([$subs[] | select(.stateReason == "COMPLETED")] | length)]
               | @tsv' <<<"$reply")
             read -r parent state repo standing open completed <<<"$fields"
