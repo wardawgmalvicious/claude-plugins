@@ -122,8 +122,8 @@ each older request from a fresh server, and `legacy: 'reject'` makes the
 endpoint modern-only, shutting out every 2025-revision client, among them
 the Claude connections that send `initialize` unasked; where Claude asks,
 it takes 2026-07-28 by `server/discover` from a server listing it within
-a second or two, as Claude Code's v2 runtime does for cloud-session
-connectors. v2 froze the authorization-server helpers, § 3.
+a second or two (elicitation page, above); Claude Code's v2 runtime asks
+claude.ai connectors too. v2 froze the authorization-server helpers, § 3.
 
 ## 2. The endpoint
 
