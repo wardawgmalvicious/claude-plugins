@@ -4,7 +4,8 @@ Detail split out of [ontology.md](ontology.md). Everything here was verified
 against the Microsoft Learn docs on **2026-09-02** unless a section gives
 a later date. The workload is in preview; re-check anything load-bearing.
 
-§ 1 is also the ontology's definition and REST reference. Generic CRUD,
+The opening and § 1 are also the ontology's definition and REST reference.
+Generic CRUD,
 `getDefinition` and `updateDefinition`, long-running operations and
 pagination are `rest-api`'s, § Definition APIs and § Long-Running
 Operations; the MCP server is [ontology-mcp.md](ontology-mcp.md)'s.
@@ -15,12 +16,37 @@ Operations; the MCP server is [ontology-mcp.md](ontology-mcp.md)'s.
 | Git folder | `<display name>.Ontology/` |
 | Learn definition | new experience: [Ontology definition (TMDL/new experience)](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/ontology-definition); old experience: [Ontology (old) definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/ontology-old-definition) |
 | Spec folder | [`ontology/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/ontology): `swagger.json`, `definitions.json`, `examples/` |
-| Spec read | `a96c37a`, 2026-10-20: 7 operations, all generic |
+| Spec read | `f9be01f`, 2026-12-10: 13 operations |
 
-**REST beyond the generic set: none.** The spec's seven operations are
-create (with or without a definition), get, list, update, delete,
-`getDefinition` and `updateDefinition`, and Learn's *Items* group lists
-the same seven (read 2026-10-20). The spec's create examples show both
+**REST beyond the generic set: six version operations**, beta and preview,
+under `https://api.fabric.microsoft.com/v1/workspaces/{ws}/ontologies/{id}/`.
+The table is the spec's, at the SHA above, with *On Learn* filled from
+Learn's *Items* group (read 2026-12-10); each operation's `examples/` file
+holds a request and its response.
+
+| Method | Path tail | Does | Body | Flags | On Learn | Measured |
+| --- | --- | --- | --- | --- | --- | --- |
+| `GET` | `versions?beta=true` | Lists versions of the specified ontology | | preview, beta | yes | no |
+| `POST` | `versions?beta=true` | Creates a version of the specified ontology | `displayName`, `description`, `creationSource` | LRO, preview, beta | yes | no |
+| `GET` | `versions/{versionId}?beta=true` | Gets the specified ontology version | | preview, beta | yes | no |
+| `PATCH` | `versions/{versionId}?beta=true` | Updates the specified ontology version | `displayName`, `description` | preview, beta | yes | no |
+| `DELETE` | `versions/{versionId}?beta=true` | Deletes the specified ontology version | | preview, beta | yes | no |
+| `POST` | `versions/{versionId}/restore?beta=true` | Restores the specified ontology version | `options` | LRO, preview, beta | yes | no |
+
+- **A version is a snapshot of the current definition**; list and get
+  return its metadata, never the snapshot.
+- All six need read and write permission on the ontology and
+  `Item.ReadWrite.All`; users, service principals and managed identities.
+- **An ontology holds at most 50 versions**: a create past that fails
+  `ItemVersionLimitExceeded`.
+- **Restore overwrites the ontology's current definition** with the
+  version's, so create a version first to keep current work. Where it
+  lacks an import option the error names it, to send again in `options`,
+  as the spec's example sends `allowOverrideItems`.
+
+The other seven operations are create (with or without a definition),
+get, list, update, delete, `getDefinition` and `updateDefinition` (Learn's
+*Items* group, read 2026-12-10). The spec's create examples show both
 experiences: `CreateOntologyWithDefinition.json` sends the old layout,
 and `CreateOntologyWithDefinitionGeneration2.json` the new one, "implied
 by its TMDL definition parts" (read 2026-10-20), so a create needs no

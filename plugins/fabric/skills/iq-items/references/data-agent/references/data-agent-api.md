@@ -11,7 +11,7 @@ the generic item set. Generic CRUD, `getDefinition` and
 | Git folder | `<display name>.DataAgent/`; the portal's URL still says `/aiskills/` |
 | Learn definition | [Data Agent definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/data-agent-definition) |
 | Spec folder | [`dataAgent/`](https://github.com/microsoft/fabric-rest-api-specs/tree/main/dataAgent): `swagger.json`, `definitions.json`, `examples/` |
-| Spec read | `6f817cb`, 2026-11-09: 38 operations |
+| Spec read | `f9be01f`, 2026-12-10: 41 operations |
 
 ## Definition
 
@@ -88,19 +88,20 @@ live agent against its folder.
 ## REST beyond the generic set
 
 Under `https://api.fabric.microsoft.com/v1/workspaces/{ws}/dataAgents/{id}/`.
-They accept `DataAgent.Read.All` or `DataAgent.ReadWrite.All` besides the
-`Item.*` scopes, users and service principals alike, and list calls page
-by `continuationToken`. Learn's REST reference lists every operation
-here, in its *Items*, *Staging* and *Published* groups (read
-2026-11-09). The table is the spec's,
+Bar the three `feedback` rows (below), they accept `DataAgent.Read.All` or
+`DataAgent.ReadWrite.All` besides the `Item.*` scopes, users and service
+principals alike, and list calls page by `continuationToken`. Learn's
+REST reference lists every operation here, in its *Items*, *Staging*,
+*Published* (read 2026-11-09) and *Feedback* (read 2026-12-10) groups.
+The table is the spec's,
 at the SHA above, with *On Learn* and *Measured*
 filled in; each operation's `examples/` file holds a request and its
 response.
 
 | Method | Path tail | Does | Body | Flags | On Learn | Measured |
 | --- | --- | --- | --- | --- | --- | --- |
-| `GET` | `staging/settings` | Returns the staging (draft) settings for the specified DataAgent | | preview | yes | 2026-10-15 |
-| `PATCH` | `staging/settings` | Updates the staging settings for the specified DataAgent | `aiInstructions` | preview | yes | 2026-10-15 |
+| `GET` | `staging/settings` | Returns the staging (draft) settings for the specified DataAgent | | preview | yes | 2026-12-11 |
+| `PATCH` | `staging/settings` | Updates the staging settings for the specified DataAgent | `aiInstructions` | preview | yes | 2026-12-11 |
 | `GET` | `staging/datasources` | Returns a list of staging datasources for the specified DataAgent | | preview | yes | no |
 | `POST` | `staging/datasources` | Creates a datasource in the staging environment of the specified DataAgent | `type`, `itemReference`, `lakehouseReference` | LRO, preview | yes | no |
 | `GET` | `staging/datasources/{datasourceId}` | Returns metadata for a specific staging datasource of the specified DataAgent | | preview | yes | no |
@@ -119,7 +120,7 @@ response.
 | `PUT` | `staging/datasources/{datasourceId}/topics?fileName=` | Uploads a staging topic file | | preview | yes | no |
 | `DELETE` | `staging/datasources/{datasourceId}/topics?fileName=` | Deletes a staging topic file | | preview | yes | no |
 | `POST` | `staging/datasources/{datasourceId}/topics/format?fileName=` | Formats a staging topic file content | | LRO, preview | yes | no |
-| `GET` | `settings` | Returns the published settings for the specified DataAgent | | preview | yes | 2026-10-15 |
+| `GET` | `settings` | Returns the published settings for the specified DataAgent | | preview | yes | 2026-12-11 |
 | `GET` | `datasources` | Returns a list of published datasources for the specified DataAgent | | preview | yes | no |
 | `GET` | `datasources/{datasourceId}` | Returns metadata for a specific published datasource of the specified DataAgent | | preview | yes | no |
 | `GET` | `datasources/{datasourceId}/elements` | Returns schema elements at a level of the schema tree for a published datasource | | preview | yes | no |
@@ -130,6 +131,9 @@ response.
 | `POST` | `staging/reset` | Reverts the staging environment of the specified DataAgent to the published state | | preview | yes | no |
 | `GET` | `staging/datasources/{datasourceId}/topics/content?fileName=` | Downloads a staging topic file by file name | | preview | yes | no |
 | `GET` | `datasources/{datasourceId}/topics/content?fileName=` | Downloads a published topic file by file name | | preview | yes | no |
+| `POST` | `feedback/search?beta=true` | Searches feedback for the specified Fabric data agent | `search`, `startSubmittedDateTime`, `endSubmittedDateTime`, `filter`, `sortBy`, `sortOrder` | preview, beta | yes | no |
+| `GET` | `feedback/{feedbackId}?beta=true` | Gets the specified feedback record | | preview, beta | yes | no |
+| `GET` | `feedback/{feedbackId}/attachments?beta=true&allowDownloadWithoutSensitivityLabel=` | Downloads the attachments for the specified feedback record as a ZIP file | | preview, beta | yes | no |
 
 **The seven `topics` rows serve a source's topics**, Markdown guidance
 the agent searches per question, sending NL2SQL only the matching
@@ -142,12 +146,32 @@ content with YAML front matter (`name`, `description`) and changes
 nothing until a `PUT` sends it back (spec, `6f817cb`). Where a topic
 lands in the definition is unmeasured.
 
+**The three `feedback` rows read what users of the agent in Microsoft
+Copilot agreed to share with its creators** (spec, `f9be01f`):
+
+- They need *write* permission on the agent and `DataAgent.ReadWrite.All`
+  or `Item.ReadWrite.All`, and **refuse service principals and managed
+  identities**. Without `?beta=true` the answer is a bare 404.
+- A search's next page is a `POST` to the returned `continuationUri` with
+  no body and no `pageSize`. Learn lists it apart, as *Search Feedback
+  Next*; the spec keeps it under `x-ms-paths`, not `paths`, and the table
+  and the count above omit it.
+- The attachments ZIP answers `400
+  SensitivityLabelAcknowledgementRequired` unless the query sends
+  `allowDownloadWithoutSensitivityLabel=true`: the files keep no
+  sensitivity label.
+- Nothing is shared until a Microsoft 365 admin turns on *Agent feedback
+  sharing* for the agent and it is published again
+  ([Get user feedback for a Fabric data agent in Microsoft Copilot](https://learn.microsoft.com/fabric/data-science/data-agent-microsoft-copilot-feedback),
+  read 2026-12-10).
+
 ## Measured deltas, and where to look next
 
 - **The settings carry `experimental`**, which the spec's
   `UpdateDataAgentSettingsRequest` and `DataAgentSettingsResponse` omit,
   each holding `aiInstructions` alone: both GETs return it, and the
-  PATCH takes it (2026-10-15). It is how the runtime is read and
+  PATCH takes it (2026-12-11, against `f9be01f`, on a preview-runtime
+  agent; first measured 2026-10-15). It is how the runtime is read and
   switched:
   [authoring-workflow.md § Settings and publish, by REST](authoring-workflow.md#settings-and-publish-by-rest).
 - **`getDefinition` needs the right to remove an encrypted sensitivity

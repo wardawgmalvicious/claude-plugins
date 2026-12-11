@@ -1,6 +1,6 @@
 {
   "name": "paycor",
-  "description": "Paycor's Public API on the read path: the sign-in a backend runs by an admin's activation per legal entity, the token refresh and its yearly deadlines, scopes and Data Access, paging at 100 records, the rate limit, retries, and keeping personal data out of output.",
+  "description": "Paycor's Public API on the read path: the sign-in a backend runs by an admin's activation per legal entity, the token refresh and its yearly deadlines, scopes and Data Access, paging at 100 or 200 records a page, the rate limit, retries, and keeping personal data out of output.",
   "author": {
     "name": "wardawgmalvicious",
     "url": "https://github.com/wardawgmalvicious"

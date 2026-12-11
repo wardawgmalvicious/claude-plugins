@@ -296,7 +296,7 @@ pbir model "Report.Report" -q "EVALUATE DISTINCT('Date'[Calendar Year (ie 2021)]
 ### Reference
 
 - Microsoft Learn: [Format filters in Power BI reports (filter pane)](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-filter)
-- Microsoft Learn: [Filter types overview](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-filter-types)
+- Microsoft Learn: [Types of filters in Power BI reports](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-filter-types)
 - Microsoft Learn: [Slicers in Power BI](https://learn.microsoft.com/power-bi/visuals/power-bi-visualization-slicers)
 - Comprehensive MS Learn link bundle (filter scopes / types / pane visibility / drillthrough / theme styling / PBIR file format): § MS Learn link bundle, below
 
@@ -312,7 +312,8 @@ The 3 highest-leverage entry points (filter pane format, filter types, slicers c
 
 - [Format filters in Power BI reports (filter pane)](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-filter) — visibility, expand/collapse, lock/hide per filter, the report-level `outspacePane` properties the parent skill calls out.
 - [Filters in Power BI Desktop reports](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-add-filter) — the three scopes (Report / Page / Visual) that map to where `filterConfig` lives.
-- [Filter types overview](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-filter-types) — Basic (Categorical) / Advanced / Top N / Relative Date / Relative Time. Maps directly to the parent skill's `type` field table.
+- [Types of filters in Power BI reports](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-filter-types) — filters by how they are created (automatic, manual, include/exclude, drillthrough, URL and others), and what an author can do with each. It does not cover the `type` values in § Filter Types above.
+- [Control report filters (embedded analytics)](https://learn.microsoft.com/javascript/api/overview/powerbi/control-report-filters) — Basic / Advanced / Top N / Relative date / Relative time filters, with their operators and time units. These are the JavaScript embed API's objects, not PBIR `filterConfig`; no Learn page was found for the PBIR `type` values themselves (2026-12-10).
 - [Use the relative date slicer / filter](https://learn.microsoft.com/power-bi/visuals/desktop-slicer-filter-date-range) — RelativeDate semantics: time units, anchor date.
 
 #### Slicers (sibling concept — slicers are visuals, not filters)
@@ -331,7 +332,7 @@ The 3 highest-leverage entry points (filter pane format, filter types, slicers c
 
 #### Filter pane theming (cross-skill)
 
-- [Format filters in Power BI reports — Theming for Filters pane](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-filter#theming-for-filters-pane) — the theme keys (`outspacePane`, `filterCard`) where colors/text/widths belong. The [custom-theme page](https://learn.microsoft.com/power-bi/create-reports/report-themes-create-custom#set-properties-for-visual-types) shows only a `filterCard` example. See [themes.md](themes.md).
+- [Format filters in Power BI reports — Customize the Filters pane with a theme](https://learn.microsoft.com/power-bi/create-reports/power-bi-report-filter#customize-the-filters-pane-with-a-theme) — the theme keys (`outspacePane`, `filterCard`) where colors/text/widths belong. The [custom-theme page](https://learn.microsoft.com/power-bi/create-reports/report-themes-create-custom#set-properties-for-visual-types) shows only a `filterCard` example. See [themes.md](themes.md).
 
 #### PBIR file format (where filters live)
 

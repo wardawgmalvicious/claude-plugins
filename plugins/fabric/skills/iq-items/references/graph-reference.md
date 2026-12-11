@@ -337,8 +337,11 @@ page.
 ## 7. Pricing / capacity / regions
 
 - No separate license/SKU — consumes existing Fabric capacity (reserved or PAYG).
-- Compute billed on **CPU uptime: 10 CU-seconds per second**, each uptime session rounded up
-  to whole minutes. Auto-shuts down when not in use.
+- Compute is measured in **CUs** for the resources used by data load, refresh and queries. It
+  pauses after about **20 minutes** of inactivity, with no compute charge while paused, and
+  resumes on the next query, load or refresh
+  ([overview](https://learn.microsoft.com/fabric/graph/overview#pricing-and-capacity-units),
+  read 2026-12-10).
 - Storage: minimum **100 GB** provisioned, billed at the **OneLake Cache** rate.
 - Metrics App line items: *Graph general operations* (meter: Graph capacity usage CU) and
   *Graph cache storage* (meter: OneLake Cache).

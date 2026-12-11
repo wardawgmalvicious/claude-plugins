@@ -452,7 +452,7 @@ The 3 highest-leverage entry points (visualizations overview, build-a-report int
 - [Slicers overview](https://learn.microsoft.com/power-bi/visuals/power-bi-visualization-slicers) — `slicer` vs `advancedSlicerVisual`; Learn has no page for the advanced slicer, and covers its sibling slicer visuals here.
 - [Line charts](https://learn.microsoft.com/power-bi/visuals/power-bi-line-chart) — `lineChart` (Y/Y2/series).
 - [Combo charts](https://learn.microsoft.com/power-bi/visuals/power-bi-visualization-combo-chart) — `lineClusteredColumnComboChart` / `lineStackedColumnComboChart`.
-- [Bar and column charts](https://learn.microsoft.com/power-bi/visuals/power-bi-visualization-customize-title-background-and-legend) — variants for `barChart`/`columnChart` family.
+- [Column charts](https://learn.microsoft.com/power-bi/visuals/power-bi-visualization-column-charts) — stacked, clustered and 100% stacked variants of the `columnChart` family. The visualizations overview sends its *Bar and column charts* section here, so it serves `barChart` too.
 - [KPI visual](https://learn.microsoft.com/power-bi/visuals/power-bi-visualization-kpi) — `kpi` indicator/goal/trendLine roles.
 - [Buttons / shapes / images](https://learn.microsoft.com/power-bi/create-reports/desktop-buttons) — `actionButton` / `shape` / `image`.
 - [Group visuals](https://learn.microsoft.com/power-bi/create-reports/desktop-grouping-visuals) — `visualGroup` concept.

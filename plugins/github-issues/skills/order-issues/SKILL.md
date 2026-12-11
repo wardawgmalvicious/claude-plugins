@@ -1,6 +1,6 @@
 ---
 name: order-issues
-description: "Orders a set of issues on a repo's GitHub Projects handoff board for work, read-only, on the user's typed word: one or more issue numbers, a parent standing for its open sub-issues at any depth. Reads the queue view's JSON once and each open issue's body, comments and native links, then places every open one, not only the ready: a decision ahead of the work it frees, a blocked, deferred or in-flight issue at its place with what holds it. Joins across the set: native blocked-by links; dependencies a body states only in prose, each flagged inferred, not linked, with the gh issue edit --add-blocked-by line that links it; files or live steps two issues share; and native links one hop outside the set, both ways. Names the lanes that can run at once and the decisions to ask one person together. Ends with the lead-sessions line for what can run now and the decisions for the user, and runs neither. Writes no link, card or comment. A repo-wide rundown is report-backlog's; running the issues, lead-sessions'."
+description: "Orders a set of issues on a repo's GitHub Projects handoff board for work, read-only, on the user's typed word: one or more issue numbers, a parent standing for its open sub-issues at any depth. Reads the queue view's JSON once and each open issue's body, comments and native links, then places every open one, not only the ready: a decision ahead of the work it frees, a blocked, deferred or in-flight issue at its place with what holds it. Joins across the set: native blocked-by links; dependencies a body states only in prose, each flagged inferred, not linked, with the update-issue block line that links it; files or live steps two issues share; and native links one hop outside the set, both ways. Names the lanes that can run at once and the decisions to ask one person together. Ends with the lead-sessions line for what can run now and the decisions for the user, and runs neither. Writes no link, card or comment. A repo-wide rundown is report-backlog's; running the issues, lead-sessions'."
 argument-hint: "<issue-number | #issue> ..."
 allowed-tools: Bash(uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/handoff-status.py" *) Bash(gh issue view *) Bash(git config user.name) Bash(gh api user -q .login) Read Grep Glob
 model: inherit  # unpinned: it reads a dozen bodies for dependencies stated only in prose, judgment no cheaper pin has been tested on; a pin waits for a cold arm that passes on it
@@ -256,7 +256,8 @@ Ask together: #<x> and #<y>, both <the person or the choice>.
 - names no files: #<e>
 
 **Links to add**
-- #<b> waits on #<a>, "<the words>": `gh issue edit <b> --add-blocked-by <a>`
+- #<b> waits on #<a>, "<the words>": `/github-issues:update-issue <b> block <a> <why>`
+- #<b> waits on #<a>, "<the words>": no line, <b> is In flight, for its session
 - unclear: #<x> and #<y>, "<the words>"
 
 **Outside the set**
@@ -272,10 +273,18 @@ Ask together: #<x> and #<y>, both <the person or the choice>.
 
 - **After** names the rows this one waits on, by their numbers in the
   table, and `-` for none.
-- **Links to add** holds each inferred edge. `gh issue edit` takes the
-  blocker as a number, or as a URL for another repository's issue
-  (Creating issue dependencies, read 2026-12-08). The user runs the
-  line; this skill never does.
+- **Links to add** holds each inferred edge as the `update-issue` block
+  move, which writes the link as the account `user.name` picks, posts
+  the why and checks it against the denylist; `<why>` is this skill's
+  own words, as `#<b> needs #<a> first, per its body`, never the
+  issue's. **Where that skill would refuse, the edge is named with
+  why, and no command**: a `<b>` In flight, for the session holding it
+  to decide; a mirror, with its brief file, whose frontmatter is
+  changed instead; one off the board, to be put on it first; and a
+  blocker in another repository, which that skill leaves out, by its
+  URL, to link as the account `user.name` picks. The In flight guard
+  comes first, wherever the blocker is. The user types the lines; this
+  skill never does.
 - **Decisions first** lists each issue whose `needs` holds `user`, in
   § 5's order, with the issues it frees. A decision is worked with the
   user present, so its command is `work-issue` on it.

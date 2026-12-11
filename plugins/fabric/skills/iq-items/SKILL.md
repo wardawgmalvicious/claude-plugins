@@ -96,7 +96,7 @@ folder, then Learn, by `microsoft-learn-mcp`, or with no server, `curl -sL -H 'A
 | --- | --- |
 | A data agent's definition parts, or a REST call past the generic item set | [data-agent-api.md](references/data-agent/references/data-agent-api.md) |
 | A data agent's MCP server: endpoint, token, tool discovery | [data-agent-mcp.md](references/data-agent/references/data-agent-mcp.md) |
-| An ontology's definition parts (TMDL, and the old JSON layout), or its REST calls (the generic seven only) | [ontology-reference.md](references/ontology-reference.md) § 1 |
+| An ontology's definition parts (TMDL, and the old JSON layout), or a REST call past the generic item set (its versions: create, restore and the rest) | [ontology-reference.md](references/ontology-reference.md), its opening and § 1 |
 | An ontology's MCP server: endpoint, prerequisites, tool names | [ontology-mcp.md](references/ontology-mcp.md) |
 | A graph model's definition parts, or a REST call past the generic item set (`executeQuery`, `getQueryableGraphType`, the refresh job) | [graph-model-api.md](references/graph-model-api.md) |
 | A graph queryset's definition (`exportedDefinition.json` live, named by neither Learn nor the spec) or its REST calls (the generic seven only) | [graph-queryset-api.md](references/graph-queryset-api.md) |

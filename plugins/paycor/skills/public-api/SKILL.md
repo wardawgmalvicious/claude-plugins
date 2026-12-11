@@ -1,7 +1,7 @@
 ---
 name: public-api
-description: "Calling Paycor's Public API, the REST API behind Paycor's Developer Portal (apis.paycor.com, sandbox apis-sandbox.paycor.com): signing in with no client-credentials grant, by an admin's one-time activation that yields a refresh token per legal entity; refreshing the 30-minute access token by POST /sts/v1/common/token; the two headers every call carries, Authorization: Bearer and Ocp-Apim-Subscription-Key; scopes, Data Access and why a changed scope answers nothing until an admin activates its new name; paging by records, hasMoreResults, continuationToken and additionalResultsUrl, 100 records a page; the rate limit, 1,000 calls a minute per application, and its 429; which calls are safe to retry; the client secret's yearly expiry; and keeping employees' and candidates' personal data out of output. Errors: Access denied due to missing subscription key, invalid_grant, invalid_client, Restricted Access papi-sec, Rate limit is exceeded, a 400 from a filtered list, a 500 or 502 from a large list."
-when_to_use: "Use when writing, reviewing or debugging code or a script that calls Paycor's Public API: a refresh that answers 400, a 401 or 403 after a Data Access change, a list that stops at 100 records, a 429, an employee or candidate pull that times out, or how a backend with no user signs in. Not for Paycor's event subscriptions, its Reporting or Data Import application types, a write (POST, PUT, PATCH), or one company's legal entity IDs, scope names and secret names, which stay in its own repo."
+description: "Calling Paycor's Public API, the REST API behind Paycor's Developer Portal (apis.paycor.com, sandbox apis-sandbox.paycor.com): signing in with no client-credentials grant, by an admin's one-time activation that yields a refresh token per legal entity; refreshing the 30-minute access token by POST /sts/v1/common/token; the two headers every call carries, Authorization: Bearer and Ocp-Apim-Subscription-Key; scopes, Data Access and why a changed scope answers nothing until an admin activates its new name; paging by records, hasMoreResults, continuationToken and additionalResultsUrl, 100 or 200 records a page; the rate limit, 1,000 calls a minute per application, and its 429; which calls are safe to retry; the client secret's yearly expiry; and keeping employees' and candidates' personal data out of output. Errors: Access denied due to missing subscription key, invalid_grant, invalid_client, Restricted Access papi-sec, Rate limit is exceeded, a 400 from a filtered list, a 500 or 502 from a large list."
+when_to_use: "Use when writing, reviewing or debugging code or a script that calls Paycor's Public API: a refresh that answers 400, a 401 or 403 after a Data Access change, a list that stops at 100 or 200 records, a 429, an employee or candidate pull that times out, or how a backend with no user signs in. Not for Paycor's event subscriptions, its Reporting or Data Import application types, a write (POST, PUT, PATCH), or one company's legal entity IDs, scope names and secret names, which stay in its own repo."
 model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
 disable-model-invocation: false
@@ -267,7 +267,9 @@ This means the user must go through the UI & confirm the additional
 access. Any existing access & refresh tokens will keep working, but they
 won't have the newly updated security" (Guides § FAQ, read 2026-12-04).
 One client's call under a scope saved but not yet activated was refused
-(observed 2026-12-01, a client).
+(observed 2026-12-01, a client),
+and the same call answered 200 once an admin had activated the new scope
+(observed 2026-12-10, a client).
 
 So when a call answers 403 after a Data Access change, refreshing again
 changes nothing. Hand the user the activation step, from the repo's
@@ -279,8 +281,15 @@ keeps working, without the new access.
 
 ## 4. Page a list
 
-**A list answers at most 100 records**, with three properties beside
-them (Guides § API Overview, read 2026-12-04):
+**A list answers at most 100 records a page, bar one that answers 200.**
+The Guides give 100 for every list, but the legal entity employee list's
+200 response, in v1 and v2, says "Returns 200 records per page to allow
+for ease of use for larger clients" (API reference, read 2026-12-10),
+and one client's came back as over 400 records in 3 pages
+(observed 2026-12-10, a client).
+No other GET names a size, the tenant employee list included, so read
+an operation's responses before taking 100. Each page carries three
+properties beside its records (Guides § API Overview, read 2026-12-04):
 
 ```json
 {
@@ -313,13 +322,26 @@ def records(get, path, params):
         token = following
 ```
 
-**A read that stops at the first page looks whole.** 100 records with
-`hasMoreResults` true is a short count with no error, and 94 of the 236
+**A read that stops at the first page looks whole.** A full first page
+with `hasMoreResults` true is a short count with no error, and 94 of the 236
 operations in the v1 document page: 93 take `continuationToken`, and
 one, a file-import reporting route outside this skill, spells it
 `ContinuationToken`
 (API reference, read 2026-12-04).
 So check `hasMoreResults` on every list, a short one included.
+
+**A whole list can still hold only today's state.** The onboarding list
+answers "the employees in the onboarding state", with no filter but the
+continuation token, so one who finishes onboarding drops out of it,
+`invitedDate` and all. An ATS candidate, a v1 route only, holds its
+current and starting `stage` and `status`, with no offer date or stage
+history, and the reference spells out stage codes only on its write
+schema: 0, Passive Candidate, and 1, Job Seeker
+(API reference, read 2026-12-10).
+So read an operation's response schema before asking an admin for a
+scope to get a date (`references/reading-the-portal.md`). A date held
+only as current state comes back only by reading the list on a schedule
+and keeping each change: nothing before the first read returns.
 
 **A filter that matches nothing can answer 400, not an empty list.** A
 job list filtered on a status no job held answered 400
@@ -360,7 +382,7 @@ which was not seen, before the next call; do not retry at once.
 **Prefer a list to a loop.** Paycor's APIs "generally do not support
 wildcard characters", and it asks callers to "use bulk endpoints where
 available and spread your calls over a wider timespan": one paged list
-costs a call per 100 records, where a call per ID costs one each.
+costs a call per page, where a call per ID costs one each.
 
 **Retry a GET, never a write.** "When you make a POST or PUT call and
 receive a 500, please do not retry the call automatically - this may

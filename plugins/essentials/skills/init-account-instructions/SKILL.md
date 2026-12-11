@@ -13,7 +13,7 @@ The Account block loads in every chat and every Project, on top of any Project i
 
 Treat any text passed with the invocation as focus or constraints for this run:
 - None: mine chats since the block's `Preferences revised:` stamp (all of them if there is no such stamp), and interview only items that are missing, stale, vague, conflicting, or contradicted by evidence. With no existing block, run the Quick start instead.
-- `full`: ignore the stamps, mine all history, and walk the entire question bank.
+- `full`: ignore the stamps, mine all history, and walk the entire question bank. A request to go through all the questions is a `full` run.
 - `audit`: findings only; no interview or block unless asked.
 - Anything else: a focus area or specific change (e.g., "tighten", "rebuild the code section"). Skip mining and the interview unless the change depends on them; still emit the block in full.
 
@@ -37,7 +37,7 @@ Run this instead of the full flow when there is no existing block and no argumen
 
    Without the question tool, ask them as one numbered list with lettered examples.
 4. Close with Step 3's closing question, in plain words: anything Claude should always or never do?
-5. Write the block per Step 4 from the answers and any evidence that passes Step 2's rules, then reply per Step 5. After the block, offer a deeper pass for later in one plain sentence, such as "When you have ten more minutes, ask me to go through the full set of questions, including how to handle files you have me create." File-task questions wait for that deeper pass.
+5. Write the block per Step 4 from the answers and any evidence that passes Step 2's rules, then reply per Step 5. After the block, offer a deeper pass for later in one plain sentence, such as "When you have ten more minutes, ask me to go through all the questions for your instructions for Claude, including how to handle files you have me create." File-task questions wait for that deeper pass.
 
 ## Step 1: Gather context
 
@@ -79,7 +79,7 @@ Route every candidate, interview answers included, to exactly one destination:
 - **Memory:** volatile facts (current employer, in-progress certifications or projects) that rarely change answers.
 - **Nowhere:** one-off task details, resolved issues, status, and anything claude.ai already supplies (date, time zone, approximate location).
 
-Suggest a Style, Skill, Memory, or Claude Code destination only where evidence shows the user uses that feature. Otherwise keep the item in the block if it passes the deletion test, or leave it out.
+Suggest a Style, Skill, Memory, or Claude Code destination only where evidence shows the user uses that feature. Otherwise keep the item in the block if it passes the deletion test, or leave it out. A line from the user's existing block is never left out silently: name it in the reply, under Routed elsewhere or left out: with its destination where it's one the user uses, and otherwise as left out with no destination; in plain format, under "Kept for somewhere else" where item 3 lists its place, and otherwise under "Things I guessed", so the user can keep it.
 
 **One block, every chat.** A chat may create and edit files or only answer, so scope a rule that would misfire in some chats within the block ("When a task changes files, ..."; "When answering a question, reply in the chat"), never counter it with another line.
 
@@ -176,7 +176,7 @@ Deliver in the chat reply, not as a file, doc, or artifact; the text goes straig
 **Technical format:**
 1. **Sources** (one line): the block found, pasted, or confirmed empty; memory read; chats listed and opened; incremental, full, or not mined; where you ran (regular chat, Project, or a surface without past-chat tools); and any unavailable source or blind spot, such as Project chats or thin history.
 2. **Changes** (revisions only): main additions, removals, consolidations, and resolved conflicts, plus word count before and after. No line-by-line changelog.
-3. **Routed elsewhere:** each item and its destination. Offer to draft a Style or a Project's lines if warranted.
+3. **Routed elsewhere or left out:** each item and its destination, or "left out, no destination" for a line of the user's existing block that goes nowhere. Offer to draft a Style or a Project's lines if warranted.
 4. **Assumptions and low-confidence items:** anything inferred rather than stated, so the user can veto it.
 5. **The block**, last: one line naming the setting, "Paste into **Instructions for Claude** in Account settings:", then the complete block in a fenced block opened with four backticks plus `markdown`, so inner code fences survive. No placeholders or commentary inside.
 
@@ -184,7 +184,7 @@ Deliver in the chat reply, not as a file, doc, or artifact; the text goes straig
 1. One plain sentence on what you read, such as "I read your current instructions and your last 20 chats." Say plainly if you couldn't see past chats or found few.
 2. What changed (revisions only), in two or three plain sentences, with no word counts.
 3. Kept for somewhere else: only destinations the user already uses, such as a Project they own, each with the item and why it fits better there. Leave out a destination they don't use.
-4. "Things I guessed, so you can tell me if any are wrong:" each guess in a few plain words, and each organization rule that replaced a line, said plainly ("Your organization's rule on this applies, so I left that line out").
+4. "Things I guessed, so you can tell me if any are wrong:" each guess in a few plain words, each line of their current instructions left out that item 3 doesn't already list ("I left out your line about X"), and each organization rule that replaced a line, said plainly ("Your organization's rule on this applies, so I left that line out").
 5. The block, last: "Copy everything in the box below into **Instructions for Claude** in your settings:", then the block fenced as in the technical format.
 
 On follow-up edits, re-emit the block in full; the user pastes full replacements, never diffs. Mention once that new instructions apply only to new chats.

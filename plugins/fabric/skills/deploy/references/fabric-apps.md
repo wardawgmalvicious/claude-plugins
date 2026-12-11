@@ -25,12 +25,13 @@ or `npx rayfin init` it installs managed agent files, the `.agents/skills/`
 skills and the `mcpServers.rayfin` key in `.mcp.json`, recorded in
 `rayfin/.lockfile.json`, and keeps a template's `AGENTS.md`
 ([author templates](https://learn.microsoft.com/fabric/apps/author-templates),
-read 2026-11-18). CLI 2.0.0 installs five managed skills, `rayfin`,
-`rayfin-functions`, `rayfin-connectors`, `rayfin-storage` and
+read 2026-11-18). CLI 2.0.0 and 2.1.0 install five managed skills,
+`rayfin`, `rayfin-functions`, `rayfin-connectors`, `rayfin-storage` and
 `rayfin-auth-claims`, a sixth, `rayfin-schema-drift`, behind a feature
-flag, each at `.agents/skills/<name>/SKILL.md`, and the templates add
-their own beside them (`dist/services/agent-files/descriptors.js` in
-`@microsoft/rayfin-cli` 2.0.0, read 2026-11-18). Claude Code lists a
+flag, each at `.agents/skills/<name>/SKILL.md` and nowhere else, and
+the templates add their own beside them
+(`dist/services/agent-files/descriptors.js` in `@microsoft/rayfin-cli`
+2.0.0, read 2026-11-18, and 2.1.0, read 2026-12-10). Claude Code lists a
 project skill only from `.claude/skills/`
 ([skills](https://code.claude.com/docs/en/skills#where-skills-live),
 read 2026-11-18): a skill under `.agents/skills/` alone was not listed,
@@ -69,8 +70,60 @@ So, in a Rayfin project, before the first edit:
    the scaffold's file.
 3. **The `rayfin` MCP server** is a stdio server,
    `npx -y @microsoft/rayfin-mcp start` (CLI 2.0.0's
-   `assets/agent-files/mcp-server.json`, read 2026-11-18), at project
-   scope in `.mcp.json`, so it asks for approval before first use.
+   `assets/agent-files/mcp-server.json`, read 2026-11-18, unchanged in
+   2.1.0, read 2026-12-10), at project scope in `.mcp.json`, so it asks
+   for approval before first use.
+
+**Microsoft's Claude Code plugin serves before a scaffold exists, and
+replaces none of the above.** Learn installs it by two lines
+([What is Rayfin?](https://learn.microsoft.com/fabric/apps/rayfin-overview#agents-you-can-use-to-build-rayfin-apps),
+read 2026-12-10):
+
+```text
+/plugin marketplace add microsoft/rayfin
+/plugin install rayfin@rayfin-skills
+```
+
+It ships one skill, `rayfin:rayfin-getting-started`, a router: in an
+empty folder it gives the scaffold command below, and inside a project
+it hands off to `.agents/skills/rayfin/SKILL.md` by a Read
+(`microsoft/rayfin` plugin 0.4.2 at `0979439a`, read 2026-12-10):
+
+```bash
+npx -y @microsoft/create-rayfin@latest --project-name <app-name> --template blankapp
+```
+
+A plugin skill takes its plugin's prefix, so it never shadows a linked
+`rayfin`
+([skills](https://code.claude.com/docs/en/skills#where-skills-live),
+read 2026-12-10). In one Sonnet run each, an empty folder invoked the
+router; a scaffold with the links invoked the project's `rayfin`; one
+without them never invoked the router, the session reading the
+scaffold's skill through `AGENTS.md` (observed 2026-12-10, 2.1.341). So
+link the folders as step 1 says: the router reaches `rayfin` alone, and
+the other managed skills and the template's stay unlisted.
+
+**The plugin also loads three MCP servers from Microsoft's own work on
+its repo.** Its marketplace entry's source is `./`, the repo's root, and
+Claude Code loads a plugin root's `.mcp.json`
+([plugins reference](https://code.claude.com/docs/en/plugins/manifest-reference#mcpservers),
+read 2026-12-10), which there holds `Github`, an HTTP server at
+`https://api.githubcopilot.com/mcp/`; `playwright`, which `npx` runs
+from `@playwright/mcp@latest`; and `raymcp`, a script under the repo's
+`packages/` (its `.mcp.json` at `0979439a`, read 2026-12-10).
+`claude plugin validate` listed all three as the plugin's, and a
+`--plugin-dir` session registered `plugin:rayfin:Github`,
+`plugin:rayfin:playwright` and `plugin:rayfin:raymcp` (observed
+2026-12-10, 2.1.341, the servers' targets made inert). None is step 3's
+server. Learn's install line, typed as given, installs at user scope
+with no confirmation on Claude Code 2.1.339 or later
+([install plugins](https://code.claude.com/docs/en/plugins/install#install-a-plugin),
+read 2026-12-10), which starts those servers in every project. So
+install it, if at all, at local scope from the folder a new app starts
+in, `/plugin install rayfin`, the name alone without `@rayfin-skills`,
+typed rather than picked from the suggestions, and its scope picked in the details pane, or toggle each server off in `/mcp`, a choice kept per project
+([MCP](https://code.claude.com/docs/en/mcp#disable-a-server-without-removing-it),
+read 2026-12-10). The scaffold command above needs no plugin.
 
 ## 2. Pick the route
 

@@ -16,6 +16,7 @@ The 3 highest-leverage entry points (lakehouse overview, Spark compute / pools, 
 - [NotebookUtils (formerly MSSparkUtils) for Fabric](https://learn.microsoft.com/fabric/data-engineering/notebook-utilities) — the canonical utility module. File system, secrets, notebook chaining, runtime context. Use the `notebookutils` namespace in new code.
 - [Microsoft Spark Utilities (MSSparkUtils) — legacy reference](https://learn.microsoft.com/fabric/data-engineering/microsoft-spark-utilities) — previous namespace, still backward-compatible. Linked here for porting older code.
 - [Use Python for Apache Spark in Fabric](https://learn.microsoft.com/fabric/data-science/python-guide/python-overview) — PySpark basics, libraries, notebook utilities. Good entry for Python-first developers.
+- [Choosing a notebook kernel in Microsoft Fabric](https://learn.microsoft.com/fabric/data-engineering/fabric-notebook-selection-guide) — Python kernel against Spark: compute and session start per pool, benchmarks by data size, a Delta feature table for delta-rs, DuckDB and Polars (dated June 2026), Microsoft's support for each, and the decision lists. The rule drawn from it is spark.md § Spark or a Python notebook.
 - [Manage and execute notebooks with REST APIs](https://learn.microsoft.com/fabric/data-engineering/notebook-public-api) — programmatic CRUD + Run on Demand. Pair with `rest-api` skill.
 
 ## Lakehouse and table operations

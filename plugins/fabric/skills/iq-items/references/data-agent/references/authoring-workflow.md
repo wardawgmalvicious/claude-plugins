@@ -75,13 +75,14 @@ The agent instructions and the runtime of each stage can be read and set
 without the portal, under
 `https://api.fabric.microsoft.com/v1/workspaces/{ws}/dataAgents/{id}/`
 with a Fabric token. Measured in one client estate on 2026-10-15, six
-publishes each read back from both stages:
+publishes each read back from both stages, and the three settings calls
+again on 2026-12-11:
 
 | Call | Does |
 | --- | --- |
 | `GET staging/settings` | returns the draft's `{aiInstructions, experimental}` |
 | `GET settings` | returns the published agent's, in the same shape |
-| `PATCH staging/settings` | takes `{"aiInstructions": …}` or `{"experimental": {…}}`, and keeps whatever it is not sent |
+| `PATCH staging/settings` | takes `{"aiInstructions": …}` or `{"experimental": {…}}`, keeps whatever it is not sent, and answers 200 with the whole settings body |
 | `POST staging/publish` | takes `{"publishedDescription": …}` and publishes the draft |
 
 Learn's REST reference documents all four, in preview: the publish as

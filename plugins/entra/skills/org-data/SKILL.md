@@ -1,6 +1,6 @@
 ---
 name: org-data
-description: "Audits the Microsoft Entra user attributes that Org Explorer, the profile card, dynamic membership groups and Microsoft 365 Copilot read: manager, department, job title, company name, office location, employee ID and employee type. A bundled script reads every user through Microsoft Graph with $expand=manager, following every @odata.nextLink, and counts among enabled, licensed members how complete each attribute is, each value held and its look-alikes, licensed accounts with no title or department, enabled accounts with no licence, managers disabled or unlicensed, and reporting cycles. Writes a fix list to fill as a CSV and renames values on it, plans the filled rows and sends them (PATCH /users/{id}, PUT /users/{id}/manager/$ref) only on the user's yes; draws the reporting tree with mmdc; says which source should own each value, Entra, the Organizational Data Service or an HR system, and the admin center's path for a step done by hand. Keeps people's names out of the conversation and its files out of git."
+description: "Audits the Microsoft Entra user attributes that Org Explorer, the profile card, dynamic membership groups and Microsoft 365 Copilot read: manager, department, job title, company name, office location, employee ID and employee type. A bundled script reads every user through Microsoft Graph, managers expanded, and counts among enabled, licensed members how complete each attribute is, each value held, a department or company spelled several ways, licensed accounts with no title or department, enabled accounts with no licence, managers disabled or unlicensed, and reporting cycles. Writes a fix list to fill as a CSV and renames values on it, plans the filled rows and sends them (PATCH /users/{id}, PUT /users/{id}/manager/$ref) only on the user's yes; draws the reporting tree with mmdc; says which source should own each value, Entra, the Organizational Data Service or an HR system, and the admin center's path for a step done by hand. Keeps people's names out of the conversation and its files out of git."
 when_to_use: "Use when asked to audit, check or fix Entra or Microsoft 365 user profile data: why Org Explorer or the org chart misses people, who has no manager, department or job title, whether a dynamic group rule on user.department will catch everyone, to set or rename departments or managers in bulk from a sheet, to draw the reporting tree, or before building groups or Copilot on directory data. Not for group design or membership rules, tenant settings, licences, Azure RBAC (access) or Fabric workspace roles."
 model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
@@ -94,10 +94,10 @@ uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/org-data.py" fetch "<folder>"
 
 **`<folder>` is the session's scratchpad or a temp folder, outside any
 repo.** Everything a run reads and writes lives in it, and it holds
-employees' personal data. `fetch` refuses a folder inside a git working
-tree unless git ignores it, exit 2: ignore the folder whole, never its
-files one by one, since a release may add a file it writes. Use one
-folder per tenant.
+employees' personal data. `fetch`, `report` and `rename` refuse a
+folder inside a git working tree unless git ignores it, exit 2: ignore
+the folder whole, never its files one by one, since a release may add a
+file it writes. Use one folder per tenant.
 
 It asks `GET /users` with `$select` for what the audit reads,
 `$expand=manager` and `$top=999`, then follows `@odata.nextLink` until
@@ -261,10 +261,14 @@ uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/org-data.py" rename "<folder>" 
 
 - **The user names the values**, read off `values.csv`: the agent
   reads them into the conversation only when asked, as with `--names`.
-- **`--from` matches by spelling**, so one value takes each spelling
-  `spelled several ways` groups with it; repeat it for an abbreviation
-  or a typo. Where a note counts users holding another spelling of
-  `--to`, pass the `--to` value as a `--from` too, which takes them. The run is
+- **`--from` matches a value with its case and spacing folded and every
+  symbol kept**, so `C# Developer` never takes `C++ Developer`: repeat
+  it for each other spelling, `R&D` beside `R and D`, an abbreviation
+  or a typo, as `values.csv` lists them. Where a note counts users
+  holding another spelling of `--to`, or of a `--from` that a symbol
+  sets apart, read those in `values.csv` and
+  pass each that is the same value as a `--from` too, never one a
+  symbol sets apart. The run is
   refused when no user in the tenant holds any `--from` value; beside a
   held one, a `--from` only typed on the sheet sets each cell typed to
   it, so name one only to correct those cells. A
