@@ -104,7 +104,7 @@ Then step 6 names, beside what it names on any pull request:
   2.1.335). List them, a last line signed so being Steward's:
 
   ```bash
-  gh api graphql -F owner=<owner> -F repo=<repo> -F n=<n> -f query='query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved resolvedBy{login} path line comments(last:1){nodes{body}}}}}}}' -q '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved) | "\(.path):\(.line // "-") resolved by \(.resolvedBy.login // "-"): \(.comments.nodes[0].body | split("\n") | last)"'
+  gh api graphql -f owner=<owner> -f repo=<repo> -F n=<n> -f query='query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved resolvedBy{login} path line comments(last:1){nodes{body}}}}}}}' -q '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved) | "\(.path):\(.line // "-") resolved by \(.resolvedBy.login // "-"): \(.comments.nodes[0].body | split("\n") | last)"'
   ```
 
   Where `main` requires conversation resolution, Steward's resolve
@@ -168,8 +168,41 @@ base among them, and pins nothing. On the user's yes the new head takes
 step 6 again, its checks and its review by `code-review.md`'s re-wait,
 then step 7's pin, read with `claude-pr-steward-is-working` off, since
 a pin taken mid-session is refused again. **On a local route the branch
-first takes Steward's commits**, `git merge --ff-only origin/<branch>`;
-a refusal means a commit of yours that `origin` lacks: stop and report.
+first takes Steward's commits.** Run `ListAgents` now, with step 1's
+scripts on its rows, since step 1's and step 7's answers have expired,
+and read `git branch --show-current` to pick the bullet below; the move
+then reads HEAD again in its own command, as `SKILL.md` step 1 says, so
+a HEAD moved since reads false and moves nothing:
+
+- **On `<branch>`, with no peer in this tree**, run
+  `[[ "$(git branch --show-current)" == "<branch>" ]] && git merge --ff-only origin/<branch>`.
+  No output and exit 1 is the HEAD test failing: HEAD moved under a
+  mover `ListAgents` did not show, so stop and report it, as step 7
+  does. A refusal ending
+  `fatal: Not possible to fast-forward, aborting.`, exit 128, is a
+  local commit `origin` lacks: take § "Pushing behind Steward's
+  commits", which shows it to the user before any merge. One naming
+  files, exit 1, is step 1's leftover in the tree, not a commit: stop
+  and report it. It reads
+  `Your local changes to the following files would be overwritten by merge`,
+  or `The following untracked working tree files would be overwritten by merge`.
+- **Anywhere else, a peer in this tree or HEAD on another branch**, as
+  in the main checkout a linked worktree's route lands from, run
+  `git fetch origin <branch>:<branch>`, which moves the ref alone, never
+  a tree or a HEAD, so no peer is touched. Where `<branch>` is checked
+  out in any tree, this one too, it refuses, exit 128,
+  `fatal: refusing to fetch into branch 'refs/heads/<branch>' checked out at '<path>'`,
+  before it checks for a fast-forward: merge nothing, and read
+  `git merge-base --is-ancestor <branch> origin/<branch>`, refs alone.
+  Exit 0: hand the user `git merge --ff-only origin/<branch>` to run at
+  `<path>` once any peer there is done. Exit 1: the branch diverged,
+  § "Pushing behind Steward's commits". Where no tree holds it, a
+  diverged branch's fetch reads
+  `! [rejected] <branch> -> <branch> (non-fast-forward)`, exit 1: that
+  section too.
+
+Then step 7's pin again. Each refusal quoted here is git's own in a
+scratch repo (observed 2026-12-10, git 2.55.0).
 
 ## Pushing behind Steward's commits
 
@@ -180,9 +213,37 @@ Steward may have pushed to since**, and git refuses: `! [rejected]
 Steward's fixes, and a non-fast-forward rule, the only thing that would
 refuse one, commonly guards only the long-lived branches, as one client
 repo's guards its `dev`, `test` and `prod` alone (observed 2026-12-06).
-Fetch, read its commits by § "At step 7: a moved head", merge them in
-by `git merge origin/<branch>`, never a rebase, and push; the merged
-head is a new one, so step 6 runs again.
+Fetch, read its commits by § "At step 7: a moved head", and **list the
+local side the push would carry**,
+`git log --first-parent --format='%h %an %s' origin/<branch>..<branch>`,
+`--first-parent` keeping out the commits a merge of the default branch
+brings, and keep the tip it ends at, `<tip>`, from
+`git rev-parse <branch>`. **Stop there, merging nothing, and show the
+user both lists**: no author or SHA tells this session's commits from a
+peer's on the same machine, so the user's yes, not a check here, sends
+the local side up with Steward's. On that yes, run `ListAgents` now,
+with step 1's scripts on its rows, and read `git branch --show-current`.
+**On `<branch>`, with no peer in this tree**, merge them in, never a
+rebase, and push, HEAD and the listed tip read again in the same
+command, as step 7 pins `<sha>`:
+`[[ "$(git branch --show-current)" == "<branch>" && "$(git rev-parse <branch>)" == "<tip>" ]] && git merge origin/<branch> && git push origin <branch>`;
+the merged head is a new one, so step 6 runs again. No output and exit
+1 is that test failing: read `git branch --show-current` again. Off
+`<branch>` is HEAD moved under a mover `ListAgents` did not show: stop
+and report it, as step 7 does. On `<branch>` is the branch moved since
+the list, by a commit, an amend or a reset: list again and ask again.
+A refusal quoting either local-changes message § "At step 7: a moved
+head" quotes is step 1's leftover: stop and report it. A merge that stops
+on a conflict leaves the tree mid-merge and pushes nothing: stop,
+naming the files `git diff --name-only --diff-filter=U` prints, for the
+user. **Anywhere else, merge nothing**: stop, and hand the user
+`git merge origin/<branch>` to run in the tree `git worktree list`
+shows on `<branch>`, once any peer there is done, or, where none shows
+it, in a tree of its own, `git worktree add <path> <branch>`, so no
+peer's tree moves; then the push from there, its
+`git worktree remove <path>`, and step 6 again. Never `--ff-only`
+there, which a diverged branch always refuses, nor a fetch into the
+ref, which takes only a fast-forward.
 
 ## Holding Steward off
 
