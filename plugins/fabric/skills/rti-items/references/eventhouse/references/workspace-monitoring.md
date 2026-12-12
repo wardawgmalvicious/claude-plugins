@@ -8,22 +8,36 @@ queries stay with its own reference, as the last section lists. Learn's
 [overview](https://learn.microsoft.com/fabric/fundamentals/workspace-monitoring-overview)
 and
 [configuration page](https://learn.microsoft.com/fabric/fundamentals/enable-workspace-monitoring)
-were read for all of it on 2026-10-24.
+were read for all of it on 2026-10-24 and again on 2026-12-11. What is
+measured comes from two client workspaces: a legacy setup on
+2026-10-24 and a monitoring item on 2026-12-11, read-only both times.
 
 ## Two setups
 
 **The monitoring item** is the current form: Workspace settings →
-**Monitoring** creates an item of type `Monitoring`. It provisions an
-Eventhouse with a read-only KQL database, an Eventstream and an
-Activator in the workspace, or sends to the Eventhouse of another
-monitoring item in the same Azure region, to centralize several
-workspaces. **The destination cannot be changed later**, and only one
-monitoring item collects for a workspace. Creation offers two more
-options: a custom endpoint on the Eventstream, which can be turned on
-only then during the preview, and an Operations Agent, which can never
-be turned off. The database is named
-`<workspace>_<monitoring item>_Database`, with any character a KQL
-database name refuses replaced by `_`.
+**Monitoring** creates an item of type `Monitoring`. In its own
+workspace it provisions an Eventhouse, its KQL database, an Eventstream
+and an Activator. The alternative is to send to the Eventhouse of
+another monitoring item in the same Azure region, to centralize several
+workspaces. One monitoring item that kept its own Eventhouse made five
+children, each with `logicalId` null (2026-12-11):
+
+| Type | Display name |
+| --- | --- |
+| `Eventhouse` | `<item>_Eventhouse` |
+| `KQLDatabase` | `<workspace>_<item>_Database` |
+| `Eventstream` | `<item>_EventStream`, capital S |
+| `Reflex` | `<item>_Activator`, made with no alert set up |
+| `OperationsAgent` | `<item>_OperationsAgent`, where that option was taken |
+
+**The destination cannot be changed later**, and only one monitoring
+item collects for a workspace. Creation offers two more options: a
+custom endpoint on the Eventstream, which can be turned on only then
+during the preview, and an Operations Agent, which can never be turned
+off. The database name matched `<workspace>_<item>_Database` exactly
+where both names held only letters, digits and `_` (2026-12-11). Per
+Learn, any character a KQL database name refuses becomes `_`, and a
+name past 256 characters is truncated and given a hash.
 
 **The legacy setup** is the old **Log workspace activity** toggle, which
 creates a monitoring Eventhouse in the workspace itself. Moving off it is
@@ -38,7 +52,8 @@ returned none on 2026-10-24, and no monitoring Activator, yet listed an
 Eventhouse `Monitoring Eventhouse`, a KQL database
 `Monitoring KQL database` and an Eventstream `Monitoring_Eventstream`:
 the legacy setup, by inference, though Learn's legacy section names only
-the Eventhouse.
+the Eventhouse. A monitoring item's workspace returned that item to the
+same call, with the children above in its item list (2026-12-11).
 
 ## Before it can be turned on
 
@@ -50,37 +65,112 @@ For the monitoring item, per Learn:
   workspaces**, which a Fabric administrator manages.
 - **Users can create Fabric items** on for the caller. Without it the
   **Monitoring** option is unavailable, with no error.
+- The tenant setting **Allow monitoring data collection**. Without it,
+  no data flows into the monitoring Eventhouse (Learn, read
+  2026-12-11; not on the page's 2026-10-24 list).
 
 A workload may need an opt-in of its own on top: an eventstream emits
 only with **Log Eventstream activity** on
 ([eventstream.md](../../eventstream/eventstream.md)).
-Learn documents setup in the portal only; a Learn search on 2026-10-14
-found no REST route, though `Monitoring` is now in the REST `ItemType`
-enum (read 2026-10-24).
+
+**There is a REST route now** (Learn, read 2026-12-11), in preview:
+Create, Get, List, Update and Delete Monitoring, and Get and Update its
+definition, under `/v1/workspaces/{wsId}/monitoringItems`. A Learn
+search on 2026-10-14 had found none. The
+[definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/monitoring-definition)
+is one part, `MonitoringProperties.json` (format `MonitoringV1`), plus
+`.platform`. It holds the routing (`dataCollectionSettings`, an `Auto`
+or `Linked` Eventhouse, an optional custom endpoint) and
+`operationsAgent`. None of these routes was called here. A monitoring
+item's definition, read by the generic `getDefinition`, matched that
+shape (2026-12-11):
+
+```json
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/monitoring/definition/monitoringProperties/1.0.0/schema.json",
+  "dataCollectionSettings": [
+    { "sources": { "workspaceDiagnostics": { "mode": "All" } },
+      "destinations": { "eventhouse": { "mode": "Auto" } } }
+  ],
+  "operationsAgent": { "enabled": true }
+}
+```
 
 ## Collection
 
 Collection is **off** when a monitoring item is created. Turn it on in
 the item, which can also stop and resume it, keeping what it collected.
+**The definition does not say whether collection is on**: with
+collection on, it held only the routing and `operationsAgent`
+(2026-12-11), as Learn's definition page says it would. Get Monitoring's
+read-only `properties.dataCollectionState`, `Enabled` or `Disabled`,
+gives the state per Learn. Learn says enable and disable operations
+change it, but the API's operation list held neither on 2026-12-11.
 Nothing is backfilled. Learn says a table "might not appear" until its
-item emits, yet the legacy database above held all 27 tables while every
-one was empty (2026-10-24), so a `getschema` needs no data.
+item emits, yet both setups held every table while it was empty: the
+legacy database its 27 (2026-10-24), and a monitoring item's database
+its 32 (2026-12-11). So a `getschema` needs no data. The monitoring
+item's 32 still held no rows when read twice, the last ending at
+19:55Z, on the day collection was turned on; the time it was turned on
+went unrecorded. For a new item Learn gives no bound: the first records
+come after a time that "depends on item activity and ingestion
+latency". So that reading proves nothing about delay.
 
-The legacy setup can miss a table Fabric added after its Eventhouse was
-created: turn **Log workspace activity** off and on. It cannot filter
-what it ingests, and its user data operation logs never arrive, though
-the table exists.
+**How a monitoring item's database fills**, from its `DatabaseSchema.kql`
+and its Eventstream's topology (2026-12-11):
+
+- The Eventstream's one destination, `FabricMonitoringDestination`,
+  ingests straight into `RawLogs` through the mapping `RawLogsMapping`.
+  `RawLogs` has a single `records:dynamic` column, and the topology
+  shows no source node.
+- 31 update policies, one per typed table, each call
+  `<Table>RecordsExpand()`. That function `mv-expand`s `records` and
+  keeps the rows whose `PlatformMonitoringTableName` names the table;
+  `SemanticModelLogs`' filters on `ArtifactKind == 'Dataset'` instead.
+- `RawLogs` keeps nothing: its retention is `SoftDeletePeriod`
+  `00:00:00`. It reads empty whether or not data flows, so query the
+  typed tables.
+
+Either setup can miss telemetry a workload starts writing after
+monitoring was turned on: Learn's fix is to disable and re-enable
+workspace monitoring
+([configuration page](https://learn.microsoft.com/fabric/fundamentals/enable-workspace-monitoring)
+§ Troubleshooting, read 2026-12-11), on the legacy setup by turning
+**Log workspace activity** off and on. For the monitoring item Learn
+names no control, and none was tried here: report the missing telemetry
+with Learn's line to the user, and change nothing on the item. The
+legacy setup cannot filter what it ingests, and its user data operation
+logs never arrive, though the table exists.
 
 ## Reading it
 
-- **Query it; there is no definition to read.** The database is
-  read-only, and `getDefinition` on the monitoring Eventhouse, its
-  database and its eventstream answered 401 (`rest-api`'s
-  `references/gotchas.md`). Query with KQL as
-[eventhouse.md](../eventhouse.md) § *Connection*
-  says, `db` set to the database's item ID. On the legacy database,
-  `PrettyName` was the Eventhouse's name, and `db` set to the item's
-  own name failed (§ *Monitoring*).
+- **Query it with KQL** as [eventhouse.md](../eventhouse.md)
+  § *Connection* says, `db` set to the database's item ID, which works
+  on either setup. A monitoring item's database also takes its display
+  name as `db`, because its `PrettyName` is that name (2026-12-11). On
+  the legacy database, `PrettyName` was the Eventhouse's name, and `db`
+  set to the item's own name failed (2026-10-24, § *Monitoring*).
+- **Definitions depend on the setup.** On the legacy setup,
+  `getDefinition` answered 401 on the Eventhouse, its database and its
+  eventstream (2026-10-24). On a monitoring item, the same user's calls
+  answered (2026-12-11):
+
+  | Item | `getDefinition` |
+  | --- | --- |
+  | `Monitoring` | `200`, `MonitoringProperties.json` and `.platform` |
+  | `Eventhouse` | `202`, then `Succeeded`: `EventhouseProperties.json` (`{}`) and `.platform` |
+  | `KQLDatabase` | `202`, then `Succeeded`: `DatabaseProperties.json` and `DatabaseSchema.kql`, every table, function and policy |
+  | `Reflex` | `200`, `ReflexEntities.json` (`[]`) and `.platform` |
+  | `Eventstream`, `OperationsAgent` | `401` `Unauthorized`, `User is not authorized` |
+
+  The Eventstream's shape is readable without its definition: `GET
+  .../eventstreams/{id}/topology` answered 200. `rest-api`'s
+  `references/gotchas.md` indexes the 401.
+- **Read-only, per Learn**, yet a monitoring item's database reported
+  `databaseType` `ReadWrite` over REST and `DatabaseAccessMode`
+  `ReadWrite` in `.show databases` (2026-12-11). Its definition said
+  `ReadWrite` too. No write was tried, so whether one is refused is
+  unknown.
 - **Who can read.** Contributors and above query it, in either setup.
   The monitoring item's database can also be shared outside the
   workspace with **Share**; the legacy one only by a Member or Admin
@@ -88,9 +178,20 @@ the table exists.
 
 ## Retention, capacity and limits
 
-- Retention is 30 days by default. Change it, and the caching period,
-  which must not exceed it, under the database's **Manage** → **Data
-  policies**.
+- Retention is 30 days by default. A monitoring item's database had
+  these defaults (2026-12-11):
+  - The database and its 31 typed tables: `SoftDeletePeriod` 30 days,
+    hot cache 30 days.
+  - `RawLogs`: `SoftDeletePeriod` `00:00:00`, so it keeps nothing
+    (*Collection*).
+  - The definition: `oneLakeCachingPeriod` and
+    `oneLakeStandardStoragePeriod` `P30D`.
+
+  To read them, bracket the ID:
+  `.show database ['<id>'] policy retention`. Bare, it answered 400
+  (eventhouse.md § *Monitoring*). Change the retention, and the caching
+  period, which must not exceed it, under the database's **Manage** →
+  **Data policies**.
 - It runs on Fabric capacity. Its ingestion, Eventhouse operations,
   queries and Real-Time Dashboards keep running while the capacity is
   throttled; Power BI reports and Activator alerts over it are
@@ -119,8 +220,15 @@ None covers every workload, and none covers Eventstream (all read
 
 ## The tables, and who covers them
 
-The 27 tables of one legacy database on 2026-10-24. The last row's five
-are missing from Learn's supported-telemetry list.
+A monitoring item's database held 32 tables on 2026-12-11. They were
+the 27 of a legacy database on 2026-10-24, plus `DeploymentPlanChanges`,
+`GraphModelNLToQueryLogs`, `GraphModelQueryLogs`, `MapLogs` and
+`VariableLibraryChanges`. The four Eventstream tables had the same
+columns in both setups. The legacy database's other columns were not
+recorded. Learn's
+[supported-telemetry list](https://learn.microsoft.com/fabric/fundamentals/workspace-monitoring-overview#supported-telemetry)
+(read 2026-12-11) names a workload for every table but the last row's.
+It also lists SQL database metrics, which no table here held.
 
 | Tables | Learn | Covered here by |
 | --- | --- | --- |
@@ -134,4 +242,10 @@ are missing from Learn's supported-telemetry list.
 | `EventSchemaSetOperations` | [Event schema set](https://learn.microsoft.com/fabric/real-time-intelligence/schema-sets/event-schema-set-operation-logs) | none |
 | `GraphQLLogs`, `GraphQLMetrics` | [GraphQL](https://learn.microsoft.com/fabric/data-engineering/graphql-operations) | none |
 | `MirroredDatabaseTableExecutionLogs` | [Mirroring](https://learn.microsoft.com/fabric/mirroring/monitor-logs) | none |
-| `DataflowGen2Logs`, `FunctionSetMetrics`, `QuerysetOperationLogs`, `RawLogs`, `RealTimeDashboardOperationLogs` | not listed | none |
+| `DataflowGen2Logs` | [Dataflow Gen2](https://learn.microsoft.com/fabric/data-factory/dataflow-gen2-workspace-monitoring) | `data-items`' `references/dataflow/references/REFERENCE.md` § *Workspace monitoring* |
+| `QuerysetOperationLogs` | [KQL queryset](https://learn.microsoft.com/fabric/real-time-intelligence/monitor-kql-querysets-with-workspace-monitoring) | none |
+| `RealTimeDashboardOperationLogs` | [Real-Time Dashboard](https://learn.microsoft.com/fabric/real-time-intelligence/monitor-real-time-dashboards-with-workspace-monitoring) | none |
+| `DeploymentPlanChanges` | [Deployment plan](https://learn.microsoft.com/fabric/cicd/deployment-plan/deployment-plan-workspace-monitoring) | none |
+| `GraphModelQueryLogs`, `GraphModelNLToQueryLogs` | [Graph](https://learn.microsoft.com/fabric/graph/workspace-monitoring) | none |
+| `MapLogs` | [Map](https://learn.microsoft.com/fabric/real-time-intelligence/map/workspace-monitoring) | none |
+| `FunctionSetMetrics`, `VariableLibraryChanges`, `RawLogs` | not listed; `RawLogs` is the landing table (*Collection*) | none |

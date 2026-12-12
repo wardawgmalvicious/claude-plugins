@@ -343,9 +343,16 @@ and no error: map the two first with
 `.show databases | project DatabaseName, PrettyName`. A display name
 still works wherever a database is named as input (one client estate,
 2026-10-13, in two environments; Learn says only that `Database` is the
-database's name), bar a workspace monitoring database, whose
-`PrettyName` is its eventhouse's name: `db` set to its own item name
-failed `BadRequest_EntityNotFound` (2026-10-24). A finished query's
+database's name). The exception is a legacy workspace monitoring
+database, whose `PrettyName` is its eventhouse's name: `db` set to its
+own item name failed `BadRequest_EntityNotFound` (2026-10-24). A
+monitoring item's database has its own display name as `PrettyName`,
+and `db` took that name (2026-12-11). **Bracket the GUID where a
+command names the database**: `.show database ['<id>'] policy
+retention`. Bare, the ID answered 400 `General_BadRequest`, naming
+nothing (a monitoring item's database, 2026-12-11). Learn's
+[entity-name rules](https://learn.microsoft.com/kusto/query/schema-entities/entity-names#identifier-naming-rules)
+require brackets around a name that holds `-`. A finished query's
 `tolong(ResultSetStatistics.TablesStatistics[0].RowCount)` is the rows
 it returned, `0` for a poll with nothing to send (observed once that
 day; Learn's `.show queries` page gives `ResultSetStatistics` no shape,

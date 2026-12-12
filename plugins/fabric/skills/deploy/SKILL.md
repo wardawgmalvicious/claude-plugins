@@ -63,7 +63,22 @@ workspace (Git only through dev)" (read 2026-10-09). Decision guide:
   and `fab deploy`, Admin for `enable_hard_delete`;
 - for a service principal, on any route, the tenant setting *Service
   principals can call Fabric public APIs* (older Learn pages: *can use
-  Fabric APIs*);
+  Fabric APIs*), and, to create an item the target lacks, *Users can
+  create Fabric items*. Outside the second, every create of a Fabric
+  item fails `The feature is not available.` while updates to items the
+  target holds pass, so it first shows on an item new to the stage
+  (observed 2026-12-07 and 2026-12-11, fabric-cicd 1.4.0); Learn's page
+  on the setting names no error and no service principal
+  ([Enable Fabric](https://learn.microsoft.com/fabric/admin/fabric-switch),
+  read 2026-12-11). Admit the deploy principals' group to it directly,
+  not nested in a group whose workspace roles it would inherit. A
+  capacity admin can override the setting for one capacity, for the
+  workspaces on it (same page), so a clean tenant read is not the
+  answer: a Fabric administrator reads both settings' groups by
+  `GET /v1/admin/tenantsettings`, then the target capacity's overrides by
+  `GET /v1/admin/capacities/{capacityId}/delegatedTenantSettingOverrides`
+  ([Learn](https://learn.microsoft.com/rest/api/fabric/admin/tenants/list-capacity-tenant-settings-overrides-by-capacity-id),
+  read 2026-12-11);
 - on any route that publishes a Variable Library, Read on each
   connection and item its active value set references, User on a
   connection for a service principal (`variable-library` § Gotchas);
