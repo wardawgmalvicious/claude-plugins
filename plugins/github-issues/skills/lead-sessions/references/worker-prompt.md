@@ -31,6 +31,10 @@ Lint the branch, never the whole tree: where the brief says to run
 pre-commit run --all-files, run pre-commit run --from-ref <default>
 --to-ref HEAD instead. The coordinator runs the hooks again at landing.
 
+Run each shell command as a plain one of its own, not chained to
+another by && or ;: a rule that denies one of them refuses the whole
+call.
+
 Run any pwsh, Pester or PSScriptAnalyzer check in the worktree, by the
 PowerShell tool where you have it, else by Bash as a plain command: the
 worktree guard refuses Bash that hands pwsh text naming git, or holds
@@ -97,6 +101,10 @@ work needs that run.
 Lint the branch, never the whole tree: where the issue says to run
 pre-commit run --all-files, run pre-commit run --from-ref <default>
 --to-ref HEAD instead. The coordinator runs the hooks again at landing.
+
+Run each shell command as a plain one of its own, not chained to
+another by && or ;: a rule that denies one of them refuses the whole
+call.
 
 Run any pwsh, Pester or PSScriptAnalyzer check in the worktree, by the
 PowerShell tool where you have it, else by Bash as a plain command: the
@@ -210,6 +218,15 @@ DEFER: what must happen before the issue can go on, in one line.
   baseline's do, a worker's run fails on any hit in a peer's branch,
   and the worker's own commits met the commit hooks already
   (2026-12-07).
+- **"a plain one of its own, not chained"**: deny and ask rules apply
+  when any subcommand of a compound command matches them
+  (permissions page § "Compound commands", read 2026-12-11). An issue's
+  worker in a client repo chained an `.env` listing it did not need to
+  two reads it did; the refusal quoted only the listing, the worker sent
+  the call again without it, and the gate held the finished branch on
+  that one denial until the user ruled that the second call's result
+  stood (observed 2026-12-11, 2.1.346). The audit worker's prompt and
+  `work-issue`'s tester prompt carry the same sentence.
 - **"by the PowerShell tool where you have it"**: that tool takes only
   the guard's working-directory check (code.claude.com worktrees page,
   read 2026-12-01), so no command shape is refused there. One worker,
