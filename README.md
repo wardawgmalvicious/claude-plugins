@@ -31,7 +31,7 @@ fetches the latest.
 | Plugin | What it covers | Platforms | Install |
 | --- | --- | --- | --- |
 | `fabric` | Microsoft Fabric and Power BI items, the REST API and `fab` CLI, deployment, security and governance; an agent and a hook load an item's skill before it is edited | Claude Code | `/plugin install fabric@wardawgmalvicious` |
-| `azure-core` | Azure identity and access: picking the identity and role for a resource, or finding why one is refused; read-only KQL against a Log Analytics workspace by `az rest` | Claude Code | `/plugin install azure-core@wardawgmalvicious` |
+| `azure-core` | Azure identity and access: picking the identity and role for a resource, or finding why one is refused; Azure Policy definitions, initiatives, assignments and exemptions as Bicep, and reading their compliance; read-only KQL against a Log Analytics workspace by `az rest` | Claude Code | `/plugin install azure-core@wardawgmalvicious` |
 | `entra` | Microsoft Entra through Microsoft Graph: auditing the user attributes and reporting lines Org Explorer and dynamic groups read, groups and their membership rules kept as files, tenant settings under version control by Tenant Configuration Management, joiners and leavers | Claude Code | `/plugin install entra@wardawgmalvicious` |
 | `git` | Logical commits, code review, landing a branch through a pull request, pruning branches | Claude Code | `/plugin install git@wardawgmalvicious` |
 | `github` | Auditing a repo's settings and community files, a Projects board for issues, a GitHub Actions deploy job's OIDC identity to Azure and its deployment environments, recreating a repo after a pushed leak | Claude Code | `/plugin install github@wardawgmalvicious` |

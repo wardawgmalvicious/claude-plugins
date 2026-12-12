@@ -98,10 +98,22 @@ Failed requests by operation and result code.
 ```kusto
 AppRequests
 | where AppRoleName == "<app>"
-| where Success == false
+| where Success == false or toint(ResultCode) >= 400
 | summarize Failed = sum(ItemCount) by OperationName, ResultCode
 | order by Failed desc
 ```
+
+**On a Function app `Success` reports the invocation, not the HTTP
+answer**, so the status filters too. The host writes requests from its
+`Host.Results` category, "the success or failure of a function
+invocation" (Learn, configure-monitoring § Solutions with high volume
+of telemetry, read 2026-12-11), and the mapping that fails a code of
+`400` or more bar `401` is "for web applications" (Learn,
+data-model-complete § Request telemetry, read 2026-12-11). On a client
+Function app, 30 days of 400, 401, 500 and 502 rows all read `Success`
+true: `Success == false` alone returned nothing, and this filter 211
+(observed 2026-12-11). An app behind an OAuth challenge answers most
+anonymous calls `401`; add `| where ResultCode != "401"` to see the rest.
 
 ## exceptions
 

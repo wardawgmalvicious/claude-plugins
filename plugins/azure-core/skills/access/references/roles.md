@@ -181,6 +181,7 @@ triggers only, on a user-assigned identity, 2026-10-25: one observation.
 | `<namespace>/register/action` | Contributor and Owner, held on the subscription | |
 | `Microsoft.Insights/actionGroups/write` | Monitoring Contributor and Monitoring Policy Contributor through `actiongroups/*`; Contributor and Owner through `*` | both Monitoring roles also hold `metricalerts/*`, the alert rules that name a group |
 | A Key Vault's permission model | `Microsoft.KeyVault/vaults/write`, Contributor and Owner, per the default-model page, the portal also needing `roleAssignments/write`; the RBAC guide asks for unrestricted `roleAssignments/write` | the pages disagree, untested; Key Vault Data Access Administrator cannot |
+| `Microsoft.Authorization/policyDefinitions/write`, `policySetDefinitions/write`, `policyAssignments/write`, `policyExemptions/write` | Resource Policy Contributor; User Access Administrator through `Microsoft.Authorization/*`; Owner through `*`; never Contributor, whose NotActions drop `Microsoft.Authorization/*/Write` | User Access Administrator lacks `Microsoft.Resources/deployments/*`, so its template deploy also needs Contributor; Resource Policy Contributor holds both, and no role assignments |
 
 Role Based Access Control Administrator also reads "resources of all
 types, except secrets" (delegation overview). The storage-key holders
@@ -188,7 +189,11 @@ come from the built-in-roles pages, which list more than the storage
 authorization page does (2026-11-03). The App Service rows are from the
 Web and Mobile permissions and built-in-roles pages, and the Kudu row
 from the Kudu overview's RBAC section (2026-12-03); the action-group row
-is from the Monitor built-in-roles page (2026-12-04).
+is from the Monitor built-in-roles page (2026-12-04). The policy row is
+from the Privileged and the Management and governance built-in-roles
+pages (2026-12-11), and Contributor with User Access Administrator on a
+subscription deployed a definition, an initiative and an assignment by
+`az deployment sub create` (observed 2026-12-11, az 2.90.0).
 
 **A refused settings list has a read-only witness** where a template
 set the values. Reader read each parameter's value from the deployment

@@ -135,7 +135,13 @@ user's word, 2026-11-17). A tenant can enforce its own:
 - **Azure Policy** matches a resource's `name` field with `match` or
   `like`, under an audit or a deny effect (Learn,
   `governance/policy/samples/pattern-logical-operators` and
-  `concepts/definition-structure-policy-rule`, read 2026-11-17).
+  `concepts/definition-structure-policy-rule`, read 2026-11-17). It
+  holds a name to its prefix and little more: `like` takes one `*` and
+  ignores case, and `match` is case-sensitive, `#` a digit, `?` a
+  letter and `.` any character, each one character wide (Learn, the
+  policy-rule page § Conditions, read 2026-12-11). Writing one, as a
+  definition, an initiative and its assignment, is the `policy` skill's
+  where a repo has `azure-core`'s skills.
 - **Entra's group naming policy covers Microsoft 365 groups only**, not
   security groups; it needs an Entra ID P1 license for each unique
   member, and Global Administrator and User Administrator are exempt

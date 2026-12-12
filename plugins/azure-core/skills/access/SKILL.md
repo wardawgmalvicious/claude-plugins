@@ -285,6 +285,12 @@ outside the template, as someone with rights on the subscription:
 az provider register --namespace <namespace> --wait
 ```
 
+Reading a provider's state, `az provider show --namespace <namespace>`,
+and re-creating the existing group the identity holds the role on,
+`az group create`, pass at that scope, so a deploy script's preflight
+runs unchanged once the providers are registered (observed 2026-12-11,
+a client repo's CI): only `register` needs the subscription.
+
 ## 5. What Contributor also grants
 
 **Contributor on a resource group reaches further than its resources.**

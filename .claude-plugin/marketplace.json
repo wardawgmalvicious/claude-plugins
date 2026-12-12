@@ -125,7 +125,8 @@
       "category": "development",
       "skills": [
         "./skills/access",
-        "./skills/log-analytics"
+        "./skills/log-analytics",
+        "./skills/policy"
       ]
     },
     {
