@@ -111,7 +111,13 @@ minutes or more after the head's push is [§ "The wait"](#the-wait)'s
 `none` case, never pending, since a head that gets no review starts no
 suite to wake on; with a check or the review pending, end the turn, the
 listen running. A listen exits at its first
-event, and its exit wakes the session:
+event, and its exit wakes the session.
+
+**Coming from a run already read**, as after an `@claude review` on this
+head, read the status with the `-q` expression and `<id>` of [§ "The
+re-wait"](#the-re-wait-from-a-run-already-read), here and on the
+fallback's wake below, and take `same` as pending: the old run still
+reads `completed`.
 
 | Exit | Means | Then |
 | --- | --- | --- |
@@ -144,7 +150,8 @@ On the wake, read the head's status once, by the loop's `gh api` call
 alone, as its last pass would take it: `completed` is read below; `none`
 5 minutes or more after the head's push is the `none` case above;
 anything else ends the turn again, and is no verdict 25 minutes after
-the push. With Auto-fix and its comment relay on, a review's summary
+the push, or, coming from a run already read, 25 minutes after the
+re-wait began, as at the `@claude review` comment. With Auto-fix and its comment relay on, a review's summary
 and its inline comment arrived as one event that woke a session, about
 4.5 minutes after the review began (observed 2026-11-20, 2.1.328).
 A review with no finding woke a session too, its summary relayed as
@@ -298,6 +305,7 @@ whose `head=` is `<sha>`. Read the conclusion with the title:
 | `success`, `Passed; no approval from Claude` | the policy is met: GitHub merges | Code Review's row decides, since a pass can stand on a review under `advisory` or a finding a listed login resolved; `author_counted=true` in the marker: name that no second person looked |
 | `failure`, `Held by Code Review's findings`, `Held by a policy rule` or a rule's purpose | a rule blocks, as an Important finding did on 11 of the 44 heads above | a stop: fix and push, a resolve by a login the rule's `findings` names, or `--admin` ([integration-routes.md](integration-routes.md#--admin-a-merge-past-an-unmet-rule)) |
 | `action_required`, `Waiting on human review …` | a seat waits for a person with write access | a stop: leave it open for review, a push of the author's own, the opener's `@claude approve`, or `--admin` |
+| `action_required`, `Change merged or closed; nothing to evaluate` | the run was still going when the pull request merged or closed, and the app stopped there | no verdict and nothing to do, met after a merge at step 8: report it so, never as a red check (observed 2026-12-11; the Approvals pages name no such title, read 2026-12-11) |
 | `success` or `neutral`, `Observe mode ended: not evaluated yet` | enforcement began after this head's last evaluation | no gate GitHub sees: name it, as above |
 | `neutral` | the policy decided nothing here | no gate: say so, an `(observe mode)` title named as above |
 | not `completed` by the loop's bound, or no run | no verdict, and GitHub holds the merge | a stop: name the summary |

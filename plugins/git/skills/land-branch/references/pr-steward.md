@@ -58,8 +58,8 @@ a moved head" treats the two alike.
 `claude-pr-steward-is-working` on, or a head past the one the review
 read, is Steward acting. Wait for the label to come off, by the Bash
 tool's `run_in_background`, bounded at 10 minutes, ten times the one
-push seen; then a new head takes `code-review.md`'s re-wait and this
-step again:
+push seen; then a new head, which has no run yet, takes
+`code-review.md`'s § "The wait" and this step again:
 
 ```bash
 for i in $(seq 1 20); do w=$(gh pr view <n> -R <owner>/<repo> --json labels -q 'any(.labels[]; .name == "claude-pr-steward-is-working")'); [ "$w" = true ] || break; sleep 30; done; echo "working=$w after $i"
@@ -70,8 +70,16 @@ stop; an empty value is a failed read, which step 7's pin still guards.
 
 **Where the session's instructions forbid polling**, as the Claude
 desktop app's do, `code-review.md`'s § "The desktop wait" serves, since
-a push starts new check suites on its head. **Its fallback's Auto-fix
-wake does not exist here**: on a pull request Steward watches, an
+a push starts new check suites on its head, with § "Telling a watched
+pull request apart"'s read beside its three reads,
+`claude-pr-steward-is-working` counting as pending. **No event fires as
+that label comes off**, so where it alone is pending, read it once
+more, and where it is still on, end the turn saying so, the listen left
+running: its exit, at the next event or its 25-minute bound, wakes the
+session (untested on desktop, `code-review.md`'s § "The desktop wait"),
+as the user's next message does, whichever comes first. **The
+desktop wait's fallback has no Auto-fix
+wake here**: on a pull request Steward watches, an
 Auto-fix request fails, `PR Steward is already watching this PR.`
 (`pr-steward-troubleshooting` § "Auto-fix is unavailable", read
 2026-12-10), so where the listen cannot run, the user's next message is
@@ -165,8 +173,8 @@ wrote, where `--stat` lists every file the base brought in.
 **The stop names Steward as the mover**, or a Claude agent where no
 label is on, lists its commits for the user to read, a merge of the
 base among them, and pins nothing. On the user's yes the new head takes
-step 6 again, its checks and its review by `code-review.md`'s re-wait,
-then step 7's pin, read with `claude-pr-steward-is-working` off, since
+step 6 again, its checks and its review by `code-review.md`'s § "The
+wait", then step 7's pin, read with `claude-pr-steward-is-working` off, since
 a pin taken mid-session is refused again. **On a local route the branch
 first takes Steward's commits.** Run `ListAgents` now, with step 1's
 scripts on its rows, since step 1's and step 7's answers have expired,

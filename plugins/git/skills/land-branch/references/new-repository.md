@@ -130,16 +130,26 @@ left out, it is `false`, a public repository; `-F` sends it as a boolean
 (docs.github.com's REST reference for both endpoints and `gh api --help`
 at 2.104.0, read 2026-12-05).
 
-## Create bare, then add the remote
+## Add the remote, then create bare
 
 ```bash
-gh repo create <owner>/<repo> --private --description "<one line>"
 git remote add origin https://github.com/<owner>/<repo>.git
+gh repo create <owner>/<repo> --private --description "<one line>"
 ```
 
 No `--source` and no `--push`: creating stays with `gh`, as the login
 step 2 confirmed, from the shell that was probed, and pushing stays with
 git, under the folder's identity, where step 3 keeps its usual control.
+
+**The remote goes first** because under an `exempt:` root of the
+identity denylist, `identity-guard` takes the folder's own repo from
+`origin`, and with none it refused the create as a write to another
+repo, advising a `--repo` flag `gh repo create` does not take; with the
+remote added, the same create passed (observed 2026-12-11, 2.1.345, a
+work folder). A create that fails then leaves an `origin` naming
+nothing, which § "Telling it apart" no longer reads as this route:
+`git remote remove origin` before trying again. The SHA-256 REST create
+was not tried under the guard.
 
 ## Push the base, then resume
 
