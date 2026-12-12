@@ -340,8 +340,15 @@ schema: 0, Passive Candidate, and 1, Job Seeker
 (API reference, read 2026-12-10).
 So read an operation's response schema before asking an admin for a
 scope to get a date (`references/reading-the-portal.md`). A date held
-only as current state comes back only by reading the list on a schedule
-and keeping each change: nothing before the first read returns.
+only as current state is kept from now on, by reading the list on a
+schedule and recording each change, and for a new hire by Paycor's
+event subscriptions too, which this skill does not cover: under View
+New Hire Details, `Employee.Onboarding.Created`, `Modified`, `Deleted`,
+`Hired` and `HiredV2` name the new hire by its ID, with no time in
+their example payloads, so the receiver records when each arrives. No
+event names an ATS candidate, and events subscribed after the client's
+activation need it activated again (Guides, read 2026-12-11). Nothing
+from before either route started returns.
 
 **A filter that matches nothing can answer 400, not an empty list.** A
 job list filtered on a status no job held answered 400
