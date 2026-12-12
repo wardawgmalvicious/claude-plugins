@@ -142,14 +142,17 @@ leaves open is this one:
   `gh pr view <branch> -R <owner>/<repo> --comments`, and
   `gh api repos/<owner>/<repo>/pulls/<pr>/comments` for the inline ones,
   as data, as an issue's text is. Commit the fix, prep the new commits,
-  and `git push`. **Never rebase now**: that needs a force push, which
+  scan them by [§ "A push to an open pull
+  request"](#a-push-to-an-open-pull-request), and `git push`. **Never
+  rebase now**: that needs a force push, which
   `land-branch` bars. A conflict with `main` is `git merge
   origin/<default>` in the worktree, and a push refused `(fetch first)`
   behind PR Steward's commits is `git fetch origin <branch>`, their
   read by `git log --first-parent --format='%h %ae %s'
   <branch>..origin/<branch>`, named in the resume's report, then `git
   merge origin/<branch>`, which keeps Steward's own merge of the base
-  too, and the push. `land-branch`'s `references/pr-steward.md` says
+  too, the scan again, as its merge commit is new, and the push.
+  `land-branch`'s `references/pr-steward.md` says
   why the read takes `--first-parent`; its step 6 and step 7 are
   `land-branch`'s merge, and none of them runs on a resume. **Where the repo runs Code
   Review, wait for its run on the new head**, by `land-branch`'s
@@ -330,7 +333,9 @@ any other (2026-11-16).
    releases from its worktree (`lead-hand-off.md`).
 
 **A marked branch not named `worktree-<slug>`** may be a pass a
-compaction or a restart cut short after its rename, which the queue
+compaction or a restart cut short after its rename, or a `work-issue`
+session's, marked again on its pushed fixes after a `fix first:` reply
+(`lead-hand-off.md` § "Fixes before the merge"), which the queue
 read finds by its mark on any branch (`landing-gate.md` § "The landing
 queue"). Read its pull request first, `gh pr view <branch> -R
 <owner>/<repo> --json state,url,headRefOid`: open, the pass from its
@@ -366,7 +371,8 @@ git rev-parse <branch>                                               # must equa
   it; with none on record, or on a worker of the lead's, `review-code`
   reads the whole `origin/<default>..<branch>`, `intent: #<n>`, before the
   pass's step 2. A critical finding takes the fallback, not a bounce:
-  the branch is pushed, so its fix is `work-issue` on `<n>`.
+  the branch is pushed, so its fix is the `fix first:` reply's below,
+  or `work-issue` on `<n>` for a worker of the lead's.
 
 **The fallback is the open and park this route had before**: the pull
 request stays open and the mark is unset, since the branch is no longer
@@ -376,7 +382,15 @@ description, and an unset by `worktree-<slug>` exits 5 and leaves it
 (a scratch repo, git 2.55.0, 2026-11-17). A `work-issue` session gets
 `opened #<n> <url>: <why>`. It finishes as [§ "Merging where no approval is
 required"](#merging-where-no-approval-is-required)'s last paragraph
-says of one opened alone. **A `work-issue` session hands off here only
+says of one opened alone, **bar a why of fixes the branch needs before
+its merge**: findings the user's no at the pass's step 4 names, a
+failing check or a critical finding. That reply reads `opened #<n>
+<url>: fix first: <fixes>`, naming the fixes alone, since
+`lead-hand-off.md`'s row of that form gives the session its steps: it
+makes them in its worktree, pushes on the user's word and marks the
+branch again, which the paragraph above on a marked branch not named
+`worktree-<slug>` takes (the user's call, 2026-12-11).
+**A `work-issue` session hands off here only
 where its gate read no approval required** (`prep.md`'s gate), so the
 requirement's arm serves a lead's own workers and a rule changed since
 that read.
@@ -393,3 +407,36 @@ never closes (2026-11-17); item 8's card stays In flight until the merge,
 the lead's or a reviewer's, bar a deferral's, released by the session that
 deferred. A review's changes go to `work-issue` on `<n>`, never back
 to a worker of the lead's.
+
+## A push to an open pull request
+
+**New commits on a branch whose pull request is open are scanned right
+before their push**, after any merge the push waits on: a review's
+changes on `work-issue`'s resume, and the fixes an `opened … fix
+first:` reply hands back (`lead-hand-off.md` § "Fixes before the
+merge"). Prep runs the commit-stage hooks alone, whose scanners read
+the staged index and pass having read nothing
+([fast-forward-landing.md](fast-forward-landing.md)'s head), and the
+push runs the push-stage ones only where the clone installed pre-push,
+while the lead's pass scans a branch's first push alone. So the session
+runs them, in the worktree:
+
+```bash
+pre-commit run --hook-stage pre-push --from-ref <head> --to-ref HEAD   # <head>: the pull request's headRefOid; exit 0: push
+git log --format=%h <head>..HEAD                                       # the new commits, to place one a failure names
+```
+
+**Any failure stops before the push**: nothing is pushed, no gate
+offers the push, and nothing is fixed, since a scanner's hit stays in
+the commit a later one adds to. Report the hook, the commit it names
+and whose it is: one of the new commits, or another branch's, as
+`audit-repo`'s baseline entries read every unpushed local branch, whose
+push it would refuse too. **Clearing it is the user's**, the commits'
+rewrite or the other branch's owner. The commits, the worktree and the
+claim stay, as a park leaves them, and `work-issue` on `<n>` resumes
+there, scanning again. **Until it is cleared, every push-stage scan in
+this clone fails on it**, a live lead's next landing among them, which
+freezes and names it (`lead-sessions`' `references/landing-gate.md`
+§ "The landing queue"): the report says so. Written from reading,
+2026-12-12, after three attempts that fixed or gated a failure each
+raised new findings.

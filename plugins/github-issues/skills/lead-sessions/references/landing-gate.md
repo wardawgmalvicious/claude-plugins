@@ -3,7 +3,8 @@
 Commands and shapes for `SKILL.md` steps 5 and 6. `$S` is the
 scratchpad, `<stem>` the brief's filename less `.md`, `<queue>` the
 repo's brief directory. Everything dated was measured in this repo on
-2026-10-12, CLI 2.1.293, unless it names a page.
+2026-10-12, CLI 2.1.293, the landing queue in a pilot of 2026-10-29 on
+2.1.312, unless it names a page.
 
 ## Reading the result
 

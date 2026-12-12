@@ -36,11 +36,11 @@ is checked once and no worker writes there.
 frontmatter, `git worktree list` and the branches, and **the landing
 queue is each branch's `landReady` mark**, so a compaction or a restart
 rebuilds it from disk and resumes from the last landing; a message only
-wakes this session. A worker in flight is the row `claude agents
---json` lists by its `-n` name, and the run's launch table, with the
-user's answer, is `$S/launch.md` in the scratchpad, which a compaction
-leaves. Nothing it writes outlives a run but the workers' commits, the
-marks, which `git branch -d` drops with their branches, and the freeze
+wakes this session. A worker in flight is a row `claude agents --json`
+lists by its `-n` name, not one the launch table marks as the user's,
+`$S/launch.md`, which holds the user's answer and outlasts a compaction.
+Nothing it writes outlives a run but the workers' commits, the marks,
+which `git branch -d` drops with their branches, and the freeze
 `lead.landFrozen` or `lead.landHeld`, read with them, unset on the user's word.
 
 **After a compaction, Read this file again in full, with
@@ -58,8 +58,6 @@ whole cached context, so a smaller window is cheaper per round. **Launch
 it with no `--autocompact`**, which overrides the saved window for that
 launch (model-config docs, read 2026-11-21).
 
-Measured 2026-10-12 on CLI 2.1.293, the landing queue in a pilot of
-2026-10-29 on 2.1.312 ([references/landing-gate.md](references/landing-gate.md)).
 The worker's prompt is
 [references/worker-prompt.md](references/worker-prompt.md), and the
 steps it shares with `work-issue` the per-issue procedure, whose parts
@@ -162,8 +160,9 @@ on nothing still run. No test has run this (`pull-request-landing.md`).
 every brief it blocks, and run the rest:
 
 - `status: deferred`, or a `needs` other than `[]`. A `needs: [user]` is
-  a question for the user, not a call to make for them. An issue's
-  `needs` are its `needs:*` labels, and its deferral the card's Status.
+  a question for the user, not a call to make for them: an issue's alone
+  is the user's to start, by [user-launch.md](references/user-launch.md).
+  An issue's `needs` are `needs:*` labels, its deferral the card's Status.
 - An issue whose `in_flight` is set: the card reads In flight, so a
   session claimed it, on this machine or another. Print its assignees.
 - A worktree at `.claude/worktrees/<stem>`, whatever its state: another
@@ -257,8 +256,7 @@ worktree claims the brief in the queue view from then on.
 **The worker is visible while it runs**: `claude agents --json` lists it
 as kind `interactive` with its pid, its `-n` name and its cwd, the
 worktree once entered, and `ListAgents` names it. `-n` outranks the
-`name-session` hook, so the name is the one passed. Its stderr carries a
-warning about a blocked claude.ai MCP server; that is not an error.
+`name-session` hook, so the name is the one passed.
 
 ## 4. Wait
 
@@ -450,13 +448,15 @@ become runnable, each worktree branching from the HEAD of its launch
 under `baseRef: head`, or from `origin/<default>` on the pull request
 route. **The run ends when nothing is left to run**: no worker in
 flight, each brief landed, deferred, stopped, skipped, frozen or
-waiting, and what waits then, behind a parked brief too, is parked.
-**This session stays the lead** after it, as a bare one is from the
-start: land and sweep what the queue holds, report, and end the turn,
-which the next `land-ready` message opens again.
+waiting, and what waits then, behind a parked brief too, is parked,
+bar what waits on an issue the user starts, as `user-launch.md` says.
+**This session stays the lead** after it: land
+and sweep what the queue holds, launch what such a landing frees,
+report, and end the turn, which the next `land-ready` opens again.
 
 Report per brief: landed, deferred, bounced and why, stopped and why,
-skipped and why, naming what it was blocked by; parked, naming what it
+skipped and why, naming what it was blocked by; the user's to start, by
+`user-launch.md`; parked, naming what it
 waits for, a branch, a parked brief or a pull request, with the freeze
 where one is set; or frozen, naming the freeze's commit; for a worker of
 this session's, its session id, its resume command and the

@@ -276,9 +276,11 @@ Ask together: #<x> and #<y>, both <the person or the choice>.
 - **Links to add** holds each inferred edge as the `update-issue` block
   move, which writes the link as the account `user.name` picks, posts
   the why and checks it against the denylist; `<why>` is this skill's
-  own words, as `#<b> needs #<a> first, per its body`, never the
-  issue's. **Where that skill would refuse, the edge is named with
-  why, and no command**: a `<b>` In flight, for the session holding it
+  own words, never the issue's, **with no number in it**, since
+  that skill reads each number after `block` as a blocker, as in
+  `needed first, per its body`. **Where that skill would refuse, the
+  edge is named with why, and no command**: a `<b>` In flight, for the
+  session holding it
   to decide; a mirror, with its brief file, whose frontmatter is
   changed instead; one off the board, to be put on it first; and a
   blocker in another repository, which that skill leaves out, by its

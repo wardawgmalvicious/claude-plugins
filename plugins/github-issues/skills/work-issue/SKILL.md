@@ -91,9 +91,12 @@ A commit printed is that: report it and the push, which is the user's,
 and stop. Nothing printed means another machine or a session that died
 claimed it: ask the user.
 **A branch carrying a `landReady` mark was handed to a lead**
-(`git config branch.worktree-<slug>.landReady`): edit nothing, and
-send step 8's message again, its range from `landReviewed`, since the
-mark, not the message, is what the lead lands from.
+(`git config branch.<branch>.landReady`, `<branch>` the one the
+description named, `worktree-<slug>` or the name a fix-first pass gave
+it, as the description moves with a rename): edit nothing, and send
+step 8's message again under that branch's name, its range from
+`landReviewed`, since the mark, not the message, is what the lead
+lands from.
 
 **On the pull request route**
 ([pull-request-landing.md](references/pull-request-landing.md)), a
@@ -274,7 +277,9 @@ deferred card. On a yes:
    [deferral.md](references/deferral.md): the comment first, then the
    card, its trigger read from the file. **After a hand-off, all of it
    runs from the worktree, never leaving**, on the lead's `landed` or
-   `opened`, and then ask the user to close this session: the commits'
+   `opened`, bar an `opened … fix first:`, whose fixes come first and
+   whose later reply it waits for (`lead-hand-off.md` § "Fixes before
+   the merge"), and then ask the user to close this session: the commits'
    missing `Closes` line tells the lead it is a deferral, and a session
    that left ended the lead's sweep wait while it lived
    (`lead-hand-off.md`).
@@ -313,7 +318,10 @@ whether one is owed. **The gate finds a live lead** by
   the pull request route** this session pushes nothing: the lead
   pushes, opens and merges on the user's yes, by
   `pull-request-landing.md`'s § "A lead's landing", and an `opened`
-  reply ends the work with the pull request left open.
+  reply ends the work with the pull request left open, bar one whose
+  why opens `fix first:`, whose fixes this session makes, pushes on
+  the user's word and hands back, by `lead-hand-off.md`'s § "Fixes
+  before the merge".
 - **Land**, with none: on the yes, `ExitWorktree` `keep`, then land as
   the repo's instructions read at step 1 say: in this repo,
   [fast-forward-landing.md](references/fast-forward-landing.md)'s
@@ -333,9 +341,24 @@ review finding below critical as fixed, filed or left, as
 `choosing-fixes.md` § "The report" says; each open item by its verb
 and issue, as `file-issue` reported it; each
 retest's result and cost, and what landing still owes, such as a
-retest skipped, declined or failed. After a hand-off, say
-the user should close this session now: it cannot end itself, and the
-lead removes the worktree on its own once it is closed.
+retest skipped, declined or failed. **A change only a run after the
+landing exercises is not verified by the merge**: a deploy or release
+workflow, a schedule, a job on a stage branch. Name that run, by the
+repo's own procedure where it has one, with what a green run cannot
+prove, such as a failure path it never takes, and offer it as the next
+step, not as finished: one session called such a change done, and the
+user had to ask for the run (observed 2026-12-11, 2.1.345). **The run
+is the user's to start**: the offer names their command for it, since
+§ 10 lists no dispatch or stage-branch push among this session's
+writes, and the session reads the result they report. With nothing
+merged, a pull request left open or a lead's `opened`, the run is
+named for after the merge, not offered. Where the landing leaves the
+push to the user, as a fast-forward landing does, the offer puts that
+push first: a run before it exercises the remote's old default
+branch. After a hand-off, say the user
+should close this session now, or once that run is reported or
+declined: it cannot end itself, and the lead removes the worktree on
+its own once it is closed.
 
 **Open items are filed in this session, then it compacts or closes.**
 **An open item is only a question that waits on the user's decision,
@@ -372,7 +395,7 @@ in `file-issue` to carry what this session can file (2026-11-05).
 **On the landing route, and after this session's own merge**, end the
 report with the compact command under a plain label line saying what
 it is, the command last and alone in its fence, so a copy takes it in
-one piece:
+one piece, and a post-landing run's offer above that label line:
 
 Recommended compact command for continuing this session:
 
@@ -384,10 +407,10 @@ Recommended compact command for continuing this session:
 what was filed. A bare `/compact` line read as output until the user
 saw it was a command to copy (2026-11-05). **After a
 hand-off, or a pull request left for a reviewer, the last line asks
-the user to close this session**, as `pull-request-landing.md` does: a
-compact keeps it
-open, and after a hand-off the worktree with it, which the lead removes
-only once the session closes. A reviewer's changes are `work-issue`'s
+the user to close this session**, as `pull-request-landing.md` does,
+or, after a `landed`, first to answer a post-landing run's offer: a
+compact keeps it open, and after a hand-off the worktree with it,
+which the lead removes only once the session closes. A reviewer's changes are `work-issue`'s
 resume on `<n>`, which reads the review. A compact on a warm cache reads
 the prefix from the cache, so it costs a fraction of the context; cold,
 it reprocesses the history uncached (Claude Code docs,
