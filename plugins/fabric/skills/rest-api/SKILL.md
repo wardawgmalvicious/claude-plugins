@@ -52,11 +52,11 @@ As of March 2026 GA, `List Items` / `Get Item` / `Update Item` responses include
   "displayName": "PDF_Env",
   "type": "Environment",
   "workspaceId": "2ae4b0b9-895b-4676-bfcd-125b1f20e34d",
-  "sensitivityLabel": { "sensitivityLabelId": "4922deb9-fe99-4f4f-971c-9bdf556ec6a9" }
+  "sensitivityLabel": { "id": "4922deb9-fe99-4f4f-971c-9bdf556ec6a9" }
 }
 ```
 
-**Field name gotcha — spec vs runtime drift.** The MS Learn `Item` definition page documents this inner field as `id`, but the live API returns `sensitivityLabelId`. Verified across 233 labeled items in 7 workspaces (May 2026) on both `GET /v1/workspaces/{wsId}/items` and `GET /v1/workspaces/{wsId}/items/{itemId}` — 233/233 use `sensitivityLabelId`. Trust the runtime, not the schema page.
+**Read the label's GUID as `sensitivityLabel.id`, and accept `sensitivityLabelId` too.** Learn's `SensitivityLabel` schema names the inner field `id` ([Items - List Items](https://learn.microsoft.com/rest/api/fabric/core/items/list-items), read 2026-12-11), and the runtime agrees: in one tenant, 226 of 226 labeled items in 13 workspaces carried `id` alone on `GET /v1/workspaces/{wsId}/items`, and 99 of 99 on `GET /v1/workspaces/{wsId}/items/{itemId}` (observed 2026-12-11). In May 2026 the same two calls returned `sensitivityLabelId` instead, on 233 of 233 labeled items in 7 workspaces (observed May 2026), and whether any tenant still does is unmeasured. So read `.sensitivityLabel | (.id // .sensitivityLabelId)` in jq, or `lab.get("id") or lab.get("sensitivityLabelId")` with `lab = item.get("sensitivityLabel") or {}` in Python: a reader of one name alone counts every item carrying the other as unlabeled, with no error. Take labels from List Items: a Dashboard answers Get Item with 403 `FeatureNotAvailable`, as Learn's item-type table gives it List alone ([Item management overview](https://learn.microsoft.com/rest/api/fabric/articles/item-management/item-management-overview), read 2026-12-11).
 
 The `sensitivityLabel` object carries **only the label GUID** — there is no `displayName` / `name` on the response. Resolving the GUID to a human-readable label name requires a separate call (Microsoft Graph `/security/informationProtection/sensitivityLabels` or Purview). The `sensitivityLabel` field is omitted entirely on unlabeled items.
 
@@ -199,7 +199,7 @@ records the spec SHA or the date it was read at.
 | `KQLQueryset` | `rti-items` | `kql-queryset.md`: one part, the generic seven | |
 | `Lakehouse` | `data-items` | `lakehouse-api.md` | |
 | `Notebook` | `data-items` | `notebook-api.md` | |
-| `Ontology` | `iq-items` | `ontology-reference.md` § 1 | `ontology-mcp.md` |
+| `Ontology` | `iq-items` | `ontology-reference.md`, its opening and § 1 | `ontology-mcp.md` |
 | `OperationsAgent` | `iq-items` | `operations-agent.md` | `operations-agent-mcp.md` |
 | `OrgApp`, `OrgAppAudience` | `pbi-items` | `apps.md` § 4: one part each, the generic seven | |
 | `Reflex` (Activator) | `rti-items` | `reflex-entities.md`, `rest-and-errors.md` | `activator-mcp.md` |

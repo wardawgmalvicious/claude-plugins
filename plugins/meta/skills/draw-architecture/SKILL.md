@@ -161,8 +161,9 @@ pixels high or 1,600 across, this skill's own limits. In a draw, redraw
 and render again until it reads at one screen.
 
 **On `TALL` in a draw, cut in this order**; in an audit it is a finding
-for step 8's table, cut only on the yes. Drop each edge that crosses
-nothing: in a one-runtime repo, a call between two of the process's own
+for step 8's table, cut on the yes only in a file this skill wrote,
+since the cuts assume its diagram. Drop each edge that crosses nothing:
+in a one-runtime repo, a call between two of the process's own
 parts, bar one a bold claim needs. Move what the host hands the
 process, such as its settings or a health probe, into the subgraph's
 title and the prose: drawn as edges, they pulled their node above its
@@ -293,7 +294,8 @@ whole, then:
 **A file this skill did not write has no sources section.** Work out
 what its diagram shows by step 2, audit against that, and offer the
 section as one more finding. Leave its length and its other sections
-alone, and name in the report only what was not checked. A file with
+alone, reporting a `TALL` or `WIDE` render and never cutting it, and
+name in the report only what was not checked. A file with
 several fences is rendered whole, since the script draws each, and
 each fence's named parts are checked against the code.
 
@@ -322,7 +324,9 @@ for the diagram to change with the code, that is the same commit.
 - **Never done unrendered**, and never rendered by `npx`.
 - **Never install `mmdc` or a browser**: name the command; it is the
   user's to run.
-- **Never draw over, shorten or restructure a file that exists.**
+- **Never draw over, shorten or restructure a file that exists**, bar
+  an audit's fix on a yes, and cut a `TALL` or `WIDE` diagram only in a
+  file this skill wrote.
 - **Edits on a yes**: the pointer line and every audit fix. The new
   file itself is what was asked for.
 - **The script writes only under `--out`, outside the repo**, so no PNG

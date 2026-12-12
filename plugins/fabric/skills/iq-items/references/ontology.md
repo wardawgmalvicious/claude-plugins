@@ -47,7 +47,7 @@ root `definition.json` and `EntityTypes/` is old.
 
 The part list, the two-part minimal write, what `getDefinition` returns
 that Git does not, and the REST calls are
-[ontology-reference.md](ontology-reference.md)'s, § 1.
+[ontology-reference.md](ontology-reference.md)'s, its opening and § 1.
 
 ### Old experience (legacy): the JSON layout
 

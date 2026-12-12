@@ -298,6 +298,16 @@ it. "No CI configured" and "checks passed" are different states the
 exit code does **not** separate — only that stderr line does, so a
 run that discarded stderr must report neither.
 
+**A `Claude Approvals` `fail` read after the merge may be no verdict.**
+`gh pr checks` prints `action_required` as `fail`, as it does `failure`
+(cli/cli's `pkg/cmd/pr/checks/aggregate.go`, read 2026-12-11), and an
+Approvals run still going when its pull request merges ends
+`action_required`, titled `Change merged or closed; nothing to evaluate`:
+one started about six minutes before a merge whose base did not require
+it, and ended 48 s after (observed 2026-12-11). Read its title, by
+[code-review.md's table](code-review.md#where-main-requires-claude-approvals),
+before reporting it.
+
 **To wait for CI, give `gh pr checks <n> --watch` the Bash tool's
 `timeout` parameter or `run_in_background` rather than coreutils
 `timeout`.** Those keep `gh` bare, on the path step 2's probe vouched

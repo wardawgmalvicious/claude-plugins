@@ -192,8 +192,13 @@ Covers **CI/CD dataflows only**. Setup, access and retention are
 `rti-items`' `references/eventhouse/references/workspace-monitoring.md`.
 Records land
 in `ItemJobEventLogs` with `ItemKind == "DataFlow"`. A monitoring database
-also holds a `DataflowGen2Logs` table that Learn's supported-telemetry
-list omits; it was empty when seen and is unread (2026-10-24).
+also holds `DataflowGen2Logs`, which Learn's supported-telemetry list
+now names, its operations `RunArtifact`, a refresh, and
+`ApplyChangesFromArtifact`, a publish; its `Status` is a telemetry
+classification, so a `Succeeded` row does not confirm a refresh
+succeeded, and refresh history does
+([Workspace monitoring for Dataflow Gen2](https://learn.microsoft.com/fabric/data-factory/dataflow-gen2-workspace-monitoring),
+read 2026-12-11). It was empty when seen (2026-10-24).
 
 Two job types: `Refresh` and `Publish`. **Each operation writes an
 `InProgress` record and a terminal `Completed` or `Failed` record sharing

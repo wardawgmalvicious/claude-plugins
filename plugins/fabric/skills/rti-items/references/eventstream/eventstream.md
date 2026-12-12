@@ -132,8 +132,9 @@ pre-existing streams emit nothing until republished.
 **Filter by the ID columns, never the name columns** — names cache at emission
 time and go stale after a rename or move. The eventstream's ID column is
 `ItemId` and a metric's number is `MetricsValue`: Learn's query samples filter
-on `ArtifactId` and its column tables say `Value`, and no live table carries
-either (2026-10-24). For live per-node numbers during authoring, the
+on `ArtifactId` and its column tables say `Value`. No live table carries
+either, in a legacy database (2026-10-24) or a monitoring item's
+(2026-12-11). For live per-node numbers during authoring, the
 editor's **Data insights** tab needs no monitoring setup.
 
 Worked KQL queries and the full shared-dimension list:

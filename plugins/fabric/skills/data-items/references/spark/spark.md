@@ -98,7 +98,16 @@ engines ship often, so check a feature there, not here. In its order:
 - **The table's Delta features.** No Python engine, delta-rs, DuckDB or
   Polars, writes deletion vectors, on by default from Runtime 2.0, and
   a write from one to a table that has them fails with compatibility
-  errors. Spark alone writes V-Order, which speeds Direct Lake reads,
+  errors. delta-rs cannot read them either, nor can Polars, whose
+  `read_delta` and `write_delta` run on the `deltalake` Fabric pins
+  (Learn's [Delta Lake table format interoperability](https://learn.microsoft.com/fabric/fundamentals/delta-lake-interoperability#current-limitations),
+  updated 2026-10-07, read 2026-12-11), though the kernel guide's June
+  2026 table marks Polars' read supported: test a Polars read of such a
+  table first, or read it with DuckDB, which both pages give for it,
+  by `delta_scan`, which the interoperability page offers for "some
+  tables" `deltalake` cannot read. Neither delta-rs nor Polars reads
+  type widening or V2 checkpoints.
+  Spark alone writes V-Order, which speeds Direct Lake reads,
   and liquid clustering, identity and generated columns, Change Data
   Feed and type widening. delta-rs and Polars lack column mapping, and
   no Python engine reads a shallow clone.

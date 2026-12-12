@@ -21,20 +21,24 @@ they're republished.
 | `EventStreamErrorMetrics` | 1 minute | Error counts by type (runtime, deserialization, conversion) |
 | `EventStreamDiagnosticLogs` | As conditions occur; repeats throttled or aggregated | `Category`, `Severity`, `ErrorType`, `ErrorCode`, `IsFatal`, `Message` — the text behind an error count |
 
-All four tables share these columns, read by `getschema` from a live
-monitoring database on 2026-10-24: `Timestamp`, `ItemId`, `ItemKind`
+All four tables share these columns. `getschema` read them from a
+legacy monitoring database on 2026-10-24, and read the same columns
+from a monitoring item's database on 2026-12-11: `Timestamp`, `ItemId`, `ItemKind`
 (always `Event Stream`, per Learn), `ItemName`, `WorkspaceId`,
 `WorkspaceName`, `CorrelationId`, `CapacityId`, `CustomerTenantId`,
 `OperationId`, `WorkspaceMonitoringTableName` and `NodeDirection`. The two
 metrics tables add `MetricsName`, `MetricsValue`, `MetricsAggregation`,
 `MetricsUnit` and `MetricSpecificDimensions`; only `EventStreamNodeStatus`
-has `NodeId`, `NodeName`, `NodeType` and `NodeStatus`. **Filter by the ID
+has `NodeId`, `NodeName`, `NodeType` and `NodeStatus`;
+`EventStreamDiagnosticLogs` adds `OperationName` beside the columns the
+table above names. **Filter by the ID
 columns** — name columns can lag after rename / move.
 
 **Learn's column tables and query samples are wrong on three counts**
 (read 2026-10-24): the samples filter on `ArtifactId`, which no table
 carries; the metrics columns are listed as `Value`, `Aggregation` and
-`Unit`; and `NodeType` is listed on the metrics tables. A query naming a
+`Unit`; and `NodeType` is listed on the metrics tables. The corrections
+hold for both setups. A query naming a
 missing column answers HTTP 400 `General_BadRequest` over REST, with no
 column named. The samples below ran clean against that database's empty
 tables on the same day.
