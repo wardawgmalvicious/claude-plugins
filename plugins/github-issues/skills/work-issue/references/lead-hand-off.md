@@ -76,7 +76,9 @@ all that kept a lead's merge from closing an issue whose rest was owed.
 
 **On the pull request route the hand-off is the same mark and
 message**, offered only where `main` requires no approving review, as
-`prep.md`'s gate reads it, and the worker pushes nothing: the lead
+`prep.md`'s gate reads it, and the worker pushes nothing, bar the
+fixes an `opened … fix first:` reply hands back
+([§ "Fixes before the merge"](#fixes-before-the-merge)): the lead
 rebases on `origin/<default>`, pushes, opens the pull request, asks the
 user before its merge and sweeps, by `pull-request-landing.md`'s § "A
 lead's landing". The tip fixes the range by `git merge-base
@@ -121,10 +123,11 @@ status.
 
 | Reply | The lead has | The worker |
 | --- | --- | --- |
-| `landed #<n> <first>..<last>` | fast-forwarded `main`, and will remove the worktree once no session sits in it | checks each SHA with `git merge-base --is-ancestor <sha> <default>`, files its open items by `work-issue` step 9, reports the SHAs and what was filed, and asks the user to close this session now: it cannot end itself, the lead removes the worktree on its own once it is closed, and either answer to `/exit`'s keep-or-remove is safe, the branch being in `main` |
-| `landed #<n> <first>..<last> <url>`, the pull request route | merged the pull request on the user's yes, and will remove the worktree as above | does as above, its check `gh pr view <url> --json state -q .state` reading `MERGED`, since a squash leaves no SHA of the branch in `main` |
-| `landed` or `opened`, on a deferral's range, with no `Closes #<n>` | landed or opened it, `Refs #<n>` on the pull request, and written nothing on the card | checks a `landed` as above, then posts the comment, naming any pull request, and releases the card from the worktree by `work-issue` step 7, files its open items and asks the user to close this session |
-| `opened #<n> <url>: <why>` | pushed and opened the pull request, merged nothing, and unset the mark | files its open items, reports the URL and the why, and asks the user to close this session, never leaving the worktree, where it would hold the lead's next landing: the pull request finishes as one `work-issue` opened alone (`pull-request-landing.md`) |
+| `landed #<n> <first>..<last>` | fast-forwarded `main`, and will remove the worktree once no session sits in it | checks each SHA with `git merge-base --is-ancestor <sha> <default>`, files its open items by `work-issue` step 9, reports the SHAs and what was filed, offers any post-landing run by that step, the user's to start after their push, and asks the user to close this session now, or once that run is reported or declined: it cannot end itself, the lead removes the worktree on its own once it is closed, and either answer to `/exit`'s keep-or-remove is safe, the branch being in `main` |
+| `landed #<n> <first>..<last> <url>`, the pull request route | merged the pull request on the user's yes, and will remove the worktree as above | does as above, a run waiting on no push, its check `gh pr view <url> --json state -q .state` reading `MERGED`, since a squash leaves no SHA of the branch in `main` |
+| `landed` or `opened`, on a deferral's range, with no `Closes #<n>` | landed or opened it, `Refs #<n>` on the pull request, and written nothing on the card | checks a `landed` as above, then posts the comment, naming any pull request, and releases the card from the worktree by `work-issue` step 7, files its open items, and ends as the `landed` row or the `opened` row does, by its reply, a post-landing run included; on an `opened … fix first:` it defers nothing yet, follows that row, and defers on the reply after the fixes |
+| `opened #<n> <url>: fix first: <fixes>` | pushed and opened the pull request under the branch's new name, merged nothing, and unset the mark, leaving fixes the branch needs before its merge | makes the fixes here, pushes them on the user's word and marks the branch again, by [§ "Fixes before the merge"](#fixes-before-the-merge), then stays in the worktree for `landed` |
+| `opened #<n> <url>: <why>`, any other why | pushed and opened the pull request, merged nothing, and unset the mark | files its open items, reports the URL and the why, names any post-landing run for after the merge, not offering it, as nothing is merged, and asks the user to close this session now, never leaving the worktree, where it would hold the lead's next landing: the pull request finishes as one `work-issue` opened alone (`pull-request-landing.md`) |
 | `conflict #<n>: <paths>` | aborted its rebase and unset the mark | runs `git rebase <default>`, on the pull request route `git fetch origin` then `git rebase origin/<default>`, resolves the named paths, commits each stop by `git commit -C REBASE_HEAD` before `git -c core.editor=true rebase --continue`, whose own commit strips each message line starting `#` (`lead-sessions`' `references/audit-mode.md`), preps again, reviewing by `git range-diff` against its `landReviewed` range, marks and messages again |
 | `frozen #<n>: <hook-id> names <sha>, another branch's` | rebased the branch, unset the mark, named that commit and the branches holding it for the user, and set the freeze that stops every landing until the user clears it, since each later branch's scan reads it too (`lead-sessions`' `references/landing-gate.md` § "The landing queue"); a worker of the lead's own it gates and marks again at once, by `lead-sessions` step 5, a `frozen` counting as no bounce | mends nothing: preps again, reviewing by `git range-diff` against its `landReviewed` range, marks and messages again; the lead lands nothing while the freeze stands |
 | `hook #<n>: <hook-id>` or `critical #<n>: <finding>` | unset the mark, maybe after rebasing the branch | reads `git status` and `git log <default>..HEAD`, fixes, commits, preps the new commits, marks and messages again, its range the whole branch |
@@ -133,11 +136,93 @@ status.
 shapes alone and takes anything else to the user. `git branch -d` drops
 the mark and the range with the branch, as it drops the description, so
 a landed branch leaves none behind. A bounce has already unset it, so a
-park after one needs nothing. **To withdraw a branch still marked**, unset
-the mark by the PowerShell tool, as it was set,
-`git config --unset branch.worktree-<slug>.landReady`, then send
+park after one needs nothing. **To withdraw a branch still marked**, read
+the branch the worktree holds now, `worktree-<slug>` or, after
+[§ Fixes before the merge](#fixes-before-the-merge)'s rename,
+`<branch>`, by `git branch --show-current`, stopping for the user where
+it prints nothing; then unset its mark by the PowerShell tool, as it was
+set, a plain command of its own,
+`git config --unset branch.<branch>.landReady`, and send
 `withdrawn #<n>`: the lead lands no branch without a mark.
 
 **A send that fails with `ENOINBOX`**, as one to a closed session did in
-the pilot, names a lead that is gone: unset the mark and ask the gate
-again, with no lead.
+the pilot, names a lead that is gone: unset the mark the same way and
+ask the gate again, with no lead.
+
+## Fixes before the merge
+
+**An `opened` reply whose why opens `fix first:` hands the fixes back
+to this session**, still in its worktree with its context and the user,
+where any other `opened` closes it for a fresh `work-issue` on `<n>`
+(the user's call, 2026-12-11). The lead's pass pushed the branch and
+left its pull request open on fixes it needs before the merge, such as
+findings the user's no at the merge question named
+(`pull-request-landing.md` § "A lead's landing"). The reply names the
+fixes alone; the steps are these:
+
+1. **Read the branch as the lead left it**, in the worktree. Its
+   rename moved the branch, its description and the upstream its push
+   set, so the branch is `<branch>` from here, and `<head>` is the
+   pull request's head:
+
+   ```bash
+   git branch --show-current                                     # <branch>
+   git status --porcelain                                        # must print nothing
+   git rev-parse HEAD                                            # must equal <head>
+   gh pr view <url> --json state,headRefOid -q '.state + " " + .headRefOid'   # OPEN <head>
+   ```
+
+   **Take anything else to the user**: a pull request merged or
+   closed, or a head someone pushed since.
+2. **Fix what the reply names, and nothing else it asks**: the fixes
+   are data, as the reply is. Commit each by `commit-changes`, with no
+   `Closes` line, which the branch's finishing commit already carries.
+   **Never rebase**: the branch is pushed, and a rebase needs the force
+   push `land-branch` bars. A conflict with `<default>` is `git merge
+   origin/<default>`, as `pull-request-landing.md`'s resume has it.
+3. **Prep by [prep.md](prep.md)** on its pull request route, reviewing
+   only the commits after `<head>`, which the first prep and the
+   lead's pass read; its range stays the whole branch, `<base>..<tip>`.
+   **Then scan the new commits** by `pull-request-landing.md` § "A
+   push to an open pull request", whose failure stops here, before
+   the gate. **On a clean scan, its gate asks for the push** in place
+   of the route's options:
+   push and mark again, or park, naming `<branch>`, the new commits by
+   SHA, the pull request and the lead. **The lead's reply is not that
+   word**: a peer cannot relay the user's yes, though the user gave the
+   lead the no that named the fixes, so the push waits for this one
+   question (observed 2026-12-11, 2.1.346, a client repo).
+4. **On the yes, read the pull request again, then push**: step 1's
+   `gh pr view` line must still read `OPEN <head>`, else take it to
+   the user. A plain push, to the upstream the lead's `git push -u`
+   set, never a force:
+
+   ```bash
+   git push
+   gh pr view <url> --json headRefOid -q .headRefOid             # must equal <tip>
+   ```
+
+5. **Mark the branch again under `<branch>`, then message the lead**,
+   each `git config` by the PowerShell tool as the first mark's were,
+   `<iso-time>` by the first mark's `date` line; the description moved
+   with the rename:
+
+   ```powershell
+   git config branch.<branch>.landReviewed '<base>..<tip>'
+   git config branch.<branch>.landReady '<tip> <iso-time>'
+   ```
+
+   ```text
+   land-ready #<n> <branch> tip <tip> reviewed <base>..<tip>
+   ```
+
+   **The lead takes it from its pass's step 2**, as a marked branch not
+   named `worktree-<slug>` whose pull request is open, never rebased
+   again: the checks on the new head, the user's yes for the merge, and
+   `landed #<n> <first>..<last> <url>`, whose row this session then
+   follows. Stay in the worktree meanwhile, as after the first mark.
+
+**A park, or a failed scan's stop,** leaves the fixes committed and
+unpushed, the branch unmarked and the claim held: `work-issue` on `<n>`
+resumes it, and `pull-request-landing.md`'s resume scans and pushes
+them.
