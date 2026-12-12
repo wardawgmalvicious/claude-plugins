@@ -50,6 +50,29 @@ Exit 2 is a usage error or a path it refuses: not in the index,
 unmerged, binary, or not a regular file. Any other code is git's own,
 with git's message on stderr.
 
+**A check of what the next commit takes runs on an export of the
+index**: the working tree holds the last commit's state, so a suite run
+there never tests the first. Export into a new scratchpad folder before
+each commit, and run the check there:
+
+```bash
+git checkout-index -a --prefix=<scratch>/<commit>/
+```
+
+The prefix is prepended to each path as written, so it keeps its
+trailing slash (git-checkout-index docs, read 2026-12-11): without
+it, `f.txt` lands beside the folder as `<commit>f.txt`. A folder used
+before is no reset: each file already there is skipped, `already
+exists, no checkout`, exit 1, and the earlier export stays. The export
+holds the staged tracked files and no `.git`, so a check that asks git
+for its repository fails there, `fatal: not a git repository`
+(observed 2026-12-11, git 2.56.1). **The commit hooks see the staged
+state only in part**: pre-commit stashes unstaged changes to tracked
+files ([shared-tree.md](shared-tree.md)), but an untracked file stays
+on disk while they run, a later commit's new file among them, and a
+hook manager other than pre-commit runs on the working tree. Where
+either holds, check the export too.
+
 ## What a block is
 
 A block is a run of changed lines between two unchanged ones, in a line
@@ -133,7 +156,9 @@ README across seven commits: every `git diff --cached` showed exactly
 the intended blocks, each intermediate commit's YAML still parsed, and
 `git status --short` came back empty after the last commit. Each
 measurement above is a case in the script's negative-case suite, in the
-repo this skill is authored in.
+repo this skill is authored in. The index export was first used
+2026-12-11 in a client repo: the first of a script's two commits ran
+its suite and linter clean from the export before it was made.
 
 Not run: a symlink or a submodule, which the script refuses by mode; a
 clean filter other than end-of-line conversion, under which the diff is
