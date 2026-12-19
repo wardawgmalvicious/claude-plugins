@@ -113,8 +113,14 @@ a rule or a nested file, and the README keeps the rest.
 - **The transcript is the only reliable witness.** A nested `CLAUDE.md`
   arrives as a `nested_memory` attachment after the Read, Write or Edit,
   a nested `AGENTS.md` as `hook_additional_context`. The InstructionsLoaded
-  hook never fires for an `AGENTS.md` read directly, and missed two of four
-  confirmed rule loads in one test (2026-09-01).
+  hook logs an `AGENTS.md` loaded on its own, not through a `CLAUDE.md`'s
+  import, only from 2.1.346 (hooks docs, read 2026-12-15): a root one at
+  launch as `session_start`, a nested one on a Read beneath it as
+  `nested_traversal`, with Write, Edit and a reload after `/compact` not
+  probed (2026-12-15, 2.1.347). After a `/cd` it logs the new folder's
+  `CLAUDE.md`, `AGENTS.md` and rules only from 2.1.348 (Claude Code
+  `CHANGELOG.md`, read 2026-12-16). It missed two of four confirmed rule
+  loads in one test (2026-09-01).
 - **On Windows a nested file loads only on a path whose drive letter is
   cased as the launch directory's.** Launched at `c:\`, a Read, Write or
   Edit spelled `C:\` loads no nested `CLAUDE.md` or `AGENTS.md`, and the
@@ -167,7 +173,7 @@ measurement (2026-09-27).
    2.1.281 on Bedrock or with telemetry off, or under `claude-md` or
    `managed-only`, which a client's managed settings can set. Each leaves
    the session with no project instructions.
-3. InstructionsLoaded hooks do not fire for it.
+3. Before 2.1.346, InstructionsLoaded hooks do not fire for it.
 4. An `--add-dir` directory's `AGENTS.md` never loads.
 5. An `@path` import outside the repo loads only if external imports
    were already approved for the project, and nothing prompts.

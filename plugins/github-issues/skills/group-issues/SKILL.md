@@ -43,10 +43,7 @@ with no board; a view that could not read it; or a login other than the
 one `git config user.name` names. **No block pins `GH_TOKEN`**: the Bash
 tool's `gh` is this machine's profile function, which picks the account
 by `git config user.name`; `handoff-status.py` and `link-parents.sh` pin
-their own; and the login check stops a shell where neither holds. Every
-read here ran as a plain command of its own in a worktree session, whose
-guard refuses any `export GH_TOKEN="$(…)"`, "too complex to verify"
-(2.1.317, 2026-11-03).
+their own; and the login check stops a shell where neither holds.
 
 ## 2. Take the inventory from the queue view
 

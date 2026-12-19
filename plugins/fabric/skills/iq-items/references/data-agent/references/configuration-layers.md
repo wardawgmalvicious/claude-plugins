@@ -57,9 +57,12 @@ regions and product categories.
 Keep this blob focused on cross-source routing and business-wide terminology. Source-specific query logic belongs in the data source instructions layer (below).
 
 **For a semantic model source, this blob reaches the DAX through the
-rewritten question.** Learn says agent-level instructions are not passed
-to the DAX generation tool (semantic model best practices, step 8, read
-2026-10-16). Yet the orchestrator rewrites the question before it calls
+rewritten question.** Learn's semantic model best-practices page said
+agent-level instructions are not passed to the DAX generation tool (step
+8, read 2026-10-16). The page that has since replaced it says to keep
+model-specific query rules in data source instructions, not here
+([Configure semantic model sources](https://learn.microsoft.com/fabric/data-science/data-agent-semantic-model-sources),
+2026-12-15). Yet the orchestrator rewrites the question before it calls
 that tool, and the blob shapes the rewrite, for better and for worse. In
 one client estate on 2026-10-15, testing one Direct Lake model, each
 fault below showed in one or two of twelve answers and was gone the
@@ -86,7 +89,9 @@ round after its fix:
   `IF(NOT ISBLANK(…))` and kept no empty row. The DAX fix wraps each
   helper column in `IGNORE`, which leaves it out of the blank-row test:
   `"Month Start", IGNORE ( MIN ( 'Date'[Date] ) )` (Learn's
-  SUMMARIZECOLUMNS and IGNORE pages, read 2026-10-15).
+  SUMMARIZECOLUMNS and IGNORE pages, read 2026-10-15). Measured before
+  advanced DAX generation reached the standard runtime, and not retested
+  since.
 - **On the preview runtime, no instruction removes the result-file
   line** that ends an answer:
   [data-agent-mcp.md § What an answer carries](data-agent-mcp.md#what-an-answer-carries).
@@ -94,8 +99,9 @@ round after its fix:
 So for a semantic model source, use this blob to shape the question the
 DAX tool receives: periods passed as the user wrote them, breakdowns
 named, and a query before any refusal. Keep business logic in the
-model's AI instructions, and re-read the DAX after any change, since one
-line can help on one runtime and hurt on the other.
+model's AI instructions, or, where the source is configured in the
+agent, in its data source instructions (§ 2), and re-read the DAX after
+any change, since one line can help on one runtime and hurt on the other.
 
 ## 2. Data source instructions (per-source)
 
@@ -132,7 +138,13 @@ B2B warehouse. Data is refreshed nightly; expect a 24-hour lag.
   never through a raw string in `sales_fact`.
 ```
 
-For a semantic model data source this layer doesn't exist: "unlike other data sources, data agent doesn't support data source instructions or descriptions for semantic models" (Learn, 2026-10-06). Put that content in the model's AI instructions and TMDL metadata instead.
+For a semantic model data source this layer is **preview**, up to 15,000
+characters ([Configure semantic model sources](https://learn.microsoft.com/fabric/data-science/data-agent-semantic-model-sources),
+2026-12-15). It needs Write on the model, and a model with Prep data for
+AI settings must have them imported: the AI instructions arrive here as
+a copy, and the agent stops reading the model's own. Without the import
+this layer isn't available for such a model: put the content in its AI
+instructions and TMDL metadata.
 
 ## 3. Data source descriptions
 
@@ -161,13 +173,23 @@ grain. Use for device health, outages, or foot traffic by hour. Do NOT use
 for sales figures — route those to SalesLakehouse.
 ```
 
-A semantic model takes no description: Learn's data-source table says "Semantic Models do not support data source descriptions" (2026-10-06). Route to one from the agent instructions instead, as §1 routes `CustomerModel`.
+A semantic model source's description is preview too, on the same
+conditions as its instructions (§ 2). Where the source can't be
+configured in the agent, route to it from the agent instructions, as §1
+routes `CustomerModel`.
 
 Weak descriptions ("contains sales data") make the agent guess at routing. Always say what the source IS good for AND what it ISN'T.
 
 ## 4. Example queries (few-shot)
 
 Paired question + correct query. The agent retrieves the most relevant examples per user question, "typically the top four" ([Learn's example queries page](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-example-queries), 2026-12-10), and uses them as guidance.
+
+A **query template** (preview) is a parameterized example query that
+answers a family of questions, such as any region or period. That page
+and [Data agent context](https://learn.microsoft.com/fabric/data-science/data-agent-context)
+put templates on the **preview runtime** only (2026-12-15), where the
+standard runtime keeps static queries. The semantic model sources page,
+which documents DAX templates, names no runtime for them.
 
 Up to **100 example queries per data source**. Add examples for:
 
@@ -208,4 +230,13 @@ ORDER BY units_sold DESC;
 
 One well-chosen example can outperform paragraphs of prose instructions.
 
-**Important caveat**: example queries are **NOT currently supported for Power BI semantic model data sources**. For semantic models, rely on the model's own AI instructions and TMDL metadata instead; Verified Answers steer the DAX by Learn's account but did not in one test ([data-agent.md § The four configuration layers](../data-agent.md#the-four-configuration-layers)).
+**Power BI semantic model sources take them in preview, and use them
+differently** ([Configure semantic model sources](https://learn.microsoft.com/fabric/data-science/data-agent-semantic-model-sources),
+2026-12-15): a matching question **runs the authored DAX directly**,
+with a template's parameters filled in, and no new DAX is generated;
+with no match the agent generates its own. They need the source
+configured in the agent (§ 2), and an import of Prep data for AI doesn't
+turn verified answers into them. Without the import, rely on the model's
+AI instructions and TMDL metadata; Verified Answers steer the DAX by
+Learn's account but did not in one test
+([data-agent.md § The four configuration layers](../data-agent.md#the-four-configuration-layers)).

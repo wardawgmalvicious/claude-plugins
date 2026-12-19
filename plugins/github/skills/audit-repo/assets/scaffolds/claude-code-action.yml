@@ -10,7 +10,8 @@
 #
 # Every `uses:` is pinned to a full commit SHA, its tag kept as a comment,
 # where the docs' copy names @v1, which the audit's pin check warns of.
-# Re-pin by the commit each tag names, as the skill's step 4 says.
+# Re-pin by the commit each tag names, as the skill's references/profiles.md
+# says under its report's hardening checks.
 #
 # AUTHENTICATION: keep exactly one of the four blocks below, chosen at the
 # offer, and delete the rest; a static credential beside the federation

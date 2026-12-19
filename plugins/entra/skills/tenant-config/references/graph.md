@@ -5,8 +5,11 @@ missing, or a step needs a call the body does not spell out. Every
 path is under
 `https://graph.microsoft.com/v1.0/admin/configurationManagement`, and
 every line is from the Learn page it links, read 2026-12-06, bar the
-lines marked observed. **Only List monitors was run against a
-tenant.** The limits, and the licences that raise
+lines marked observed. **List monitors and the snapshot job's calls,
+create, list, get, the download and delete, have run against a
+tenant**; the
+monitors' other calls and the drifts' have not. The limits, and the
+licences that raise
 them, are in `SKILL.md` step 2 and nowhere else.
 
 ## The calls
@@ -144,17 +147,76 @@ as Graph's does.
 ## What a refusal means
 
 Each is what the pages imply, to check against Graph's own `code` and
-`message`, bar the first two, seen in a tenant.
+`message`, bar the rows marked observed.
 
 | Answer | Most likely | Then |
 | --- | --- | --- |
 | `403` on any call, `UnknownError` with an empty message (observed 2026-12-06, az 2.90.0) | the token lacks the `ConfigurationMonitoring` permission the table above names, or the service principal is not added: the answer does not say which, and it stayed once the principal was added (observed 2026-12-08, az 2.90.0) | check both by `SKILL.md` step 1; an admin grants and consents, to an app of the organization's own; report and stop |
 | `AADSTS65002` asking a token for a `ConfigurationMonitoring` scope (observed 2026-12-08, az 2.90.0) | the client is a Microsoft first-party app, as the Azure CLI's is, which no grant in the tenant reaches | an app of the organization's own (`setup.md` § "The caller's permission") |
+| `ERROR: Gateway Timeout(...)` mid-poll, a `504` whose body is `UnknownError` (observed 2026-12-17, a runner's `az`); `Too Many Requests` or `Service Unavailable` | a transient refusal, which `az rest` does not retry | a poll, a download or a job's delete again, never a create, and any other refusal reported: § "Retrying a refusal" |
 | a snapshot job `failed` or `partiallySuccessful` | the service principal cannot read a workload in the body | `errorDetails`, then `setup.md` |
 | a run `failed` with `driftsCount` 0 | the same, for a monitor | its `errorDetails`, then `setup.md` |
-| a create refused once twelve jobs stand | the kept-jobs limit | delete a job whose file is saved |
+| a create refused with jobs standing | the kept-jobs limit, which 20 did not reach in one tenant (`SKILL.md` step 2) | delete a job whose file is saved |
 | a create refused late in a month | the month's snapshot quota | wait, or cut the body's resources |
 | any call refused in a national cloud | the service is global only | no route |
+
+## Retrying a refusal
+
+`az rest` makes one request a call and retries none, exits 1 on an
+HTTP error, and prints `ERROR: <reason phrase>(<body>)` on stderr:
+`Too Many Requests`, `Service Unavailable` or `Gateway Timeout` for a
+`429`, `503` or `504`. A response's `Retry-After` shows only under
+`--debug`, as an `INFO` line, `'Retry-After': '<seconds>'`, among every
+other header and the body (observed 2026-12-18, az 2.90.0, a local server answering 429, 503 and 504).
+
+- **Only the poll, the download and a job's delete are sent again**,
+  on those three codes; any other refusal is reported, its reason
+  phrase and body as `az` printed them.
+- **Three resends at most, after 60, 120 and 240 s, `Retry-After`
+  unread**, the count starting afresh once a resend is not refused,
+  since a job is polled many times. The first wait is the poll's own
+  minute, so a refused poll is never sent sooner than one that was
+  not, as Graph says to "avoid immediate retries, because all requests
+  accrue against your usage limits"
+  ([throttling](https://learn.microsoft.com/graph/throttling), read
+  2026-12-18). Graph's guidance is to "wait the number of seconds
+  specified in the `Retry-After` header", and "if no `Retry-After`
+  header is provided by the response", an exponential backoff
+  ([throttling](https://learn.microsoft.com/graph/throttling)), a `503`
+  taking "a back-off strategy similar to 429"
+  ([best practices](https://learn.microsoft.com/graph/best-practices-concept#handle-responses-effectively)),
+  both read 2026-12-18; neither page names the `504`. So a `429`
+  naming more than the wait is resent early, a case not yet met
+  (observed none by 2026-12-18, az 2.94.1, two probe runs of 20 jobs in one tenant).
+  `--debug` stays off these calls. It writes to stderr on every call,
+  a good call's response content included, as the `ERROR` line goes
+  there too (observed 2026-12-18, az 2.90.0, a local server), so a file
+  taking its stderr takes that line. A download's would log the
+  snapshot, its people included, unless `az` skips its body as an
+  attachment or binary data, which depends on a content type no run
+  here has recorded. Windows PowerShell under
+  `$ErrorActionPreference = 'Stop'` stops on redirected native stderr,
+  which "beginning in PowerShell 7.2" that preference no longer
+  affects
+  ([about_Preference_Variables](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_preference_variables),
+  read 2026-12-18).
+- **A resent delete answered `404` finds the job gone.** A throttled
+  request fails ([throttling](https://learn.microsoft.com/graph/throttling),
+  read 2026-12-18), so where every refusal before it was a `429`,
+  something else removed the job: another run, an admin, or the
+  retention after which jobs and their snapshots are deleted, 7 days
+  ([configuration management](https://learn.microsoft.com/entra/id-governance/tenant-governance/configuration-management),
+  read 2026-12-18). After any `503` or `504` among them, this run's
+  own delete may have.
+- **Past the third resend** the run stops and reports the job's id,
+  keeping it within that retention: a poll's job, whose snapshot may
+  be ready and whose quota is spent, as a download's; a delete reports
+  the id it left standing.
+- **A create is never sent again**, a snapshot's or a monitor's: one
+  that timed out may have made the object, and a second spends quota
+  twice or makes a duplicate against the limits. List by the body's
+  `displayName`, selecting `createdBy` and `createdDateTime`, and
+  report what stands, deleting nothing on a guess.
 
 ## Preview, on the beta endpoint
 

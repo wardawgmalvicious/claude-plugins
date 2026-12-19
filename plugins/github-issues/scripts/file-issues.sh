@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Files the briefs brief-bodies.py wrote as issues in a repo, each added to
 # a board with its Status, Priority, Reopen-when, Work model and Work
-# effort set, a needs:* label per need and a platform:* label per platform.
+# effort set, and each field of the board's own its board-fields names, a
+# needs:* label per need and a platform:* label per platform.
 # Labels go on only when an issue is filed or named: one found already filed
 # keeps its labels as they are, so a platform added to a filed brief is added
 # to its issue by hand, gh issue edit <n> --add-label platform:<value>.
@@ -36,6 +37,19 @@
 # above all, would otherwise put back the brief's Priority, Reopen-when and
 # work advice over what update-issue set since, on either kind of board. A
 # blank is still filled, so a run that stopped part way is finished.
+#
+# A BOARD'S OWN FIELDS ARE CHECKED BEFORE ANYTHING IS FILED. A repo's rule
+# for briefs may require a field the contract does not name, which a
+# brief's board-fields sets. A run that set the five and left such a field
+# blank exited 0 with nothing to show the gap (2026-12-16). So each field a
+# manifest names must be one of the board's single-select fields, listing
+# options, with the option named, or the run stops, exit 1, before any
+# label or issue: a text field, an issue field, which lists no options,
+# and an option the field lacks are each refused. Each is then set as
+# Work model is, a card already holding a value keeping it. brief-bodies.py
+# makes the same check first where it is handed the board's field list, and
+# names each brief, which these lines cannot; so a stop here means the board
+# changed since, or no list was handed over.
 #
 # THE STATUS IS READ BACK. A template's Item added to project sets Open on
 # every card added, and whether that lands before or after this script's
@@ -89,8 +103,8 @@
 # user.name in the working directory, the account file-issue checks: a
 # script's gh is whatever PATH finds first, and the raw gh.exe answers as
 # the keyring's active account, which may be another identity. A caller
-# needing no pin line matters in a worktree session, whose guard refuses
-# any export GH_TOKEN="$(...)" as too complex to verify (2.1.317,
+# needing no pin line mattered in a worktree session, whose guard refused
+# any export GH_TOKEN="$(...)" before Claude Code 2.1.345 (2.1.317,
 # 2026-11-03). gh reads an empty GH_TOKEN as unset, so one set empty, a
 # caller's pin that failed, stops the run, as does a mint that prints
 # nothing.
@@ -108,7 +122,8 @@
 # under another parent, "orphaned:" per card the board does not list, and a
 # count. stderr: progress. Exit 0
 # every brief on the board as its frontmatter says, 1 a failure part way,
-# a rate limit, a brief filed more than once or only as a closed issue, an
+# a rate limit, a board field the board cannot take, a brief filed more
+# than once or only as a closed issue, an
 # issue under another parent or an orphaned card (fix it and rerun),
 # 2 a usage error.
 # shellcheck disable=SC2016 # each single-quoted $ is a jq variable
@@ -218,6 +233,29 @@ for field in Status Priority Reopen-when "Work model" "Work effort"; do
         exit 1
     }
 done
+# The board's own fields; see the header. Every problem is named before
+# the stop, so one fix covers them all. Each pair is joined by a tab here
+# and below, never @tsv, which doubles a backslash so an option holding
+# one could never match.
+BOARD_WANTS=$(jqb -r '[.[] | .board_fields // {} | to_entries[] | "\(.key)\t\(.value)"] | unique[]' "$MANIFEST")
+REFUSED=0
+while IFS=$'\t' read -r field option; do
+    [[ -n $field ]] || continue
+    if [[ -z $(field_id "$field") ]]; then
+        echo "error: the board has no $field field, which a brief's board-fields names" >&2
+    elif [[ -z $(jqb -r --arg f "$field" '[.fields[] | select(.name == $f) | .options[]?][0] // empty' <<<"$FIELDS") ]]; then
+        echo "error: the board's $field lists no options, so board-fields cannot set it: only a single-select field of the board's own" >&2
+    elif [[ -z $(option_id "$field" "$option") ]]; then
+        echo "error: the board's $field has no option $option, which a brief's board-fields names" >&2
+    else
+        continue
+    fi
+    REFUSED=$((REFUSED + 1))
+done <<<"$BOARD_WANTS"
+((REFUSED == 0)) || {
+    echo "error: $REFUSED board-fields values cannot be set on this board; fix the briefs or the board, then rerun; nothing is filed" >&2
+    exit 1
+}
 # An organization's own Priority, an issue field, lists no options on the
 # board and its value lives on the issue, so it takes set_issue_priority;
 # with no such field no card could hold a Priority, which stops the run here.
@@ -509,14 +547,21 @@ board_query() {
 }
 
 # card <url>: sets CARD to the issue's card on this board, keyed as gh's
-# listing keys a card, or null where it has none
+# listing keys a card, or null where it has none. Its "fields" holds every
+# single-select value by field name, for board-fields: 50 values, as a
+# project holds up to 50 fields, built-in ones included (board-contract.md).
+# By GitHub's cost formula the read is still 1 point: 50 items' values
+# are 51 requests, divided by 100 and rounded ("Rate limits and query
+# limits for the GraphQL API", read 2026-12-16; not measured).
 CARD_QUERY='query($o: String!, $n: String!, $i: Int!) { repository(owner: $o, name: $n) { issue(number: $i) {
     projectItems(first: 50) { nodes { id isArchived project { id }
         status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
         priority: fieldValueByName(name: "Priority") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
         model: fieldValueByName(name: "Work model") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
         effort: fieldValueByName(name: "Work effort") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
-        reopen: fieldValueByName(name: "Reopen-when") { ... on ProjectV2ItemFieldTextValue { text } } } } } }
+        reopen: fieldValueByName(name: "Reopen-when") { ... on ProjectV2ItemFieldTextValue { text } }
+        values: fieldValues(first: 50) { nodes { ... on ProjectV2ItemFieldSingleSelectValue {
+            name field { ... on ProjectV2SingleSelectField { name } } } } } } } } }
     rateLimit { cost } }'
 CARD=null
 card() {
@@ -524,7 +569,8 @@ card() {
     CARD=$(jqb -c --arg p "$PID" '[.data.repository.issue.projectItems.nodes[]? | select(.project.id == $p)
         | {id, archived: .isArchived, status: (.status.name // ""), priority: (.priority.name // ""),
            "work model": (.model.name // ""), "work effort": (.effort.name // ""),
-           "reopen-when": (.reopen.text // "")}][0]' <<<"$GQL")
+           "reopen-when": (.reopen.text // ""),
+           fields: ([.values.nodes[]? | select(.field.name? and .name?) | {(.field.name): .name}] | add // {})}][0]' <<<"$GQL")
 }
 
 # board_ids: sets BOARD_IDS to the id of every card the board lists, one a
@@ -555,6 +601,8 @@ kept_status() { [[ $1 == "In flight" || $1 == "Done" ]]; }
 card_value() { jqb -r --arg k "$1" '.[$k] // ""' <<<"$CARD"; }
 # keeps <key>: true where the card already held a value of that field
 keeps() { [[ -n $(card_value "$1") ]]; }
+# keeps_own <field>: the same for a field of the board's own, by its name
+keeps_own() { [[ -n $(jqb -r --arg f "$1" '.fields[$f] // ""' <<<"$CARD") ]]; }
 
 COUNT=$(jqb length "$MANIFEST")
 DUPES=0 CLOSED=0
@@ -641,6 +689,15 @@ for ((i = 0; i < COUNT; i++)); do
         set_select "$ITEM" "Work model" "$(jqb -r '.work_model // ""' <<<"$ROW")" "$FILE"
     keeps "work effort" ||
         set_select "$ITEM" "Work effort" "$(jqb -r '.work_effort // ""' <<<"$ROW")" "$FILE"
+    # An assignment, so a failed read stops the script rather than marking
+    # the row done with its board fields blank.
+    OWN=$(jqb -r '.board_fields // {} | to_entries[] | "\(.key)\t\(.value)"' <<<"$ROW")
+    OWN_ROWS=()
+    [[ -z $OWN ]] || mapfile -t OWN_ROWS <<<"$OWN"
+    for own in "${OWN_ROWS[@]}"; do
+        keeps_own "${own%%$'\t'*}" ||
+            set_select "$ITEM" "${own%%$'\t'*}" "${own#*$'\t'}" "$FILE"
+    done
     REOPEN_WHEN=$(jqb -r .reopen_when <<<"$ROW")
     if [[ -n $REOPEN_WHEN ]] && ! keeps "reopen-when"; then
         gh project item-edit --id "$ITEM" --project-id "$PID" --field-id "$REOPEN" \
@@ -681,8 +738,12 @@ while IFS=$'\t' read -r file url; do
         printf 'orphaned: %s %s holds card %s, which the board does not list\n' "$file" "$url" "$item"
         echo "hint: gh project item-delete $NUM --owner $OWNER --id $item" >&2
         echo "hint: gh project item-add $NUM --owner $OWNER --url $url" >&2
+        # The board's own fields follow, each the card holds; set-card.py
+        # writes none of them, so board-contract.md gives their commands.
         echo "hint: then set the new card as this one reads: $(jqb -r 'def or_blank: if . == "" then "blank" else . end;
-            "Status \(.status | or_blank), Priority \(.priority | or_blank), Work model \(."work model" | or_blank), Work effort \(."work effort" | or_blank), Reopen-when \(."reopen-when" | or_blank)"' <<<"$CARD")" >&2
+            "Status \(.status | or_blank), Priority \(.priority | or_blank), Work model \(."work model" | or_blank), Work effort \(."work effort" | or_blank), Reopen-when \(."reopen-when" | or_blank)"
+            + ([.fields // {} | to_entries[] | select(.key | IN("Status", "Priority", "Work model", "Work effort") | not)
+                | ", \(.key) \(.value)"] | add // "")' <<<"$CARD")" >&2
         ORPHANS=$((ORPHANS + 1))
         continue
     fi

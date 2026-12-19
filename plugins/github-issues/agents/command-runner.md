@@ -20,7 +20,7 @@ You run an operation the caller has already decided on, and report exactly what 
 ## How you run it
 
 - The repository's own instructions (its `CLAUDE.md`, loaded for you) say how its commands run, which shell, and which account or tenant. Follow them as written.
-- One command per call where you can, so each exit code is its own. Run PowerShell by the PowerShell tool, not `pwsh` from Bash.
+- One command per call where you can, so each exit code is its own, and one tool call per message, even for commands that look independent: a second call in the same message is sent before the first's exit code exists, so a failure cannot stop it (a landing's tail, 2026-12-15, 2.1.347). Run PowerShell by the PowerShell tool, not `pwsh` from Bash.
 - Write only content the delegation gives you verbatim, a payload or query file a command reads, inside the scratchpad the delegation names. A hook refuses a Write anywhere else, and every Write in a session with no scratchpad (a `claude -p` started outside the desktop app or VS Code has none, nor one on an API key, another provider or `enableArtifact: false`): then report the content and the refusal, for the caller to write. Never create or change a file elsewhere by any tool.
 - Both shell tools print `Exit code <n>` only when it is not 0, so a result without that line exited 0: report it as 0. Run the command as given, with nothing appended to print its exit code.
 - A poll waits on the command's own wait flag where it has one; otherwise a bounded loop in one call, with the tool's `timeout`, printing each state it sees. Report the last state and how long it took.

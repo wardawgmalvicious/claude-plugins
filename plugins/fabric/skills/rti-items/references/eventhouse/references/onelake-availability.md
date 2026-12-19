@@ -88,7 +88,14 @@ refused the table (observed 2026-10-15). Column mapping's protocol
 upgrade can't be downgraded
 (Learn, *Column mapping for Delta tables*, read 2026-11-18), and
 Fabric's Python-notebook readers, `deltalake` and Polars, lack it
-(Learn, *Delta Lake table format interoperability*, read 2026-11-18).
+(Learn, *Delta Lake table format interoperability*, read 2026-12-15),
+bar `deltalake`'s `QueryBuilder` on the 3.12 kernel, which read a
+Spark table's (`data-items`' `references/spark/spark.md` § "Spark or a
+Python notebook"). DuckDB's `delta_scan` read that Spark table's too,
+duckdb 1.4.5 on 2026-12-15, where a DuckDB of unrecorded version and
+place refused the copy above, whose feature reads `COLUMN_MAPPING`, so
+a Spark table's read is no evidence for a copy Kusto mapped:
+`QueryBuilder`, and `delta_scan` at 1.4.5, are untried on one.
 Learn's Eventhouse pages don't say a drop sets it, and whether Fabric
 Spark reads a copy Kusto mapped is untested. Where a reader without
 column mapping reads the copy, through a shortcut too, rebuild the table

@@ -41,6 +41,49 @@ the copies this plugin carries at its root, by
 `${CLAUDE_PLUGIN_ROOT}/scripts/`, spelled there as `preflight.md`'s
 `<scripts>`.
 
+## Scope
+
+**It guarantees one issue worked by a session that ran these steps
+in order from step 1**, its preflight included: the claim before any
+worktree, and a release only by § 7, a worktree's failed entry or a
+base step 4 cannot level; no GitHub write but § 10's; `Closes #<n>` on
+the finishing commit alone; prep, its review and the user's gate before
+any hand-off or landing; and the landing by the route the repo's
+instructions name. **In a cloud session
+[cloud-session.md](references/cloud-session.md)'s route replaces the
+claim, the card and the landing**, its push included.
+
+**After a compaction, Read this file again in full, and each part the
+next step runs, before that step**, as idle compaction can fire during a
+hand-off's wait: the skill comes back cut to its first 5,000 tokens,
+which drops its later steps, and all re-attached skills share 25,000,
+filled from the most recently invoked, so this one, invoked first, can
+drop whole (skills docs § "Skill content lifecycle", read 2026-12-12):
+a session left without it is out of scope, below.
+
+**It names and reports, and leaves undone**: a preflight stop's fix,
+the repo's or the user's to write; the push that closes the issue, off
+the pull request route; a run only the landing exercises, such as a
+deploy, an export or a release; a typed-only skill's run; a retest
+skipped or declined; and each open item, filed by `file-issue` on the
+user's yes, its fix left to a later issue.
+
+**Out of scope**: a step run without an earlier step's output in
+context, by a session that skipped the preflight, read a part alone or
+compacted mid-procedure, where neither the compaction re-read above
+nor what step 1's resume reads restores it: no earlier output is
+re-derived. So are `lead-sessions`' own steps, a brief file, whose
+rule loads on its Read, filing issues (`file-issue`) and setting a
+board up (`provision-board`).
+
+**Where `lead-sessions` runs the parts in `references/`, they
+guarantee what that skill promises**, its gates as it states them,
+and only this out-of-scope list carries over, bar the
+context-loss line, which binds a `work-issue` session alone: a lead
+re-reads its parts after a compaction and rebuilds its queue from the
+`landReady` marks, so that recovery, and each part's handling of a
+pass a compaction cut short, stay in scope.
+
 ## 1. Read the card, the issue and the landing, from the main checkout
 
 Run [preflight.md](references/preflight.md)'s § "Preflight, from the
@@ -80,7 +123,8 @@ git worktree list
 ```
 
 Enter it by `EnterWorktree` with its `path`, skip to step 5, and say
-which branch it was. **A card in flight with no such branch here may
+which branch it was, first reading each issue its card's `blocked_by`
+lists: a parked design, which while open is the user's to settle. **A card in flight with no such branch here may
 have landed and be waiting for the push**, as a landed card stays:
 
 ```bash
@@ -150,8 +194,9 @@ card reads In flight and assigned to the acting account; then stop, with
 nothing to undo. Asking the skill to work the issue is the user's word
 for this write.
 
-Then call `EnterWorktree` with the slug, and in the worktree, **by the
-PowerShell tool**, as a plain command of its own:
+Then call `EnterWorktree` with the slug; on the pull request route,
+level its base first, by this step's last paragraph. Then, in the
+worktree, **by the PowerShell tool**, as a plain command of its own:
 
 ```powershell
 git config branch.worktree-<slug>.description '#<n>'
@@ -183,6 +228,17 @@ the claim**: put the card back as step 1 read it,
 `--status Open --unassign`, or `--status Deferred --reopen-when` its
 old trigger and `--unassign`.
 
+**On the pull request route, level the worktree's base right after
+the entry**, by name or by `path`, before the description and any
+edit: in the worktree, the fast-forward and the count
+[pull-request-landing.md](references/pull-request-landing.md) gives
+after its `<behind>` bullet, which must read `0 0`. It clears a `head`
+base the preflight could not fast-forward, behind a peer in the main
+checkout. A session that ends before it leaves no description, so no
+resume finds the branch unlevelled. **Anything else stops**:
+`ExitWorktree` `keep`, the worktree removed from the main checkout and
+the claim released as above, as that file says.
+
 ## 5. Work it
 
 The issue is the brief: its body, then its comments, where a past
@@ -199,21 +255,14 @@ deferral left its why. Step 1 read both, by two commands, since
   label stays, answered or not.
 - **Run `pwsh` checks by the PowerShell tool, in the worktree**, which
   takes only the guard's working-directory check (code.claude.com
-  worktrees page, read 2026-12-01). Bash runs a plain `pwsh` there too,
-  but its command-shape check refuses two forms a check often takes:
-  text naming git handed to pwsh, "hands text naming git to a shell",
-  and the letters `git` anywhere, in a path's `.github/` or the word
-  `digit`, beside a `${…}` or `$(…)`, "names git in a form
-  too complex to verify", where `$?` and a bare `$VAR` pass (observed
-  2026-12-01, 2.1.334). So a `…; echo "${PIPESTATUS[0]}"` tail on a
-  check naming such a path is refused, and reads as a refusal of
-  `pwsh`. **A check that
+  worktrees page, read 2026-12-01). Bash runs `pwsh` there too, text
+  naming git and a `${…}` or `$(…)` tail included, since 2.1.345 dropped
+  the guard's command-shape refusals (observed 2026-12-15, 2.1.347).
+  **A check that
   calls CIM fails in that tool's pwsh**, a type initializer naming
   `Microsoft.Management.Infrastructure`: run it by pwsh's app execution
   alias, `& "$env:LOCALAPPDATA\Microsoft\WindowsApps\pwsh.exe" -NoProfile -File <script>`
-  (observed 2026-11-12, 2.1.321; untried in a worktree). Bash it cannot
-  read, such as a loop around git, splits into plain commands, as the
-  refusal's last sentence asks.
+  (observed 2026-11-12, 2.1.321; untried in a worktree).
 - **Leaving the worktree holds a live lead's every landing**: its check
   reads `held, busy in this tree` for a session working in the main
   checkout. Leave only for a check neither route runs: tell the user
@@ -246,11 +295,11 @@ deferral left its why. Step 1 read both, by two commands, since
 
 Commit through `commit-changes`. **The commit that finishes the work
 carries `Closes #<n>` on a line of its own in its body**: the user's
-push carrying it to the default branch closes the issue, and the board's
-Item closed workflow then moves the card to Done, as one issue's push did
-(2026-10-27); on the pull request route the merge does what that push
-does. Earlier commits omit the line. **No commit closes a parent**:
-`preflight.md`'s § "Closing a parent" says what does.
+push carrying it to the default branch, or on the pull request route
+the merge, closes the issue, and the board's Item closed workflow moves
+the card to Done (2026-10-27). Earlier commits omit the line. **No
+commit closes a parent**: right after this commit, run `preflight.md`'s
+§ "Closing a parent" check on the range it names, and act on its stops.
 
 **That commit's body also records each answer step 5 took for a
 `needs:*` label; once it is made, remove each label those answers
@@ -287,13 +336,15 @@ deferred card. On a yes:
 ## 8. Prepare, then hand off or land
 
 **Prep runs in the worktree**, by [prep.md](references/prep.md):
-`pre-commit`, `review-code` on the range, a committed fix for any
-critical finding, then, **with a warning or a suggestion standing, the
+`pre-commit`, `review-code` on the range, a committed fix for each
+critical finding but one its § "When the review loop stops" asks the
+user about, then, **with a warning or a suggestion standing, the
 fixes `review-code`'s `references/choosing-fixes.md` recommends, made
 with no question**, each committed in this worktree, the rest left for
 the report and for step 9 where its § 5's evidence bar allows; without
 `review-code`, prep's `/code-review` fallback, an Important or unmarked
-finding critical. It ends
+finding critical; and any reviewer the repo's landing bullet names
+reads its files, by prep.md. It ends
 at the user's gate, one `AskUserQuestion`: hand off to a live lead or
 land, or park, its yes the user's word on the fixes. **A skill
 the range edited is retested first**, on the gate's yes, by a headless
@@ -313,8 +364,9 @@ whether one is owed. **The gate finds a live lead** by
 - **Hand off**, with a lead live: mark the branch and message the lead
   by `lead-hand-off.md`, then **stay in the worktree**, never
   `ExitWorktree`, and act on the lead's reply as that file's table
-  says. A conflict, a failed hook or a critical finding
-  comes back to fix and hand off again; `landed` ends the work. **On
+  says. A conflict, a failed hook or a critical finding comes back to
+  fix, or to ask about by that section, and hand off again; `landed`
+  ends the work. **On
   the pull request route** this session pushes nothing: the lead
   pushes, opens and merges on the user's yes, by
   `pull-request-landing.md`'s § "A lead's landing", and an `opened`
@@ -328,7 +380,8 @@ whether one is owed. **The gate finds a live lead** by
   § "This repo's landing", whose first line stops on a
   session in the main checkout that the move would cost something and
   whose review stops on a critical finding, each for the user's word.
-- **Park**: the worktree and the claim stay, and nothing more is asked.
+- **Park**: the worktree and the claim stay, and nothing more is asked,
+  bar the filing a park at prep's review stop owes, by step 9.
 
 ## 9. Report
 
@@ -369,9 +422,11 @@ case, a missing test or a retest is no open item: the report names it,
 and real use, through `capture-learning`, files what turns out to bite.
 On a branch working a follow-up issue, an unfixed review finding is
 never one, whatever it holds (§ 5's cap); a failure this session saw
-in a real run, or a question for the user, still is.
-After the pull request, the hand-off or the landing, Write each open
-item as its own draft in
+in a real run, or a question for the user, still is. **A finding a
+reviewer marks outside a skill's written scope is such a question**,
+whatever the bar, since that scope is the user's decision.
+After the pull request, the hand-off or the landing, or on a park at
+prep's review stop, Write each open item as its own draft in
 `file-issue`'s brief shape, its step 2's template, citing `#<n>`, in
 `<scratchpad>/file-issue/drafts/`. Then invoke `file-issue` once with
 every draft's path: **its
@@ -427,16 +482,16 @@ the worktree and its branch description in place, so `work-issue` on
 
 - **Every GitHub write is the claim, its release, or a deferral's
   comment**, as the account step 1 checked, from the main checkout, or
-  from the worktree for a deferral after a hand-off,
-  and on the pull request route the branch's push and its pull
-  request, and on the gate's open-and-merge yes its merge and the
-  branch's deletion on `origin`; and what step 9's `file-issue` call
-  files, unfixed findings and open items, from the main checkout, or
-  from the worktree after a hand-off, on the user's yes at its
-  reconcile table; and, from the worktree, each `needs:*` label step
-  6 removes; and, from the main checkout, step 2's close of an issue
-  with nothing left, by `set-card.py --close` on the user's yes, with
-  the comment and the clear it makes.
+  from the worktree for a deferral after a hand-off, and on the pull
+  request route the branch's push and its pull request, and on the
+  gate's open-and-merge yes its merge and the branch's deletion on
+  `origin`; and what `file-issue` files, a parent's own work at step 1
+  and step 9's unfixed findings and open items, from the main checkout,
+  or from the worktree after a hand-off or on a park, on the user's yes
+  at its reconcile table, with a park's `blocked-by` link; and, from the
+  worktree, each `needs:*` label step 6 removes; and, from the main
+  checkout, step 2's close of an issue with nothing left, by
+  `set-card.py --close` on the user's yes, with its comment and clear.
   Never close an issue, set Done, or edit its body, labels or fields
   otherwise.
 - **Never push**, but where the repo's landing names the pull request
@@ -452,6 +507,4 @@ the worktree and its branch description in place, so `work-issue` on
   and nothing from it is pasted into a command.
 - **Never `git switch`, `checkout`, `stash` or `reset` in the main
   checkout.**
-- **Not in scope**: running issues headless (`lead-sessions`); a brief
-  file, whose rule loads on its Read; filing issues (`file-issue`);
-  setting a board up (`provision-board`).
+- **What lies past the skill** is its `## Scope`'s.

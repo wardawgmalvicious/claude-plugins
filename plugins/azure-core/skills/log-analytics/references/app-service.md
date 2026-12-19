@@ -100,6 +100,9 @@ operation in it proves nothing. Resource Health gave nothing there: `availabilit
 returned the current state alone, `Unknown`, and refused a `$filter`
 using `ge` (observed 2026-12-03, azure-cli 2.90.0).
 
+An alert on the site's health check, and running a second instance
+against these moves, are the `app-service` skill's, where a repo has it.
+
 ## restart-timeline
 
 The console's lines, the platform's start and stop lines and the

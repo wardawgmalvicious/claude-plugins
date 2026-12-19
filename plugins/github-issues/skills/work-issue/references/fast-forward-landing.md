@@ -36,23 +36,25 @@ push would, so a
 failure naming a commit outside `<default>..worktree-<slug>` is another
 branch's: name it for the user, whose push it would refuse too.
 
-The review, the caller's own `review-code` call, however small the range:
+The review, the caller's own `review-code` call, however small the
+range, with any reviewer the repo's landing bullet names reading the
+files that bullet gives it, as [§ "Preparing to land"](prep.md#preparing-to-land) says:
 
 ```bash
-git range-diff <base>..<tip> <default>..worktree-<slug>         # a prepped branch: = was reviewed; review-code reads each ! patch and any new one
-git diff --stat <default>...worktree-<slug>                     # no prep: a language review-code's description names, Markdown among them: invoke it on this range
+git range-diff <base>..<tip> <default>..worktree-<slug>         # a prepped branch: = was reviewed; review-code reads each ! patch and any new one, less the bullet's files, which its reviewer reads
+git diff --stat <default>...worktree-<slug>                     # no prep: a language review-code's description names, Markdown among them: invoke it on this range, less the bullet's files, which its reviewer reads
 ```
 
 Either target ends `intent: #<n>`, or `intent: <path>` for a brief
 file, as [§ "Preparing to land"](prep.md#preparing-to-land) passes it.
 Where `review-code` is not installed, that section's `/code-review`
-fallback reviews the range instead, weighing its findings as that
+fallback reviews what `review-code` would have, weighing its findings as that
 section says.
 
 The tail, after it:
 
 ```bash
-claude agents --json | bash "<scripts>/landing-clear.sh" '<session-id>' worktree-<slug>; rc=$?; { [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && git merge --ff-only worktree-<slug>; echo "exit=$?"   # checked again: a session may have started since the first line
+claude agents --json | bash "<scripts>/landing-clear.sh" '<session-id>' worktree-<slug>; rc=$?; { [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } || exit "$rc"; git merge --ff-only worktree-<slug>; echo "exit=$?"   # checked again: a session may have started since the first line
 git log --oneline <before>..HEAD                                # the landed commits, post-rebase SHAs
 <deploy>                                                        # the repo's deploy line, only where it gives the session one and the range changed what it deploys: the bullets below
 <deploy-check>                                                  # the repo's check of the deployed payload, only after <deploy>: the bullets below
@@ -67,8 +69,15 @@ git branch -d worktree-<slug>                                   # refused while 
 that plugin carries the agent, and no `model`, since the agent pins
 Haiku: one call for the head, one for the tail. Its prompt is the run's
 commands in order, every placeholder and shell variable spelled out,
-since each of the agent's calls starts a fresh shell, with the main
-checkout's path to run them from and the scratchpad's. The caller
+since each of a subagent's calls starts a fresh shell, each command
+opened by the step into the main checkout that the template below
+writes, and the scratchpad's path. A subagent starts in the main
+conversation's directory, and its `cd` carries to none of its later
+Bash or PowerShell calls (the sub-agents docs, read 2026-12-15), unlike
+the main session's Bash tool (below): run from anywhere else,
+`landing-clear.sh` judges that tree and the merge moves its branch.
+Given only the path to run from, a head's agent added a `cd` itself
+and a tail's caller wrote one in (2026-12-15, 2.1.347). The caller
 reads the report's exit codes and output and makes each call the
 bullets below make; the agent makes none. **Each command a session
 runs is a request that re-reads its whole context**, and the landing's
@@ -91,6 +100,29 @@ what it saves, so the review's reads stay the caller's.
   found (2026-11-07); the tail's clear tests its own. The agent fixes,
   aborts and retries nothing: a rebase stopped on a conflict stays
   stopped, for `work-issue` to mend or a lead to bounce.
+- **The template's step into the main checkout is quoted, and exits 2
+  where it fails**, in either shell: the caller fills in its path and
+  changes nothing else. **`<main checkout>` is one spelling for both
+  shells**: the absolute path `git rev-parse --show-toplevel` prints
+  from the main checkout, `C:/work/app`, whose forward slashes Git
+  Bash, pwsh 7 and Windows PowerShell 5.1 each took (2026-12-15).
+  Never Git Bash's `pwd`, `/c/work/app`, which `Set-Location` cannot
+  find, exit 2: on a tail, a stop at the deploy, after the fast-forward
+  and before the removal. A `'` in the path is written `'\''` on a Bash
+  line and `''` on a PowerShell one, or the line fails to parse.
+  Unquoted, Git Bash reads `C:\work\app` as `C:workapp`, `No such file
+  or directory`, exit 1, which the head's clear reports as held, and a
+  path with a space fails `too many arguments`. A `cd` joined by `&&`
+  guards only the first part of a `;`-joined line, so the rest runs
+  where the shell started. `&&` is a parse error in Windows PowerShell
+  5.1, which the PowerShell tool falls back to where no `pwsh.exe` is
+  found, and a `Set-Location -ErrorAction Stop` with no `try` exits 1,
+  which the tail reads as the deploy's warning. The step's 2 stops
+  either run: the head's clear reads it as its own could-not-tell, and
+  the tail's exceptions pass only the deploy's 1 and the removal's 255
+  (Git Bash, pwsh 7 and Windows PowerShell 5.1, 2026-12-15). Outside
+  auto mode, a `cd` into another directory beside a `git` call prompts
+  (the permissions docs, read 2026-12-15).
 - **The tail carries the deploy only where the range changed what the
   repo deploys**: `<deploy>` is the deploy line its instructions give,
   with the flags they name for what the range changed, and the agent
@@ -139,9 +171,9 @@ The prompt, its first bracket the head's alone and its second the
 tail's:
 
 ```text
-Run these commands in order from <main checkout>, each by the tool named, and report each command, its exit code and its output. Stop at the first that exits non-zero[, except that a 3 from the first command still runs the rest][, except that a 1 from the deploy and a 255 from the worktree removal each still run the commands after it]. The scratchpad is <S>.
-1. (Bash) <command>
-2. (PowerShell) <command>
+Run these commands in order, each by the tool named, and report each command, its exit code and its output. Stop at the first that exits non-zero[, except that a 3 from the first command still runs the rest][, except that a 1 from the deploy and a 255 from the worktree removal each still run the commands after it]. The scratchpad is <S>.
+1. (Bash) cd '<main checkout>' || exit 2; <command>
+2. (PowerShell) try { Set-Location -LiteralPath '<main checkout>' -ErrorAction Stop } catch { "$_"; exit 2 }; <command>
 ```
 
 **The caller reads each report as it read its own runs**, by these:
@@ -274,10 +306,14 @@ Whether a resumed row keeps its `sessionId` is unmeasured; both
 coordinators that day found themselves by walking their process ancestry
 instead (`Get-Process -Id $PID`, then `.Parent`, up to the `claude`
 process), and that pid, passed as `<session-id>`, leaves out the same
-row. Both were terminal sessions: whether a desktop session's walk up
-from its Bash tool's shell reaches a `claude` process is untested, and
-the desktop is where the scratchpad folder failed, so there a walk that
-finds no `claude` ancestor stops the landing as a wrong id does. A list
+row. Both were terminal sessions. In a desktop session the walk, run by
+the PowerShell tool, reached a `claude` process, and that pid, passed to
+the head's and the tail's `landing-clear.sh` lines by `command-runner`,
+exited 0 each time with this session's row left out (observed
+2026-12-15, 2.1.347). From a desktop session's Bash tool's shell the
+walk is untested, and the desktop is where the scratchpad folder
+failed, so there a walk that finds no `claude` ancestor stops the
+landing as a wrong id does. A list
 without that row stops the landing, with jq's `no row is
 this session` and exit 5, as an empty read, output that is not JSON,
 `[]` and a wrong id each did on 2026-10-16; without the check, a list

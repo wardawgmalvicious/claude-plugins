@@ -49,10 +49,10 @@ $who = git config user.name; if ($who) { $env:GH_TOKEN = gh auth token --user $w
 
 The pin, the guard and the read share one call, since a pin reaches no
 later one. **This form is the one witnessed**: a retest ran it in
-two arms, and none ran the Bash form below, which a worktree's guard
-refuses as too complex to verify, and an arm's permission rule outside
-one refused a variant of it (2026-11-05). Run the Bash form only in a
-session with no PowerShell tool:
+two arms, and none ran the Bash form below, a variant of which an
+arm's permission rule refused (2026-11-05); a worktree's guard refused
+it too before Claude Code 2.1.345. Run the Bash form only in a session
+with no PowerShell tool:
 
 ```bash
 export GH_TOKEN="$(command gh auth token --user "$(git config user.name)")"   # the account user.name picks

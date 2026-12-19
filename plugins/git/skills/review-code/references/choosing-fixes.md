@@ -22,7 +22,8 @@ unasked (the user, 2026-11-17).
 ## 1. When it applies
 
 **The review's count line shows a warning or a suggestion still
-standing** once every critical is fixed. A count line of zeros, or
+standing** once every critical is fixed, or settled by the user's
+answer at the stop § 4 names. A count line of zeros, or
 `no issues found`, skips it, and the count line of a fix review (§ 4)
 does not start it again. **An `Unchecked:` line is not a finding**:
 no fix is known for it, so it goes in the report, never in a fix.
@@ -79,9 +80,14 @@ took it back (2026-11-10).
 
 Then review the new commits: `work-issue` as its
 prep reviews a critical fix's, `land-branch` by `review-code` on the
-fix commits' own range. **Only a 🔴 from that review is acted on**: a
-new critical is fixed as any critical is, and its 🟡 and 🟢 go straight
-to the report as left, never fixed, so this file runs once per range. A
+fix commits' own range. **Only a 🔴 from that review is acted on, and
+never unasked**: `work-issue` asks by its `prep.md` § "When the review
+loop stops", and `land-branch`, which asks before it fixes any critical,
+offers that section's answers for one a fix's review raised: fix it and
+review once more, narrow the change to what leaves the finding out,
+land as is with the finding filed, or leave the branch unlanded with the
+design filed. Its 🟡 and 🟢 go straight to the report as left, never
+fixed, so this file runs once per range. A
 docs-only change offered its fix review's two wording findings, then
 ran `review-code` a third time on their fixes, each round at 200k+ of
 session context (2026-11-05).
@@ -111,8 +117,10 @@ list, as the comment above `open_quote` in
 `claude/hooks/identity-guard.sh` does ("The misreads known, each
 failing open and accepted as rare"), it may take a line there instead.
 Real use finds what matters, and `capture-learning` routes it then.
-**A branch that works a follow-up issue files no follow-up of its
-own**: its left findings stay in the report, whatever they hold. This
+**A critical the user chose to land or park on is filed whatever this
+section says**, since it waits on the user's decision (§ 4). **A branch
+that works a follow-up issue files no follow-up of its own**: its left
+findings stay in the report, whatever they hold. This
 caps review findings alone: a failure the session saw in a real run is
 `work-issue` step 9's open item, filed there.
 

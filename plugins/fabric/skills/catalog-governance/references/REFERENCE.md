@@ -35,15 +35,23 @@ file is the link bundle behind it.
 
 ## Protect — Fabric policies (preview)
 
-Fetched on 2026-11-02.
+Fetched on 2026-11-02, bar the lines dated otherwise.
 
 - [Get started with Fabric policies](https://learn.microsoft.com/fabric/governance/fabric-policies-get-started) — the *Policies* tenant setting, a policy set as an item in a workspace on a capacity, the fixed admin scope, Allowed / Blocked / Advanced and the allow-list semantics, one active set per scope, 15 minutes to take effect, no activation through Git, and the condition and rule limits.
-- [What are Fabric policies?](https://learn.microsoft.com/fabric/governance/fabric-policies-overview) — evaluation order, a denied action when rules exist and none matches, the Policies center on the Govern tab, and who activates each scope.
-- [Fabric policies REST APIs](https://learn.microsoft.com/fabric/governance/fabric-policies-rest-api) — the lifecycle operations by name, Activate and Read Active Policy Sets among them, with no route given.
+- [What are Fabric policies?](https://learn.microsoft.com/fabric/governance/fabric-policies-overview) — evaluation order, a denied action when rules exist and none matches, the Policies center on the Govern tab, and who activates each scope. Policies aren't supported on capacities in West Europe, North Europe or West US (read 2026-12-17).
+- [Fabric policies REST APIs](https://learn.microsoft.com/fabric/governance/fabric-policies-rest-api) — the lifecycle operations by name, Activate and Read Active Policy Sets among them, with no route given: the reference pages below have those found.
 - [Manage policies in the Policies center](https://learn.microsoft.com/fabric/governance/fabric-policies-manage-onelake-catalog) — the center cannot create, activate or deactivate a set, and enforcement reaches only the users the tenant setting applies to.
 - [List Policy Sets](https://learn.microsoft.com/rest/api/fabric/policyset/items/list-policy-sets) — Viewer role, `properties.scope` and `properties.status`.
 - [Get Policy Set Definition](https://learn.microsoft.com/rest/api/fabric/policyset/items/get-policy-set-definition) — read and write on the set, the LRO, the `Beta` format.
+- [Activate](https://learn.microsoft.com/rest/api/fabric/policyset/activation/activate) — `allowReplace`, false by default, the one documented request body, `Capacity`, and the conflict error (read 2026-12-17).
+- [Deactivate](https://learn.microsoft.com/rest/api/fabric/policyset/activation/deactivate) — the body's `scopeType`, and `PolicySetNotActiveOnScope` (read 2026-12-17).
+- [Get Active For Capacity](https://learn.microsoft.com/rest/api/fabric/policyset/activation/get-active-for-capacity) — the capacity's active set, to its administrator (read 2026-12-17).
+- [List Policy Rules (beta)](https://learn.microsoft.com/rest/api/fabric/policyset/policy-rules/list-policy-rules(beta)) — the rules with read alone, paginated, and `PolicyType`'s two values (read 2026-12-17).
+- [Replace Policy Rules By Policy (beta)](https://learn.microsoft.com/rest/api/fabric/policyset/policy-rules/replace-policy-rules-by-policy(beta)) — overwrites every rule of the policy named (read 2026-12-17). Create Policy Rule is linked from *Allow item creation*, below.
 - [PolicySet definition](https://learn.microsoft.com/rest/api/fabric/articles/item-management/definitions/policyset-definition) — `policySet.json`: scope, `policyRules`, conditions with `AnyOf` / `NoneOf`, and the `Allow`-only effect.
+- [Allow item creation](https://learn.microsoft.com/fabric/governance/fabric-policies-item-creation) — `ItemCreation`, Capacity scope, default allow. Conditions are `Dynamic`, on `principal.groups.id`, `item.type` or `workspace.id`, with 1 to 50 values. `item.type` takes API identifiers (`DataPipeline`, not *Pipeline*), and `workspace.name` is refused, `UnsupportedPropertyValue`. A rule for some workspaces blocks creation in all the others on the capacity, until a `workspace.id` `NoneOf` rule allows them. The principal is "the effective human user": the page doesn't say how a service principal's create is judged, so test a CI/CD deploy before relying on it. It also says Create Policy Rule takes no effect property, where the [reference](https://learn.microsoft.com/rest/api/fabric/policyset/policy-rules/create-policy-rule(beta)) requires `effects` (both read 2026-12-17).
+- [Allow external data sharing](https://learn.microsoft.com/fabric/governance/fabric-policies-external-data-sharing) — `ExternalDataSharing`, Tenant scope. With no active policy managing it, the older tenant setting decides. Conditions are on `principal.groups.id`, `workspace.id` or `item.workspace.id`, `item.sensitivityLabel.id` and `externalDataShareRecipient.emailDomain` (`@domain.tld`), which the overview's sample spells `EDS.RecipientEmailDomain` (read 2026-12-17).
+- [Allow workspace settings editing](https://learn.microsoft.com/fabric/governance/fabric-policies-edit-workspace-settings) — `WorkspaceSettingsEditing`, Tenant scope, default allow. Conditions are on `principal.groups.id`, `workspace.id` and `workspaceSettingsEditing.settingType`, `Encryption` or `OutboundNetworking` (read 2026-12-17); what it withholds from Admins is `security`'s.
 
 ## Trust — endorsement, tags, curation
 
@@ -58,7 +66,8 @@ Fetched on 2026-11-02.
 - [Admin List Items](https://learn.microsoft.com/rest/api/fabric/admin/items/list-items) — the Preview banner, the 10,000-record page cap and its fixed type order, `state: active` only, and the field list that contains no label, endorsement or domain.
 - [Take ownership of Fabric items](https://learn.microsoft.com/fabric/fundamentals/item-ownership-take-over) — "there's no API support for changing ownership of Fabric items", no takeover as a service principal, the child-item cascade, and the mirrored items that can never change owner.
 - [Associate an item identity](https://learn.microsoft.com/rest/api/fabric/articles/item-management/associate-item-identity) — the supported item types, the Write-on-all-children requirement, the stop-on-child-failure behaviour, and the type-qualified URL that errors.
-- [Catalog Search](https://learn.microsoft.com/rest/api/fabric/core/catalog/search) — Preview, the `ItemType` enum with no excluded type stated (read 2026-11-14), the six fields an item entry returns, and the `Workspace` entries that carry no `hierarchy`. Discovery belongs to `rest-api`, `fab find` included; this page is here to bound what a search-based count can claim.
+- [Catalog Search](https://learn.microsoft.com/rest/api/fabric/core/catalog/search) — Preview, the `ItemType` enum with no excluded type stated, the six fields its item entry schema lists, the `Workspace` entries that carry no `hierarchy`, the `Object` (table) entries that carry no endorsement or sensitivity label, and the Read-or-higher permission rule (read 2026-12-15). Discovery belongs to `rest-api`, `fab find` included; this page is here to bound what a search-based count can claim.
+- [Search the OneLake catalog with Fabric REST APIs](https://learn.microsoft.com/rest/api/fabric/articles/onelakecatalog/overview) — the workspace-app entries and `hierarchy.workspaceApp` that the Catalog Search reference's enum lacks (read 2026-12-15).
 
 ## Mechanics that bound a sweep
 

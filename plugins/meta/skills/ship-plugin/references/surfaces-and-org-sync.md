@@ -216,7 +216,17 @@ The repository must pass these, or the plugin is rejected:
 - **Visibility**: on github.com and gitlab.com, private or internal.
 - **Plugin sources**: `github`, `url`, `git-subdir`, or a relative path
   starting `./`. A bare name under `metadata.pluginRoot` is rejected as
-  an unsupported source.
+  an unsupported source. Claude Desktop on 3P, the deployment that sends
+  inference to a third-party provider, a gateway or the Claude API,
+  applies the same rule from v19.9903.0, whichever the provider: in a
+  marketplace that sets `metadata.pluginRoot`, a plugin stored in the
+  marketplace loads only if its `source` starts with `./` and gives its
+  full path from the marketplace's root
+  (claude.com `third-party/claude-desktop/plugin-marketplaces` and
+  `cowork/changelog`, read 2026-12-16). No page says a standard desktop
+  install or Claude Code's own loader does the same, and the marketplace
+  reference still documents bare names under `pluginRoot`
+  (read 2026-12-15).
 - **Private sources**: a github.com source sharing the marketplace
   repository's owner, a GitHub Enterprise source with the App installed,
   or a `url` or `git-subdir` source on the same GitLab host (on

@@ -126,23 +126,46 @@ question.
   is not installed**, invoke the bundled `/code-review` on
   `git diff --cached` and every staged path but Markdown instead (Claude
   Code's skills docs, read 2026-11-16), **its arguments opening
-  `high --max-findings default`**: a run naming neither takes the last
-  level and limit the user typed, even in another session, and at `low`
+  `high --max-findings default --include-nits --include-pre-existing`**:
+  a run naming no level or limit takes the last ones the
+  user typed, even in another session, and at `low`
   reports only its most confident findings (code-review-local § "Tune
   effort and arguments", read 2026-12-06). `high` broadens coverage
   short of the uncertain findings `xhigh` and `max` add, and `default`
   is the usual limit; a Skill-tool call saves neither, so the user's
   own choice stands (observed 2026-12-06, 2.1.337, read from its code).
+  **Without the two include flags, Opus 5.5 and Fable models below
+  `max` effort hide every nit and pre-existing bug** not marked a
+  security problem or a `REVIEW.md` violation, so the report would lack
+  them with nothing to say so: in the terminal and cloud from Claude
+  Code v2.1.348 (Claude Code changelog, 2.1.348, read 2026-12-16), and
+  with `claude -p` and the Agent SDK from v2.1.347 (code-review-local §
+  "Show nits and pre-existing bugs", read 2026-12-16). The two flags
+  need v2.1.339 or later (code-review-local § "Tune effort and
+  arguments", read 2026-12-16). **Open with them on any CLI, and report
+  what the review's own output shows**: 2.1.337, the last release before
+  2.1.339, left the two flags in its target line and dropped no finding
+  for its severity
+  (observed 2026-12-16, 2.1.337, read from its code, not run);
+  older releases are unmeasured. Where that output shows the review
+  read a flag as its target, the report says so. **A review that failed
+  to read its target reviewed nothing**, whatever count it gives: run it
+  once more without the two include flags, the report saying nits and
+  pre-existing bugs may be hidden. **Where that one reads nothing
+  either, don't commit**: name the failure and ask whether to commit the
+  code unreviewed, never calling it clean.
   **Where the call starts a
   background review, end the turn and commit only once its findings
   arrive** (code-review-local docs, read 2026-11-16); where it returns
   them in the turn, as the desktop app's model-invoked run did
   (observed 2026-11-21, 2.1.328), go on with them. **It marks each
   finding Important, Pre-existing or Nit**
-  (Claude Code changelog 2.1.328, read 2026-11-21): an Important
+  (code-review-local § "How findings are reported", read 2026-12-15):
+  an Important
   one stops the commit as a critical one does, and the rest go in the
   report as left. **A finding carrying none of the three is a critical
-  one**, as the changelog marks them "on most models" only; with neither
+  one**, as Claude Code's 2.1.328 changelog marks them "on most models"
+  only; with neither
   review, the report says no review ran. A shared tree's
   `write-tree` gate stands: the review only reads, and the gate still
   refuses an index that moved meanwhile.
@@ -229,9 +252,8 @@ files, which leaves its rewrite *unstaged*. Neither is contention.
 
 A linked worktree is a tree of its own: git keeps its index and HEAD
 under `.git/worktrees/<name>/`, so a session alone in one has nothing
-to suspect and commits with the plain commands. The `EnterWorktree`
-guard refuses the chained form in the procedure below there as too complex to verify
-(2026-10-06, 2.1.289), and a worktree needs none of it.
+to suspect and commits with the plain commands, needing none of the
+procedure below.
 
 **Commit each finished unit unasked while a peer shares the tree**: the
 user's standing word since 2026-10-09. **With a peer in the tree, or a

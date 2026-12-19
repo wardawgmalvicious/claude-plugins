@@ -5,7 +5,7 @@ asks what an admin must do before the calls work. **Every step here is
 an admin's, by hand or by their own call**: the skill hands over the
 step and its page, and runs none of them. Every line is from the Learn
 page it links, read 2026-12-06 unless a line gives another date, bar
-those marked observed, from one tenant on 2026-12-08.
+those marked observed, each dated.
 
 ## Two sign-ins, three grants
 
@@ -99,11 +99,48 @@ deployments, which act as the signed-in admin: a snapshot or a
   A job's `errorDetails` is the proof.
 
 **By Graph**, an app role is assigned to the service principal with
-`POST /servicePrincipals(appId='03b07b79-c5bc-4b5e-9bfa-13acf4a99998')/appRoleAssignedTo`,
-its body the app role's id, Microsoft Graph's service principal id as
-`resourceId` and the TCM principal's id as `principalId`
-(authentication setup). The ids are object ids in that tenant, not
+`POST /servicePrincipals/{resource principal's id}/appRoleAssignedTo`,
+its body the id of the resource principal's `appRoles` entry whose
+`value` is the permission as `appRoleId`, the resource principal's id
+again as `resourceId`, and the TCM principal's id as `principalId`:
+the URL's `{id}` and `resourceId` "would both be the `id` of the
+resource service principal"
+([grant an appRoleAssignment for a service principal](https://learn.microsoft.com/graph/api/serviceprincipal-post-approleassignedto),
+read 2026-12-18). Graph recommends this form "as a best practice" over
+the client's `appRoleAssignments`
+([grant an appRoleAssignment to a service principal](https://learn.microsoft.com/graph/api/serviceprincipal-post-approleassignments),
+read 2026-12-18). The ids are object ids in that tenant, not
 application ids.
+
+- **The resource is the API that defines the role**: Microsoft Graph
+  for a Graph permission, and **Office 365 Exchange Online** for
+  `Exchange.ManageAsApp`, under which TCM's Exchange and Security and
+  Compliance pages each list it
+  ([Exchange resources](https://learn.microsoft.com/graph/utcm-exchange-resources),
+  [Security and Compliance resources](https://learn.microsoft.com/graph/utcm-securityandcompliance-resources),
+  read 2026-12-18). Exchange's app-only page puts an app's own
+  Security & Compliance PowerShell sign-in under **Microsoft Exchange
+  Online Protection** instead
+  ([app-only authentication](https://learn.microsoft.com/powershell/exchange/app-only-auth-powershell-v2),
+  read 2026-12-18): that split is not TCM's.
+- **The setup page gives two other forms** (authentication setup, read
+  2026-12-18). Its PowerShell route,
+  `New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $TCM.Id`,
+  sends the client's `appRoleAssignments`, which Graph documents. Its
+  HTTP sample posts the same body to the TCM principal's
+  `appRoleAssignedTo`, a form Graph's reference does not give.
+- **No app-role assignment POST has been sent here**, by any form: the
+  one assignment read back below was an admin's, its route not
+  recorded.
+- **A grant lists under the client's `appRoleAssignments`**, "granted
+  to a service principal", and under the resource's
+  `appRoleAssignedTo`, which retrieves "all clients ... that have an
+  appRoleAssignment for a given resource service principal"
+  ([list appRoleAssignments](https://learn.microsoft.com/graph/api/serviceprincipal-list-approleassignments),
+  [list appRoleAssignedTo](https://learn.microsoft.com/graph/api/serviceprincipal-list-approleassignedto),
+  read 2026-12-18). The TCM principal's `Policy.Read.All` listed under
+  its own `appRoleAssignments`, and its `appRoleAssignedTo` held none
+  (observed 2026-12-18, az 2.90.0).
 
 ## The caller's permission
 

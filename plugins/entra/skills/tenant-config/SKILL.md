@@ -16,11 +16,11 @@ version control: a snapshot of the current settings committed to git, a
 baseline people reviewed, a monitor that compares the tenant with it
 every six hours, and each drift read back and settled.
 
-**Dated, and drilled from Microsoft Learn on 2026-12-06. Only step 1's
-two reads and `references/setup.md`'s add of the service principal
-have run against a tenant** (2026-12-06 and 2026-12-08): every other
-Graph call is as Learn's pages give it, and its first run in a real
-tenant is its test.
+**Dated, and drilled from Microsoft Learn on 2026-12-06. Step 1's two
+reads, `references/setup.md`'s add of the service principal and step
+3's snapshot round trip have run against a tenant** (2026-12-06,
+2026-12-08 and 2026-12-17): steps 5 and 6's calls are as Learn's pages
+give them, and their first run in a real tenant is their test.
 The `az rest` forms ran against a closed local port, then against
 Graph. So where an answer differs
 from a line here, believe the answer and say so.
@@ -152,7 +152,7 @@ access policy is one, fifty are fifty. The limits, each from Learn's
 | Limit | Value | So |
 | --- | --- | --- |
 | Snapshot resources | 20,000 a tenant a month, across all snapshots | a daily snapshot of 600 instances spends 18,000 |
-| Snapshot jobs kept | 12 visible; a new one then needs one deleted | delete each job once its file is saved |
+| Snapshot jobs kept | 12 visible; a new one then needs one deleted, though 20 stood in one tenant (below) | delete each job once its file is saved |
 | A snapshot's life | seven days, then deleted | a snapshot not downloaded is lost |
 | Monitors | 30 a tenant | group resources by who owns the answer |
 | A monitor's run | every six hours, fixed | four runs a day, each counted |
@@ -160,11 +160,12 @@ access policy is one, fifty are fifty. The limits, each from Learn's
 | A baseline | up to 200 resource instances ([deployment guide](https://learn.microsoft.com/entra/id-governance/tenant-governance/deployment-guide), read 2026-12-06) | one full baseline spends the whole day's quota |
 | A fixed drift | deleted 30 days after it is resolved | record a drift in git or an issue to keep it |
 
-- **Learn disagrees with itself on the kept jobs**: the API overview and
-  the licensing page say 12, and Entra's
+- **Neither of Learn's kept-job limits held in one tenant**: the API
+  overview and the licensing page say 12, Entra's
   [service limits](https://learn.microsoft.com/entra/identity/users/directory-service-limits-restrictions)
-  say "Maximum number of snapshots per tenant: 13" (all read
-  2026-12-06). Plan for 12.
+  13 (all read 2026-12-18), yet 20 jobs stood at once, none refused
+  (measured 2026-12-18, API overview, licensing and service limits, 20 createSnapshot calls then the job list, az 2.94.1).
+  Plan for 12 still, deleting each job once its file is saved.
 - **Each Microsoft Entra ID Governance licence adds capacity**, 10
   monitored resources a day and 35 snapshot resources a month, and
   Microsoft Entra Suite and Microsoft 365 E7 include that licence
@@ -234,6 +235,20 @@ az rest --method get --url "https://graph.microsoft.com/v1.0/admin/configuration
 | `partiallySuccessful` | some resources are missing; returned only with the `Prefer` header above | read `errorDetails`, and never baseline from it unread |
 | `failed` | no file | read `errorDetails`: a workload the service principal cannot read is step 1's second item |
 
+**A poll, a download or a job's delete refused `429`, `503` or `504` is
+sent again; a create never is, and any other refusal is reported.**
+`az rest` retries nothing, and prints a refusal as its reason phrase,
+`ERROR: Gateway Timeout(<body>)`, which a poll met (observed
+2026-12-17, a runner's `az`). `references/graph.md` § "Retrying a
+refusal" has the rest:
+
+- **Three resends at most, after 60, 120 and 240 s**, counted afresh
+  once a resend is not refused. Past them the run stops and reports
+  the job's id, keeping it within its seven-day retention.
+- **Never send `createSnapshot` twice**: one that timed out may have
+  made a job. List the jobs by the body's `displayName` and report what
+  stands, deleting none on a guess.
+
 **Download the file, sort its keys, and write it into the repo:**
 
 ```bash
@@ -241,18 +256,19 @@ az rest --method get --url "<resourceLocation>" --output-file "<folder>/snapshot
 jq -S . "<folder>/snapshot-raw.json" > "<repo>/tenant-config/snapshots/entra-policies.json"
 ```
 
-- **`resourceLocation` was never seen here.** `az rest` attaches its
-  token only where the URL "starts with an endpoint from
-  `az cloud show --query endpoints`"
+- **`resourceLocation` was on Graph's host**, `graph.microsoft.com`, so
+  `az rest` attached its own token to the download (observed
+  2026-12-17, a runner's `az`), as it does only where the URL "starts
+  with an endpoint from `az cloud show --query endpoints`"
   ([az rest](https://learn.microsoft.com/cli/azure/reference-index#az-rest),
-  read 2026-12-06), as Graph's does. Where the host is another's, read
-  what its refusal asks for, and never send a Graph token to it by
-  hand.
+  read 2026-12-06). Should one name another host, read what its
+  refusal asks for, and never send a Graph token to it by hand.
 - **One file per snapshot body, overwritten each run**, so git's
   history is the timeline and a diff is what changed in the tenant.
-  Sorted keys keep the diff to that. Whether two snapshots of an
-  unchanged tenant order their arrays alike was not seen: a first diff
-  that is all reordering says they do not.
+  Sorted keys keep the diff to that. Two raw downloads a minute apart,
+  one authorization policy each, kept every list in the same order
+  (observed 2026-12-18, az 2.94.1); other types' lists are unseen, so a
+  first diff that is all reordering says theirs do not.
 - **The file is the tenant's configuration, with its people in it**: a
   conditional access policy lists "the users excluded from the scope of
   the policy"
@@ -262,7 +278,7 @@ jq -S . "<folder>/snapshot-raw.json" > "<repo>/tenant-config/snapshots/entra-pol
 - **Read the diff before committing it**, and say what changed by
   resource and property: an unexplained change is the finding.
 
-**Then delete the job**, which answers `204`, so the twelve never fill:
+**Then delete the job**, which answers `204`, so the limit never fills:
 
 ```bash
 az rest --method delete --url "https://graph.microsoft.com/v1.0/admin/configurationManagement/configurationSnapshotJobs/<job id>"
@@ -271,7 +287,8 @@ az rest --method delete --url "https://graph.microsoft.com/v1.0/admin/configurat
 **A snapshot kept current is a scheduled job**: the same four calls
 and the commit, run by a workload identity holding
 `ConfigurationMonitoring.ReadWrite.All`, the permission a snapshot
-needs though it only reads the tenant. Size its schedule by step 2's
+needs though it only reads the tenant, as an organization's own app
+signed in to `az` by OIDC ran it (observed 2026-12-17, a runner's `az`). Size its schedule by step 2's
 table before it runs daily.
 
 ## 4. Author a baseline from a reviewed snapshot

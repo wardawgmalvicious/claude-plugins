@@ -116,6 +116,19 @@ server is replaced under its own name; a tool with a file under
 `mocks/<server>/` answers from it, needing no grant, and a tool without
 one is not available to Claude.
 
+**Mocked cases fail on a machine where a `managed-mcp.json` is
+deployed**, so run a suite with mocks on a machine without one
+(plugin-evals, read 2026-12-15). The file takes exclusive control of
+MCP servers, plugins' included, and sits at
+`C:\Program Files\ClaudeCode\managed-mcp.json` on Windows,
+`/Library/Application Support/ClaudeCode/managed-mcp.json` on macOS and
+`/etc/claude-code/managed-mcp.json` on Linux and WSL. Group Policy,
+Intune or another device-management tool deploys it, and server-managed
+settings cannot (managed-mcp, read 2026-12-15). Look for the file when
+mocked cases fail on a managed machine and the `sandbox` setting below
+is not the cause. The plugin-evals page gives no error text for this
+failure, so none is quoted here.
+
 | Mock key | Default | Purpose |
 | --- | --- | --- |
 | `type` | `fixed` | `fixed` returns the body; `agent` has the judge model answer from the body's instructions |

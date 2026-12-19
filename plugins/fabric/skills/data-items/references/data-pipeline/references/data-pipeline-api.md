@@ -141,6 +141,15 @@ owner fields, and whether a body with both is accepted is unmeasured.
   that estate's Git-synced files, all 29 `ExecutePipeline` references
   equal a sibling item's `.platform` `logicalId` (2026-11-16). What a
   live `getDefinition` holds there is unmeasured.
+- **List Item Schedules leaves out `executionData`.** Learn's
+  `ItemSchedule`, the type of each `value` entry, includes it (List
+  Item Schedules, read 2026-12-15), yet on a pipeline whose schedules
+  passed parameters the list returned it on no entry, twice, while Get
+  Item Schedule by `{scheduleId}` returned each one's, by
+  `jobs/Execute/` and `jobs/Pipeline/` alike (a client estate,
+  2026-12-15; `jobs/DefaultJob/` answered 400 `InvalidJobType`). Read a
+  schedule by its id to see what it passes; other item types' lists are
+  unread.
 
 Nothing else about the item's REST calls is measured here. When this file
 runs out, read the spec's `swagger.json` and the operation's `examples/`

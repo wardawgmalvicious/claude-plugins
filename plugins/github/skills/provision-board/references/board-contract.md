@@ -128,6 +128,41 @@ closed among them (2026-10-27, inferred from the vanished IDs). A fresh
 project's Todo keeps its ID as Open, and In Progress as In flight, where
 those names exist.
 
+**A board may carry single-select fields of its own**, which a repo's
+rule for briefs can require on every brief, on its `Board fields every
+brief carries:` line; no script adds one to a board. A brief sets each
+by `board-fields: [<Field>=<Option>, ...]`, **an item holding a comma,
+a colon before a space or a `#` after one whole in double quotes**,
+`"Area=Ops, Run"`, a `"` or `\` inside it written `\"` or `\\`, and a
+name holding a comma on the rule's line likewise, so the two write
+every name a board can hold. `brief-bodies.py` holds the item
+to that shape and refuses a field named twice or one of the five above,
+which keys of their own set. **Handed the board's field list and the
+rule, by `--fields` and `--rule`, it checks every value before anyone
+is asked to file**, naming the brief: a field the board lacks, one
+listing no options, as a text or an issue field does, an option the
+field lacks, and a field the rule requires that a brief with no file
+leaves out. A brief file's gap prints as a `blank:` line instead, and a
+name on the rule's line that the board cannot take is the rule's error.
+Against that list it splits an item at the `=` that leaves one of the
+board's field names on its left, so a name holding `=` is written too.
+`file-issues.sh` checks each field and option again and stops, exit 1,
+before any label or issue, the backstop for a board that changed in
+between, and sets the rest as it sets Work model. `set-card.py`'s read
+prints them as `board_fields`. Before the key existed, filing set the
+five, left such a field blank and exited 0, the gap shown nowhere (a
+client repo's board, 2026-12-16). **A card filed before its field
+existed, or replaced as orphaned, is set by hand**: a mirror's, whose
+brief file `set-card.py`'s read names, by the user in the board's view,
+since no skill edits a mirror on GitHub, and any other card's by the
+IDs the board lists, the item's being `item` in `set-card.py`'s read:
+
+```bash
+gh project field-list <number> --owner <owner> --format json -L 100   # the field's id, and its options' ids
+gh project view <number> --owner <owner> --format json -q .id   # the project's id
+gh project item-edit --project-id <project> --id <item> --field-id <field> --single-select-option-id <option>
+```
+
 **Every board offers the same Priority: Urgent, High, Medium and Low** (the
 user, 2026-11-01). **A board uses its owner's own**, an issue field, where
 the owner defines one offering High, Medium and Low: an organization's (the
@@ -332,6 +367,21 @@ issue, which Item closed moves. Off, then:
 - Code changes requested and Code review approved, which act on pull
   requests.
 
+**Sync with issue status stays off too**, a setting in the Workflows
+sidebar, under "Statuses": with it on, moving a card to Done closes its
+issue as completed, as Auto-close issue would, `Done` being the one Status
+option above that matches an issue status. It reaches only issues in
+repositories of the project's own owner. It is off by default where a
+project has no saved setting, and a copy or a project made from a template
+keeps the source's, so see it off on the template and on each copy
+(`SKILL.md` § 6)
+([About issue statuses](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses#syncing-statuses-with-projects)
+and
+[Using the built-in automations](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-built-in-automations#enabling-issue-status-sync),
+read 2026-12-15). Neither script checks it: GraphQL listed no such workflow
+among project 2's nine, and no Projects field or mutation in its schema
+names a sync (2026-12-15).
+
 **Auto-close issue and Pull request linked to issue show a warning mark
 while off**, on the template, on project 2 and on a copy, the first
 reading "A value is required" for its Status (2026-10-30). That is no
@@ -340,7 +390,8 @@ broken copy.
 **Setting one in the UI**: the project's **⋯** menu, **Workflows**, the
 workflow, **Edit**, its value, **Save and turn on workflow**. A session
 with Claude in Chrome can make it, and read back what GraphQL cannot,
-by `audit-repo`'s `references/browser-steps.md`.
+by `audit-repo`'s `references/browser-steps.md`, which has no row yet for
+the sync toggle.
 
 ## Parents and sub-issues
 

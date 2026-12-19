@@ -36,9 +36,7 @@ another by && or ;: a rule that denies one of them refuses the whole
 call.
 
 Run any pwsh, Pester or PSScriptAnalyzer check in the worktree, by the
-PowerShell tool where you have it, else by Bash as a plain command: the
-worktree guard refuses Bash that hands pwsh text naming git, or holds
-the letters git anywhere, even in a path, beside a ${…} or $(…).
+PowerShell tool where you have it, else by Bash.
 Send scratch output, such as a log, to a pipe or outside the checkout,
 to your scratchpad or else the temp folder: a guard hook may deny a
 shell redirect into the worktree, and a denied call stops your branch
@@ -54,9 +52,9 @@ the user can make, stop at once without working around it. Any
 denied call holds the landing, even one you went on without, so edit
 a tracked file by Edit alone, never sed -i or a heredoc. The
 worktree guard's refusal names the worktree and ends by saying how to
-rewrite the command or where to re-run it, such as splitting it, which
-you may do; "Permission to use ... has been denied" is a denial,
-whatever the command's shape.
+rewrite the command or where to re-run it, which you may do;
+"Permission to use ... has been denied" is a denial, whatever the
+command's shape.
 
 End your reply with four labelled lines:
 STATUS: finished or stopped, and why.
@@ -107,9 +105,7 @@ another by && or ;: a rule that denies one of them refuses the whole
 call.
 
 Run any pwsh, Pester or PSScriptAnalyzer check in the worktree, by the
-PowerShell tool where you have it, else by Bash as a plain command: the
-worktree guard refuses Bash that hands pwsh text naming git, or holds
-the letters git anywhere, even in a path, beside a ${…} or $(…).
+PowerShell tool where you have it, else by Bash.
 Send scratch output, such as a log, to a pipe or outside the checkout,
 to your scratchpad or else the temp folder: a guard hook may deny a
 shell redirect into the worktree, and a denied call stops your branch
@@ -127,9 +123,9 @@ issue needs a decision only the user can make, stop at once without
 working around it. Any denied call holds the landing, even one you
 went on without, so edit a tracked file by Edit alone, never sed -i
 or a heredoc. The worktree guard's refusal names the worktree and
-ends by saying how to rewrite the command or where to re-run it, such
-as splitting it, which you may do; "Permission to use ... has been
-denied" is a denial, whatever the command's shape.
+ends by saying how to rewrite the command or where to re-run it, which
+you may do; "Permission to use ... has been denied" is a denial,
+whatever the command's shape.
 
 End your reply with four labelled lines:
 STATUS: finished, deferred or stopped, and why.
@@ -228,29 +224,28 @@ DEFER: what must happen before the issue can go on, in one line.
   stood (observed 2026-12-11, 2.1.346). The audit worker's prompt and
   `work-issue`'s tester prompt carry the same sentence.
 - **"by the PowerShell tool where you have it"**: that tool takes only
-  the guard's working-directory check (code.claude.com worktrees page,
-  read 2026-12-01), so no command shape is refused there. One worker,
+  the guard's working-directory check, its git-redirect check covering
+  Bash and Monitor alone (code.claude.com worktrees page § "How Claude
+  Code enforces isolation", read 2026-12-15). One worker,
   given the issue prompt above and in its worktree by `EnterWorktree`
   name, ran `Get-Location`, the repo's PSScriptAnalyzer wrapper,
   `Invoke-Pester` and a child `pwsh -NoProfile` by that tool there,
-  with no refusal, while the guard refused it a Bash `awk` (2026-11-04,
-  2.1.318).
-- **"else by Bash as a plain command"**: the guard once refused `pwsh`
-  from Bash in a worker's worktree, where one stopped with its script
-  never run (2026-10-28, 2.1.312), and no longer does. A `-p` worker
-  launched as `SKILL.md` step 3 launches one, on `haiku`, with the
-  PowerShell tool disallowed, ran `pwsh -NoProfile -File` by Bash in
-  its `EnterWorktree` worktree, the script's exit 3 read back by `$?`,
-  and was refused only `pwsh -NoProfile -Command "git --version"`,
-  "hands text naming git to a shell" (observed 2026-12-01, 2.1.334, in
-  a scratch repo).
-- **"the letters git anywhere ... beside a ${…} or $(…)"**: the guard's
-  command-shape check refused an `echo` of a path holding `github`
-  beside `"${HOME:-}"`, "names git in a form too complex to verify", and
-  ran
-  `echo digit "$HOME" | cut -c1-5` (observed 2026-12-01, 2.1.334), so a
-  check naming such a path with a `${PIPESTATUS[0]}` tail is refused
-  where `$?` passes.
+  with no refusal, while the guard, before Claude Code 2.1.345, refused
+  it a Bash `awk` (2026-11-04, 2.1.318).
+- **"else by Bash"**: the guard once refused `pwsh` from Bash in a
+  worker's worktree, where one stopped with its script never run
+  (2026-10-28, 2.1.312). A `-p` worker launched as `SKILL.md` step 3
+  launches one, on `haiku`, with the PowerShell tool disallowed, ran
+  `pwsh -NoProfile -File` by Bash in its `EnterWorktree` worktree, the
+  script's exit 3 read back by `$?`, and was refused only
+  `pwsh -NoProfile -Command "git --version"` (observed 2026-12-01,
+  2.1.334, in a scratch repo). Claude Code 2.1.345 dropped the guard's
+  command-shape refusals (code.claude.com `errors` § "Command blocked
+  by the worktree isolation checks", read 2026-12-15): that command, a
+  path holding `github` beside `"${HOME:-}"` and a `$(…)` beside
+  `digit` each ran in an `EnterWorktree` worktree on 2.1.347 (observed
+  2026-12-15). So a brief whose checks run `pwsh` is no skip at
+  `SKILL.md` step 2, and the prompt names no command shape.
 - **"Send scratch output ... outside the checkout"**: a worker's
   `pre-commit run --files … > pc.log` in its worktree was refused by
   `shell-write-guard`, "writes pc.log through the shell, inside the
@@ -278,9 +273,11 @@ DEFER: what must happen before the issue can go on, in one line.
   test-script chain with "Permission to use Bash with command … has
   been denied", took it for the guard, redid the step as an Edit and a
   plain `cp`, and reported it only when the user asked (observed
-  2026-12-08). The guard's own reads "This session is isolated in the
-  worktree …, but this command is too complex to verify … Split it
-  into plain, separate commands".
+  2026-12-08). The guard's own opens "This session is isolated in the
+  worktree …, but", then names its reason, such as "this command runs
+  git outside it", and ends with its remedy, such as "Run the equivalent
+  there, without that path" (code.claude.com `errors` § "Command blocked
+  by the worktree isolation checks", read 2026-12-15).
 - **"Any denied call holds the landing"**: the gate reads
   `permission_denials`, not whether the run needed the call, so a
   finished branch waits on the user's resume. A worker's temporary
@@ -488,6 +485,14 @@ reason reaches the coordinator only through this prose; the JSON's
 
 ## Options the launch passes
 
+- `-n "brief: <stem>"`, or `issue: #<n>`: the worker's name. **The
+  worker is visible while it runs**: `claude agents --json` lists it
+  as kind `interactive` with its pid, its `-n` name and its cwd, the
+  worktree once entered, and `ListAgents` names it. `-n` outranks the
+  `name-session` hook, so the name is the one passed. **It never
+  resumes the worker**: `-p` sessions are kept out of the picker that
+  name resolution uses, and a name resume exits 1 with nothing on
+  stdout, so a resume takes the result's `session_id`.
 - `--model <alias>`: the worker's model, from the brief's `work-model`
   or the user's answer at launch. The probe ran on `sonnet`, which the
   transcript recorded as `claude-sonnet-5-5`; a brief whose work is

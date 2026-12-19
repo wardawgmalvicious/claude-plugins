@@ -234,6 +234,7 @@ Top level is `{ "schedules": [ … ] }`. Each entry:
 | `jobType` | `"Execute"` for pipelines. The schema declares **no enum**, so treat this as observed rather than validated |
 | `configuration` | Below; `type` is the only schema-required field |
 | `parameters` | An array the portal writes **here, beside `configuration`**: `[]` on a schedule that passes none. The schema puts it under `configuration` instead (below) |
+| `executionData` | **Not in the schema** (1.0.0, read 2026-12-15). Where a schedule passes pipeline parameters: `{"parameters": {"<Name>": <value>}}`, the object the generic on-demand run takes (`data-pipeline-api.md`). A `POST .../items/{id}/jobs/Execute/schedules` carrying it left the entry with `executionData` and no `parameters` key; an `updateDefinition` writing `"parameters": []` and `executionData` on a bound entry read back in that shape, its `enabledEvalState` still `Normal`, and Git sync carried it; two such schedules each ran with the value passed (a client estate, 2026-12-15) |
 
 `configuration` fields, by `type`:
 
@@ -258,8 +259,13 @@ portal-written file read so far puts the array beside `configuration`
 instead: a client pipeline's commit and its `getDefinition`, two public
 pipelines' `[]`, and a public Dataflow's list of one item typed
 `"Text"`, outside that enum (all read 2026-10-13). Write it where the
-portal does. No pipeline schedule that passes parameters has been read,
-so a pipeline item's shape is unconfirmed. Learn's job-scheduler page
+portal does. **A direct parameter value goes in `executionData`**
+(the row above), and reached the run (a client estate, 2026-12-15).
+Whether a Variable Library reference as a value, which Learn's
+pipeline-runs page offers (read 2026-12-15), goes there or in this
+array, whose one schema `type` is `VariableReference`, is unread, as is
+what the *Edit schedule* pane writes for its parameter rows.
+Learn's job-scheduler page
 warns that a Variable Library used in the parameters can sync late after
 CI/CD. A Controller binding is no such parameter: it writes
 `enabledVariableReference` and left the entry's `"parameters": []` as

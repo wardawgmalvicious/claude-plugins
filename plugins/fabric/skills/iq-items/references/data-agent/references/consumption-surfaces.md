@@ -11,11 +11,11 @@ Beyond in-product chat (GA), a published data agent can be consumed from several
 - **Python SDK's Responses client — preview.** `FabricOpenAIResponses`,
   in `fabric-data-agent-sdk`, asks the agent through the OpenAI
   Responses API and returns every step it took, so it is the scripted
-  route to an answer's DAX. Learn's own route is the agent's step panel,
-  where its semantic model best practices have the author review the DAX
-  of each response (step 7, read 2026-10-16); this one a script can
-  grade, and `data-agent-eval.py`'s default route does, keeping the
-  rewritten question and the DAX beside each reply
+  route to an answer's DAX. Learn has the author check the executed DAX
+  ([Configure semantic model sources](https://learn.microsoft.com/fabric/data-science/data-agent-semantic-model-sources)
+  § Test before sharing, 2026-12-15); this route a script can grade, and
+  `data-agent-eval.py`'s default route does, keeping the rewritten
+  question and the DAX beside each reply
   ([evaluation.md](evaluation.md)).
 
   ```python

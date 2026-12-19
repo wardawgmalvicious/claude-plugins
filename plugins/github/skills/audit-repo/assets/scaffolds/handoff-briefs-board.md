@@ -23,10 +23,14 @@ uv run --no-project "${HANDOFF_STATUS_PY:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sk
 | `work-effort` | `low`, `medium`, `high`, `xhigh` or `max`, Work effort; required, by `file-issue`'s table, bar a tracking parent |
 | `tracking` | `true` on a tracking parent alone, which no session works whole: it takes neither `work-` key, and sets no field |
 | `platform` | optional list, each lowercase kebab, as `power-bi`: its `platform:*` label, made at filing where the repo lacks it |
+| `board-fields` | a list of `<Field>=<Option>`, as `[Area=Pipelines]`: each sets a single-select field of the board's own when the brief is filed to a board, which no other key sets; an item holding a comma, a colon before a space or a `#` after one goes whole in double quotes, `"Area=Ops, Run"`; required, bar on a tracking parent, for each field the `Board fields every brief carries:` line below names, comma-separated, a name holding a comma in double quotes; `file-issue` checks each against the board before it asks to file |
 
 Each is `key: value` or `key: [a, b]`; YAML misreads a value opening with
 a quote or backtick, or holding a colon before a space or `#` after one,
-so an issue is `62`, never `#62`.
+so an issue is `62`, never `#62`, and only a `board-fields` item is
+quoted.
+
+Board fields every brief carries: none
 
 - **Work a brief in a worktree named after its subject**, never its
   number, its card claimed In flight first, since the board's Status is

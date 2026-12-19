@@ -1,6 +1,6 @@
 ---
 name: report-backlog
-description: "Gives a rundown of the work pending in this repo, grouped by where each item can be done and naming the command that does it. Reads the handoff queue and board (handoff-status.py), worktrees and the live sessions holding them, unpushed and uncommitted work, and the repo's inbox note count. In the repo it is authored in it also reads the skills needing a test (its stale-skill check), claude/ payload copies its deploy line has not yet copied, and when each audit-source-drift source last ran; a repo without them says so in one line. Joins them: a brief named for a stale skill is one test-skill run, a retest under a brief in flight waits, an issue deferred to a source's next audit joins that source's line. Ends with at most three picks. One optional category, board, test, source or mine, narrows the report. Runs none of the commands it names: retests are a lead-sessions test line, and due audits a lead-sessions audit line. On request, checks whether each deferred brief's reopen-when holds."
+description: "Gives a rundown of the work pending in this repo, grouped by where each item can be done and naming the command that does it. Reads the handoff queue, board and failing workflows (handoff-status.py), worktrees and the live sessions holding them, unpushed and uncommitted work, and the repo's inbox note count. In the repo it is authored in it also reads the skills needing a test (its stale-skill check), claude/ payload copies its deploy line has not yet copied, and when each audit-source-drift source last ran; a repo without them says so in one line. Joins them: a brief named for a stale skill is one test-skill run, a retest under a brief in flight waits, an issue deferred to a source's next audit joins that source's line. Ends with at most three picks. One optional category, board, test, source or mine, narrows the report. Runs none of the commands it names: retests are a lead-sessions test line, and due audits a lead-sessions audit line. On request, checks whether each deferred brief's reopen-when holds."
 when_to_use: "Use when asked what is pending, open, left, queued or next in a repo with a handoff queue or board, for a rundown, status or backlog, what to work on, which briefs are ready, which skills need testing, or what is assigned to them or awaits their review. Not to run a brief (lead-sessions), test a skill (test-skill) or drain the inbox (triage-inbox)."
 allowed-tools: Bash(uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/handoff-status.py" *) Bash(git status *) Bash(git log *) Bash(git ls-remote --symref origin HEAD) Bash(git worktree list *) Bash(diff -rq *) Bash(cmp *) Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/placed-elsewhere.sh" *) Bash(git config user.name) Bash(gh api user -q .login) Bash(gh pr list --search "review-requested:@me" --json number,title,url) Read Glob Grep ListAgents
 argument-hint: "[board | test | source | audit | mine]"
@@ -59,7 +59,8 @@ section of § 3.
   argument alone, and the rules it drops with a source: under `test`,
   a retest rule 2 holds still goes under Waiting, never Do now.
 - **Worktrees, the undeployed payload, unpushed and uncommitted work,
-  and the inbox print on a run with no argument alone.** With one, skip
+  failing workflows and the inbox print on a run with no argument
+  alone.** With one, skip
   what only they read: § 1's five `git` lines, `ListAgents` and its
   placements, and the undeployed payload. Under `board`, `test` or
   `mine`, skip the drift precheck too, which only Drift sources read.
@@ -103,6 +104,12 @@ git worktree list --porcelain
   nothing about them. An empty `repos` means no brief or note is open. `repos[0].findings` is real: `lint-briefs` fails the
   next commit on it. `repos[0].off_board` lists each open issue with no
   card, apart from `briefs` and from `findings`, and blocks no commit.
+- **`repos[0].workflows.failing` is each GitHub workflow whose last
+  verdict on the default branch was no pass**, with its `name`,
+  `conclusion`, `date` and `url`. It is no finding, and blocks no commit.
+  `workflows.note` says what went unread: with one, never say that no
+  workflow is failing. A null `workflows` means none was asked about, as
+  in a repo off GitHub: say nothing of it.
 - The stale-skill check exits 1 when its `orphans` is non-empty: a
   stamp whose skill was renamed or deleted, and a finding too.
 - **`<default>` is the default branch**, from the `ref:
@@ -121,7 +128,8 @@ git worktree list --porcelain
 - **Print `repos[0].counts`, never a tally of your own.** It holds
   `briefs`, `groups` (one count per group, zero included), `needs` (the
   `needs something else` briefs by their heading), `in_flight`,
-  `off_board`, `notes`, `findings` and `standalone`, the board issues
+  `off_board`, `failing_workflows`, `notes`, `findings` and
+  `standalone`, the board issues
   `group-issues` would group. A count read off the rows came
   out 48 and 49 against the script's 50 deferred (2026-11-02).
 - **`repos[0].regroup` is the script's cues to regroup**, empty when
@@ -281,6 +289,14 @@ argument hides it, or when § 1 dropped its source:
 1. **Findings**: `repos[0].findings` and the orphan stamps. Fix these
    first, since they block commits.
 2. **Do now**: items no decision and no other surface holds up.
+   - A failing workflow, ahead of the rest: its `name`, `conclusion` and
+     `date`, and `gh run view <id> -R <owner>/<repo>`, each read from its
+     `url`, `https://github.com/<owner>/<repo>/actions/runs/<id>`, since
+     in a fork's checkout `gh` may ask the parent. The same command with
+     `--log-failed` comes second, never first: a `startup_failure` run,
+     or one whose logs have expired, has no log to print. A
+     `workflows.note` prints here too, on a line of
+     its own opening "workflows:", with no command.
    - A ready brief: `lead-sessions` on `<stem>`, or on `#<n>` for a
      board issue, which the user types, since it only runs typed.
    - A pair, or a stale skill on its own: `test-skill` on `<name>`,
@@ -349,7 +365,7 @@ argument hides it, or when § 1 dropped its source:
 
 Close with at most three items to start with, taken in this order:
 
-1. findings
+1. findings, then a failing workflow
 2. Do now items by priority, P1 first, with a retest ranked as P2, an
    untested skill ahead of a retest, and an issue off the board, which
    has no priority, last
@@ -358,8 +374,8 @@ Close with at most three items to start with, taken in this order:
 4. then the oldest `written`
 5. then the order `repos[0].briefs` lists them in, whose last key is
    the issue number, or a brief file's filename; an item outside it
-   keeps the order of its own list: `repos[0].off_board`, the stale
-   rows, `gh pr list`
+   keeps the order of its own list: `repos[0].workflows.failing`,
+   `repos[0].off_board`, the stale rows, `gh pr list`
 
 **A regroup cue is never picked**: it tidies the board, and moves no
 work forward.
@@ -429,6 +445,7 @@ Not in this repo: stale skills, undeployed payload, drift sources.
 Peers in this tree: <name>, ….
 
 **Do now**
+- Workflow <name>, <conclusion> on <date>: `gh run view <id> -R <owner>/<repo>`, then `gh run view <id> -R <owner>/<repo> --log-failed`
 - P1 `<stem>.md` and skill `<stem>`, untested: `<test-skill> <stem>`
 - <n> stale since <sha> <subject> (<name> <verdict>, …): `<test-skill> <name>` each
 - <count> standalone issues: `/github-issues:group-issues`

@@ -289,10 +289,60 @@ context, then "generates a source-native SQL, KQL, or DAX query, runs the
 query against that source, and presents the result" (Learn, checked
 2026-10-06).
 
+## Sharing an ontology across tenants (IQ Sharing, preview)
+
+IQ Sharing can share an ontology with another tenant, and what the
+recipient gets is **read-only**. A producer shares the ontology together
+with the lakehouses it binds. On acceptance Fabric copies the ontology's
+metadata into the consumer's tenant as a consumer ontology, with its
+entities and relationships bound to **Mirrored OneLake** items for the
+shared lakehouses; the data itself is not copied.
+
+- **Lakehouse sources only.** An ontology bound to any other source
+  cannot be shared.
+- **One workspace.** The ontology and every lakehouse it needs sit in the
+  same producer workspace, and all go into the Share. Cross-workspace
+  dependencies are unsupported.
+- **A source added later is not shared.** Adding a data source to the
+  producer ontology does not add it to the Share or grant consumers
+  access: add the item to the existing Share by hand, and the consumer
+  refreshes their Share Subscription.
+- **Read-only for the consumer.** The consumer cannot change the
+  definition; the producer changes it, and the change appears in the
+  consumer ontology by itself.
+- **Agents.** A shared ontology works only with the **ontology agent**
+  and the **operations agent**, "can't currently be used with data
+  agents".
+- **Same region, cross-tenant only.** Producer and consumer workspace
+  capacities must be in one region, and a Share within one tenant is
+  unsupported.
+- **Not in twelve regions.** IQ Sharing "isn't available in capacities"
+  in Austria East, Belgium Central, Denmark East, East US, India West,
+  Korea South, North Europe, Qatar Central, UAE Central, UK South, West
+  Europe and West US: check both capacities' regions against the
+  overview's § Region availability before planning a Share.
+- **The tenant settings, both sides.** The producer's tenant needs
+  **Enable Share Item (preview)** and **External data sharing**; the
+  consumer's needs **Enable Share Subscription Item (preview)**. Both
+  need the two ontology settings of § "Before you start: tenant
+  settings".
+- **The consumer's role.** Accepting takes **Admin**, **Member** or
+  **Contributor** on the destination workspace, signed in as a named
+  recipient; **Viewer** cannot accept, and the URL alone grants nothing.
+
+Sources: [IQ Sharing overview § Ontology considerations and § Region availability](https://learn.microsoft.com/fabric/onelake/iq-share/onelake-share-overview),
+[Create a Share § Prerequisites and § Prepare an ontology](https://learn.microsoft.com/fabric/onelake/iq-share/create-share),
+[Accept a Share § Prerequisites and § Requirements to accept a Share](https://learn.microsoft.com/fabric/onelake/iq-share/accept-share)
+(all read 2026-12-15; the regions, settings and role 2026-12-18).
+
 ## Before you start: tenant settings
 
 Creating the item at all requires the **Users can create ontology
 (preview) items** tenant setting, and a new-experience item also requires
 **Users can create Fabric items**. Failure to create a new ontology is
 *most commonly* one of these and not anything about your data. Data agent
-and operations agent each need their own settings on top.
+and operations agent each need their own settings on top. Accepting a
+Share that holds an ontology needs the same two settings in the
+recipient's tenant, as sharing one needs them for the producer's users,
+beside IQ Sharing's own settings and the region and role rules of
+§ "Sharing an ontology across tenants".

@@ -35,11 +35,12 @@ Each cites the Learn page behind its claims. Past them, Learn, by
 `microsoft_docs_fetch`), or with no
 server, `curl -sL -H 'Accept: text/markdown' <page URL>` (undocumented,
 read 2026-11-07). A live page that contradicts a line here wins: say so,
-act on the page, and route the fix by `capture-learning`, bar a dated
-measured line that names the page it overrules and the call that
-measured it, which a page changed since its date sends back to
-re-measure. An observed claim is cited or marked pending a doc check,
-and stands, marked observed, only where no page covers it.
+act on the page, and route the fix by `capture-learning` where
+installed, else tell the user, bar a dated measured line that names the
+page it overrules and the call that measured it, which a page changed
+since its date sends back to re-measure. An observed claim is cited or
+marked pending a doc check, and stands, marked observed, only where no
+page covers it.
 
 **Not here.** A Fabric Eventhouse or KQL database, which is
 `rti-items`'. Granting a role, and a `401` or `403` past `api.md`'s

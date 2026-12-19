@@ -54,7 +54,11 @@ claim from another machine has no branch here. Name a branch by its
 description, else by its worktree. A landed card stays In flight until
 the push, so one whose `Closes` line `main` holds is out, and a merged
 branch's diff prints nothing. `lead-sessions` leaves out its own
-chain, which its step 2 already orders.
+chain, which its step 2 already orders. **On the pull request route
+`origin/<default>` stands for `<default>` in each `git diff` here**, as
+in [prep.md](prep.md)'s range: `work-issue` levels its worktree to
+`origin/<default>`, so against a local `<default>` behind it, every
+file of the merges between reads as the branch's own.
 
 **Under `work-issue` a match warns, and never blocks**: a shared file
 is no conflict, as two changes to one file often sit apart. It names each

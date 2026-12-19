@@ -136,7 +136,8 @@ user's word, 2026-11-17). A tenant can enforce its own:
   `like`, under an audit or a deny effect (Learn,
   `governance/policy/samples/pattern-logical-operators` and
   `concepts/definition-structure-policy-rule`, read 2026-11-17). It
-  holds a name to its prefix and little more: `like` takes one `*` and
+  holds a name to a prefix, a suffix or a fixed shape, never a regular
+  expression: `like` takes one `*` and
   ignores case, and `match` is case-sensitive, `#` a digit, `?` a
   letter and `.` any character, each one character wide (Learn, the
   policy-rule page § Conditions, read 2026-12-11). Writing one, as a

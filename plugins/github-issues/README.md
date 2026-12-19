@@ -13,6 +13,7 @@ the claim to the branch landed.
 | `order-issues` | `/github-issues:order-issues <n> ...`, typed only | orders every open issue of a set, a parent's sub-issues included, for work: decisions ahead of the work they free, blocked and deferred ones at their place, by native links, dependencies a body states in prose, shared files and links one hop outside the set; names the lanes that can run at once and the `lead-sessions` line for what can run now; runs nothing |
 | `lead-sessions` | `/github-issues:lead-sessions [#<n> ...]`, typed only | stays in the main checkout and lands every branch handed to it; given issues, runs them, their blockers or a parent's sub-issues as one chain, up to four headless `claude -p` workers at once, one launch table's yes first |
 | `group-issues` | `/github-issues:group-issues [<n> ...]`, typed only | groups the board's standalone open issues, or splits a parent's sub-issues, by a shared Reopen-when, then where the work runs, then subject, proposing every move in one table for one yes |
+| `audit-issues` | `/github-issues:audit-issues [<n> ...]`, typed only | sweeps the board for cards that need a move: a parent with every sub-issue closed, a Deferred card whose trigger is past, met, missing or unfireable, a claim no session here holds, a card with no Status or Priority, a `needs:*` label naming the wrong party; proposes every move in one table for one yes, then makes each with its comment first, re-reading the card right before its write |
 
 To install it:
 

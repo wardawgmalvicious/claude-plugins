@@ -49,12 +49,12 @@ gh api user -q .login
 
 **Each script takes `<login>` as `--login`**, mints its token, and
 stops unless `gh` then acts as it. No block pins `GH_TOKEN`: each Bash
-call is a fresh shell, so an export in step 1 reached no later step, and
-a worktree session's guard refuses the export outright, "too complex to
-verify", with the login spelled out too (2.1.317, 2026-11-03). **Every
+call is a fresh shell, so an export in step 1 reached no later step
+(2026-11-03). **Every
 `gh` call outside the scripts runs as the login printed here**, not
 `<login>`: step 2's reads and its template's `gh project copy` and
-`mark-template`, and step 4's reads and view mutations. Where the two
+`mark-template`, step 4's reads and view mutations, and step 5's
+`gh project field-list`. Where the two
 differ, run them from a checkout whose `user.name` is `<login>`, such as
 the repo's own.
 
@@ -96,7 +96,8 @@ name it and offer another title.
 
 - **Found**: the board is a copy. Its workflows come across as the
   template has them, so a template with one off yields a board with it
-  off; step 4's report says which.
+  off; step 4's report says which. The template's issue status sync
+  comes across too, which no report reads, so step 6 has the look.
 - **None**: the board is built from nothing, and step 6 lists every
   workflow to set by hand. Once they are set, offer to copy the board as
   the template, by `gh project copy` with that title, so the next board
@@ -186,8 +187,7 @@ none, bar `View 1` on a board it built and a copy's column list when it
 adds fields. The calls are the mutations the script sends, by a view's
 `id` from these reads and a field's from
 `gh project field-list <n> --owner <owner> --format json` (all read on
-project 2, 2026-11-03), two commands, as a worktree's guard refused the
-nested form:
+project 2, 2026-11-03), two commands:
 
 ```bash
 gh project view <n> --owner <owner> --format json --jq .id   # <project-id>
@@ -252,11 +252,44 @@ exists and reads `0` is never overwritten**, the copy above printing
 written in other words reads as none, and offer the bullet alone as a
 diff. Either way, say step 2's caveats that apply, such as a repo with
 no `.pre-commit-config.yaml`, which step 7 leaves to `audit-repo`, and
-commit the rule by `commit-changes`. Where `<default>` takes the rule
+commit what the rule took, if anything, by `commit-changes` once its
+board fields line, below, is settled. Where `<default>` takes the rule
 only by pull request, the board cannot be worked until that branch
 merges, since the preflight reads the rule on `<default>`: offer
 `land-branch`. Copied so, after reading both,
 the grep read `1` (observed 2026-12-04, 2.1.337).
+
+**Then fill the rule's `Board fields every brief carries:` line**,
+which the board template copies as `none`: `file-issue` files no draft
+that leaves out a field it names, and nothing else asks for one. Where
+no rule exists, copied above or there before this run, skip this. List
+the board's own single-select fields, those beyond the contract's, a
+name to a line, and read the line's paragraph, which a rule written
+before it lacks:
+
+```bash
+gh project field-list <n> --owner <owner> --format json -L 100 --jq '.fields[] | select((.options // []) != [] and (.name | IN("Status", "Priority", "Work model", "Work effort") | not)) | .name'
+grep -n -A 3 '^Board fields every brief carries:' <repo-root>/.claude/rules/handoff-briefs.md
+```
+
+Ask by `AskUserQuestion` which of the fields the line does not yet name
+every brief must carry, multi-select, two to four to a question, as a
+question takes 2 to 4 options, a lone field asked yes or no. **No field
+to offer, or none picked, leaves the rule as it is.** Add the picks to
+the line by name, comma-separated, after the names already there or in
+place of `none`, **a name holding a comma whole in double quotes**,
+`"Cost, centre"`, a `"` or `\` inside it written `\"` or `\\`, or it
+reads back as two fields. The line may wrap: `brief-bodies.py` reads
+its paragraph to the next blank line. A rule lacking the line takes it
+after its key table, a blank line either side, since a line set
+against a table renders as its last row, as a diff, on its own yes,
+with the template's `board-fields` row where it has none, the same row
+in both of `audit-repo`'s rule templates. **The edit is committed with
+the rule** where the
+landing offer above changed it, else on its own by `commit-changes`,
+and by `land-branch` where `<default>` takes the rule only by pull
+request. Step 5's check holds each name on the line to the board, and
+names each brief file that leaves one out.
 
 ## 5. File the briefs, optionally
 
@@ -265,7 +298,8 @@ issue cannot be unfiled**, so the bodies are written and checked first,
 filed after a yes:
 
 ```bash
-uv run --no-project python "${CLAUDE_SKILL_DIR}/scripts/brief-bodies.py" <repo-root> <scratchpad>/briefs --blob https://github.com/<owner>/<repo>/blob/<default-branch>/ --allow-no-denylist
+gh project field-list <number> --owner <owner> --format json -L 100 > "<scratchpad>/fields.json"
+uv run --no-project python "${CLAUDE_SKILL_DIR}/scripts/brief-bodies.py" <repo-root> <scratchpad>/briefs --blob https://github.com/<owner>/<repo>/blob/<default-branch>/ --allow-no-denylist --fields "<scratchpad>/fields.json" --rule <repo-root>/.claude/rules/handoff-briefs.md
 ```
 
 It writes one body per brief, opening with a line that names the file,
@@ -277,19 +311,36 @@ so, as identity-guard passes that repo. Exit 1 is a hit: report the file names a
 nothing until the user has changed the brief. It is also exit 1, named
 on stderr before any count, when a brief's `work-model` or
 `work-effort` is outside the board's options, a `platform` value is not
-lowercase kebab, its `parent` is not a bare
+lowercase kebab, a `board-fields` item is not `<Field>=<Option>`,
+names a contract field or names a field twice, its `parent` is not a bare
 issue number, or a `blocked-by` item names neither an issue number nor a
-brief beside it or in the manifest. **With no identity denylist, or
+brief beside it or in the manifest. **`--fields` and `--rule` hold
+every board field to the board first**: exit 1 too where an item names
+a field or an option the list lacks, its line giving what the board
+offers, or where the rule's `Board fields every brief carries:` line
+names a field the board cannot take; the user fixes the brief or the
+rule on `<default>`, or the board, and this step runs again. **Each
+`blank:` line names a brief file that leaves out a field the rule
+requires**, at any exit: the file stands as pushed, so its card is
+filed without the field, the user's to set in the board's view, unless
+the file gains it first. **Exit 2 naming `--fields` means the list is
+not the board's**: one `lists <n> of the board's <m> fields` is fetched
+again with `-L 100`, and one that `cannot be read as JSON` is the empty
+file a failed `gh` read leaves, as one acting as an account that cannot
+see the board does. Read `gh`'s own error and step 1's login, and run
+the read as step 1 says, before fetching again. **With no identity
+denylist, or
 none holding a term, `--allow-no-denylist` counts nothing and exits 0**
 on a `denylist:` line saying so: put that line in the question that
 asks to file, since the user's yes then files unchecked. Without the
 flag it exits 2, which `file-issue`, running the same script, keeps for
 a public repo alone.
 
-On exit 0, give the count and each `phrase label:` line, and ask once,
-so the yes covers those labels: `file-issues.sh` makes a `needs:<value>`
-or `platform:<value>` label of any value the repo lacks, with no prompt,
-and step 3 made only `needs:user`.
+On exit 0, give the count, each `phrase label:` line and each `blank:`
+line, and ask once, so the yes covers those labels and each card filed
+without a field the rule requires: `file-issues.sh` makes a
+`needs:<value>` or `platform:<value>` label of any value the repo
+lacks, with no prompt, and step 3 made only `needs:user`.
 On a yes:
 
 ```bash
@@ -306,8 +357,12 @@ no longer counts, and reruns. A brief whose one issue is closed prints
 `closed:` and exits 1 too, its card untouched: the user reopens the
 issue, or renames a brief that took a landed one's name. It sets each
 card's Status, Priority,
-Reopen-when, Work model and Work effort from the brief; a card already on
-the board keeps any of the last four it holds, so a rerun undoes no
+Reopen-when, Work model and Work effort from the brief, and each field
+of the board's own its `board-fields` names, stopping with nothing filed
+on one the board cannot take (`references/board-contract.md`
+§ "Fields"), which only a board changed since the check above leaves:
+this step runs again from its start; a card already on
+the board keeps each value it holds bar its Status, so a rerun undoes no
 `update-issue` move. A template's
 Item added to project sets Open on every new card,
 and whether that lands after the script's own write is untested, so the
@@ -333,7 +388,8 @@ No API does these: a project's workflows (2026-10-27), the tab order,
 restoring a template's column order, which no read returns
 (2026-11-01), and a base role (2026-10-30).
 **With Claude in Chrome connected,
-offer to make each but the last**, one yes at a time, by `audit-repo`'s
+offer to make each but the issue status sync and the last**, one yes at a
+time, by `audit-repo`'s
 [references/browser-steps.md](../audit-repo/references/browser-steps.md),
 which checks the browser's login first. Otherwise hand them over, a
 workflow as a link to the project's workflows page, then the workflow in
@@ -351,6 +407,12 @@ saving (browser-steps.md):
   Auto-archive items with `is:issue is:closed updated:<@today-14d`, each
   with its Pull request box cleared, and off each one step 4 names to
   turn off, Pull request merged among them on a new project.
+- **Sync with issue status off**, on a copy or a board already there:
+  on the same workflows page, under "Statuses", **Sync with issue
+  status**, its toggle off. No run reports it
+  (references/board-contract.md § Workflows), and browser-steps.md has no
+  row for it, so hand it over. Where a copy reads on, the template takes
+  the same step, or each later copy reads on too.
 - **The default tab**, which is the leftmost view, moved by dragging.
 - **A copy's column order**, where its todo names it: drag back each
   header the template placed otherwise, then save the view. No API
@@ -362,9 +424,9 @@ saving (browser-steps.md):
   it.
 
 Afterwards, rerun `provision-board.sh` with the same arguments: the
-`todo:` lines it no longer prints are done, bar the tab order, which it
-never reads, a copy's column order, which only a run that copies and
-adds fields prints,
+`todo:` lines it no longer prints are done, bar the tab order and the
+issue status sync, which it never reads, a copy's column order, which
+only a run that copies and adds fields prints,
 and auto-add's, which turns to `auto-add: on;` once the
 workflow is on, still asking for a look, since only the browser reads
 its repo and filter (browser-steps.md).

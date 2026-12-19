@@ -29,9 +29,13 @@ fails a commit on a bad value, a brief with no frontmatter, or a
 | `work-model` | `haiku`, `sonnet`, `opus` or `fable`; required in a new brief, by `file-issue`'s table |
 | `work-effort` | `low`, `medium`, `high`, `xhigh` or `max`; required in a new brief, by `file-issue`'s table |
 | `platform` | optional list, each lowercase kebab, as `power-bi`: its `platform:*` label, made at filing where the repo lacks it |
+| `board-fields` | a list of `<Field>=<Option>`, as `[Area=Pipelines]`: each sets a single-select field of the board's own when the brief is filed to a board, which no other key sets; an item holding a comma, a colon before a space or a `#` after one goes whole in double quotes, `"Area=Ops, Run"`; required, bar on a tracking parent, for each field the `Board fields every brief carries:` line below names, comma-separated, a name holding a comma in double quotes; `file-issue` checks each against the board before it asks to file |
 
 Each is `key: value` or `key: [a, b]`; YAML misreads a value opening with
-a quote or backtick, or holding a colon before a space or `#` after one.
+a quote or backtick, or holding a colon before a space or `#` after one,
+so only a `board-fields` item is quoted.
+
+Board fields every brief carries: none
 
 - **Work a brief in a worktree named after it**, its filename less
   `.md`, which the queue view marks in flight while that worktree

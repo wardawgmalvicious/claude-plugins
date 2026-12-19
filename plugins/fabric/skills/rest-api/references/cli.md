@@ -51,7 +51,7 @@ Names with spaces or apostrophes work inside double quotes with no escaping: `"C
 | `fab exists <path>` | Returns `* true` / `* false` |
 | `fab get <path> [-v] [-q <jmespath>] [-o <file>] [-f]` | Item details. Without `-q` it lists the queryable property paths, not their values (`-v` too); `-q .` prints everything, definition parts decoded. On an item, pass `-f` |
 | `fab desc .<ItemType>` | List commands supported by an item type |
-| `fab find "<text>" [-P type=[...]] [-l]` | OneLake-catalog search across all workspaces by display name / description / workspace name (**v1.6+**). `-P` uses `key=value` / `key!=value` with `[a,b]` bracket syntax (distinct from the JSON-array form `fab deploy` uses) |
+| `fab find "<text>" [-P type=[...]] [-l]` | OneLake-catalog search across all workspaces by display name / description / workspace name (**v1.6+**). The API behind it also returns table entries, matched on column names and descriptions too (Catalog Search reference, read 2026-12-15); `fab`'s `find` docs say nothing of tables, and their `-P type=` names include no `Table` (fabric-cli `docs/commands/find.md`, read 2026-12-15). `-P` uses `key=value` / `key!=value` with `[a,b]` bracket syntax (distinct from the JSON-array form `fab deploy` uses) |
 | `fab open <path>` | Open the workspace or item in the browser |
 
 ### Item CRUD

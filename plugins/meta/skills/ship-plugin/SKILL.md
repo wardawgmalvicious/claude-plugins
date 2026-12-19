@@ -22,8 +22,7 @@ the install and the plugin's own skills without the user's real config.
 It does not teach plugin layout or components: the Claude Code docs'
 `plugins/components` page and `claude plugin validate` own those. A mod,
 a pane or a hook module that changes Claude Code's own interface, is
-`plugin-authoring`'s. Submitting to Anthropic's directory is out of
-scope.
+`plugin-authoring`'s. Submitting to Anthropic's directory is not covered.
 
 Every claim below was read in the Claude Code and claude.com docs on
 2026-10-22 against Claude Code 2.1.308, unless it says otherwise.
@@ -99,6 +98,10 @@ v2.1.324 cannot load a marketplace pinned so. A reserved name such as
 `claude-plugins-official` refuses a SHA, and a plugin entry with its own
 remote source still updates: pin that entry too, by its `sha`
 (plugins/marketplace-reference, read 2026-11-14).
+
+**Write a relative `source` as `./<path from root>`, despite `pluginRoot`**,
+or org sync rejects it and Claude Desktop on 3P, any provider, won't load
+it (`references/surfaces-and-org-sync.md`, read 2026-12-16).
 
 ## 2. Ship what runs
 
@@ -372,9 +375,7 @@ The sync is stricter than `marketplace add`, and two of its steps cannot
 be undone. Check with the user, before they open **Sync from GitHub**:
 
 - **The repository is private or internal** on github.com and gitlab.com.
-- **Each plugin source is `github`, `url`, `git-subdir`, or a path from
-  `./`.** A bare name under `metadata.pluginRoot` is rejected as an
-  unsupported source: write `./plugins/<name>`.
+- **Sources are `github`, `url`, `git-subdir` or `./` paths** (step 1).
 - **A private source sits in the marketplace repository** where a
   personal GitHub account owns it and the marketplace is added on or
   after 2026-12-10: a separate private repository under that account is
@@ -399,8 +400,7 @@ be undone. Check with the user, before they open **Sync from GitHub**:
   a Team plan, 2026-10-22 and 2026-11-02; no claude.com page covers it,
   `org-sync` and `admin` read in full on 2026-12-05; Enterprise, and a
   **Marketplaces** page, are unseen). Name the repository with the label in
-  mind; whether renaming it later relabels the marketplace, or breaks
-  the sync, is untested.
+  mind; whether a later rename relabels it, or breaks the sync, is untested.
 
 After it syncs:
 
@@ -477,7 +477,8 @@ skills change what Claude does. `claude plugin eval`, Claude Code
 - **No real MCP server starts** unless asked. A tool answers from
   `evals/mocks/<server>/<tool>.md`, and a tool without one is not
   available; `--allow-real-servers` runs the real process, as the user,
-  outside the run's sandbox.
+  outside the run's sandbox. **Mocked cases fail where `managed-mcp.json`
+  is deployed**: use another machine (plugin-evals, read 2026-12-15).
 - **The report stays local when Claude starts the run**; from the user's
   own shell, signed in to a claude.ai plan with artifacts, it publishes
   as a private artifact unless `--no-publish`. Never add
@@ -487,8 +488,7 @@ skills change what Claude does. `claude plugin eval`, Claude Code
 - **A case granted Bash or PowerShell fails on native Windows**, which
   has no sandbox backend: each run is refused and scores 0, so run those
   suites under WSL2. A managed machine's `sandbox` setting can refuse
-  them too (plugin-evals, read 2026-11-21); the reference says where
-  the full error is.
+  them too (plugin-evals, read 2026-11-21); the reference has the error.
 - **Gitignore each suite's `results/`**: the reference has the patterns.
 
 The case format, graders, mocks and options are in

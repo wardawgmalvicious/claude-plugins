@@ -47,7 +47,20 @@ covers it.
 **Not here.** Any write: Paycor documents POST, PUT, PATCH and DELETE
 operations, and nobody behind this skill has run one. Event
 subscriptions and their validation, the Reporting and Data Import
-application types, and the punch data streams. Paycor's sandbox, which
+application types, and the punch data streams. For a sync, per the
+Guides' Event Triggers, a leaver arrives as `Employee.Modified`, fired
+by listed fields, `EmploymentDateData.TerminationDate` and
+`StatusData.Status` among them; `Employee.Transferred` names a source
+and a destination employee ID; `Employee.Deleted` fires on a delete.
+Activation's counterpart, `Employee.Deactivation`, reads as the
+application's connection: "disconnected from the application. Stop processing
+data for this employee and treat any prior access as revoked" (Guides,
+read 2026-12-15). Paycor's LMS: none of the 259
+operations in the v1 and v2 documents reaches it, the `certifications`
+routes being HR records (API reference, read 2026-12-15), so a sync
+with it goes through the LMS's own API: Litmos's, as of Paycor's 2017
+announcement (reported: Paycor's press release, 2017-10-04).
+Paycor's sandbox, which
 nobody behind this skill has used. One company's legal entity IDs, scope
 names, secret names and wrapper, which belong in that repo's guidance;
 it points here for the mechanics.
@@ -246,12 +259,33 @@ or `?` cannot reshape the request.
 XML (Guides § API Overview, read 2026-12-04).
 
 **`include` asks for more data, and more Data Access.** A list returns
-a small core, and `include` adds parts by name. On the employee list
-each part names the Data Access it requires, `Status` needing "View
-Legal Entity Employees Status", so `include=All` asks for every one
-(API reference, read 2026-12-04).
+a small core, and `include` adds parts by name. The legal entity
+employee list, v1 and v2, takes `All`, `EmploymentDates`, `Status`,
+`Position` and `WorkLocation`; `All` asks for the other four's Data
+Access, each "View Legal Entity Employees" and the part's name, spaced:
+"… Employment Dates", "… Work Location" (API reference, read 2026-12-15).
 What a scope lacking one of them gets back was not checked: name the
 parts the scope holds rather than `All`.
+
+**Where a manager, a title, a department and custom fields come from.**
+`Position` adds `positionData`: `jobTitle`, `jobCode`, `payGroupId`,
+`effectiveEndDate`, which is empty for active employees, and a
+`manager` holding an `id`, an `employeeNumber` and an `employee` link,
+whose `id` and `url` name the manager's own employee record, the place
+for a name or an email; what `manager.id` itself is, is not stated. v1's
+`positionData.effectiveStartDate` "will always return null at this
+time", and v2 drops it, adding `departmentEffectiveDate`, when the
+current department took effect. Every record carries `department`, a
+link to the employee's department with no include part; the tree, each
+node's `id`, `code`, `description`, `parentId` and `level`, is
+`v1/legalentities/{legalEntityId}/departments` (View Legal Entity
+Departments Information), a level-2 node having no `parentId` but its
+payroll's `payrollId`. Job titles list per legal entity or per tenant,
+and custom field values per employee,
+`v1/employees/{employeeId}/customfields` (View Employee Custom Fields);
+a whole legal entity's are a POST taking a JSON body, which this
+skill's paging and retry rules do not cover (API reference, read
+2026-12-15).
 
 ## 3. A saved scope is not a live one
 
