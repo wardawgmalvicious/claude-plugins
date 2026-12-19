@@ -1,0 +1,12 @@
+{
+  "name": "azure-web",
+  "description": "Hosting on Azure's Microsoft.Web provider: a Linux web app on an App Service plan from Bicep, with its deploy baseline, a second instance, a health check and its alert, a custom domain's managed certificate, Key Vault references and the quota error; and HTTP functions on a Flex Consumption plan on Node.js, with the 230-second answer limit, concurrency, streams, root routes, the zip and its deploy.",
+  "author": {
+    "name": "wardawgmalvicious",
+    "url": "https://github.com/wardawgmalvicious"
+  },
+  "homepage": "https://github.com/wardawgmalvicious/claude-plugins",
+  "repository": "https://github.com/wardawgmalvicious/claude-plugins",
+  "license": "MIT",
+  "keywords": ["claude-code", "azure", "app-service", "azure-functions", "flex-consumption", "bicep"]
+}

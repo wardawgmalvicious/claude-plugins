@@ -96,6 +96,10 @@ connectors*, read 2026-12-05):
 - **DCR registers a client on every fresh connection** (same page), so
   registrations need an expiry: one client's server drops a client
   unused for 30 days (observed 2026-11-13, SDK 1.32.1).
+- **Behind Entra there is no DCR to fall back to**, and the discovery
+  document of its default `/v2.0` issuer advertises no CIMD either, so
+  the connector needs a client registered in the tenant, or the server
+  advertises Entra's versioned CIMD identifier: § 9.
 - **Admit only Claude's redirects.** Hosted apps: exactly
   `https://claude.ai/api/mcp/auth_callback`. Claude Code: a loopback
   redirect on any port, `http://localhost/callback` and
@@ -183,9 +187,12 @@ connectors*, read 2026-12-05):
   spec asks of a public client.
 - **Claude Code, refused a stored token, refreshes, reconnects and
   retries once**, flagging the server in `/mcp` only if that fails; with
-  no refresh token it connects once without a token, and a refused
-  refresh token raises a notice pointing at `/mcp` (code.claude.com,
-  *MCP*, read 2026-11-21).
+  no refresh token it connects once without a token, and if that is
+  refused `/mcp` shows the server needs authentication; to sign in
+  again, run `/mcp`, select the server, and sign in from its menu. A
+  connector a cloud session delivers is reconnected at
+  claude.ai/customize/connectors instead
+  (code.claude.com, *MCP*, read 2026-12-15).
 - **The store is shared**, since any instance serves any request:
   registrations, pending authorizations (10 minutes), codes (1 minute,
   single use) and connections, each with an expiry, in table storage
@@ -240,6 +247,14 @@ Sources: SDK docs, *Authorization* (`main`), and the `v1.x` router's
 doc comment, which says to use `mcpAuthMetadataRouter` "if your MCP
 server is only a resource server" and that `mcpAuthRouter` "MUST be
 installed at the application root" (read 2026-11-16).
+
+**Rust's `rmcp` fills no row**: its `auth`, `auth-client-credentials-jwt`
+and `auth-enterprise-managed` features build a client, `AuthClient` and
+`AuthorizationManager` over `oauth2` and `reqwest`, and its Streamable
+HTTP server reads no `Authorization` header (rmcp 3.15.0 source,
+`src/transport.rs` and `src/transport/streamable_http_server/`, read
+2026-12-15). The bearer gate, § 1's 401 and the metadata routes are the
+server's own middleware in front of the SDK's service.
 
 ## 8. Step-up: a missing scope is a 403
 
@@ -301,3 +316,106 @@ connector*, read 2026-11-21). The page's steps, cited, not run here:
    and on v1.0 tokens the MCP URL as well (same page).
 5. **With the client and the API registered apart**, the client holds an
    admin-consented permission for the API's scope (same page).
+
+**The server's own side is Microsoft's guide for this case**, which
+supports v2.0 access tokens only (Learn, *Secure a Model Context
+Protocol server with Microsoft Entra ID*, read 2026-12-15). No live
+sign-in was run here for any line below:
+
+- **Set `api.requestedAccessTokenVersion` to `2` on the API's
+  registration, on a verified domain too**: null, the default, means
+  v1.0, whichever endpoint the client uses (Learn, *Understand the app
+  manifest*, read 2026-12-16), and a v1.0 token fails the issuer and
+  client checks below. Step 2 above says what that changes for the API's
+  other callers.
+- **Advertise the scope fully qualified, and expect it short**: the
+  metadata's `scopes_supported` and the 401's `scope` carry the
+  Application ID URI and the scope's name,
+  `https://mcp.contoso.com/mcp/mcp.access`, while the token's `scp`
+  holds `mcp.access` (same page). A server matching `scp` against the
+  advertised string refuses every token.
+- **Name the tenant by its ID in `authorization_servers`, never its
+  domain**: Entra's discovery document for `<name>.onmicrosoft.com`
+  gives the ID form as its `issuer`, for the `/v2.0` and the versioned
+  identifier alike (observed 2026-12-15 by `curl`, on one tenant), and
+  a client "MUST NOT use the metadata" whose `issuer` differs from
+  the identifier it built the URL from (MCP, *Authorization Server
+  Discovery*, 2026-07-28, read 2026-12-15). So a domain-form entry fails
+  every spec client at discovery, while the server's own validation,
+  which takes the issuer from the `/v2.0` document it fetched, still
+  passes; on the versioned route, the CIMD bullet below says which
+  issuer tokens carry.
+- **Entra has no Dynamic Client Registration**: it "doesn't publish an
+  RFC 7591 registration endpoint" (Learn, *Configure dynamic client
+  registration*, read 2026-12-15), and its `/v2.0` document advertises
+  no CIMD either (observed 2026-12-15 by `curl`). So behind that issuer
+  the connector takes a client registered in the tenant: its client ID
+  in the custom connector's dialog, with a secret only for a
+  confidential client (claude.com, *Authentication for connectors*, read
+  2026-12-15), and `--client-id` for Claude Code (code.claude.com,
+  *MCP*, read 2026-12-15). A redirect URI under Web makes the
+  registration confidential, refused without its secret as
+  `AADSTS7000218`, and one under Mobile and desktop applications makes
+  it public (Learn, *Error AADSTS7000218 when a confidential client
+  application authenticates to Microsoft Entra ID*, read 2026-12-15).
+  That `/v2.0` document also omits `code_challenge_methods_supported`,
+  which § 3 has a spec client refuse, where the versioned one below
+  lists `["plain","S256"]` (observed 2026-12-15 by `curl`). The
+  TypeScript SDK's client proceeds without the field and refuses only a
+  list lacking S256 (SDK `client/auth.ts`, `v1.x` and `main`, read
+  2026-12-15). Claude Code 2.1.348's binary holds the SDK's refusal,
+  `Incompatible auth server: does not support code challenge method`,
+  but not readably its condition, and no page says what either Claude
+  does, so test a sign-in from each before settling on `/v2.0`.
+- **Or advertise the versioned identifier, for CIMD in public preview**:
+  `https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08`, since
+  the `/v2.0` one "doesn't select the versioned CIMD endpoints" (the
+  guide). Microsoft lists Claude and Claude Code as tested CIMD clients,
+  yet says to prefer a registered client where one is possible, and its
+  preview processes no keys in a metadata document, so § 2's
+  `/confidential_client` route has nothing to authenticate with (Learn,
+  *Client ID Metadata Documents in Microsoft Entra ID*, read
+  2026-12-15). One tenant's ID-form document there listed both values
+  § 2 names in 8 fetches of 8, but `organizations`' listed `"none"` in
+  only 3 of 8 (observed 2026-12-15 by `curl`, the same minute): fetched
+  without it, § 2 has hosted Claude skip CIMD, and with no DCR the
+  sign-in fails unless the connector holds a registered client ID.
+  By default a user can grant a CIMD client only basic scopes, such as
+  `openid` and `User.Read`, so an administrator approves the server's
+  scope, or adds each Claude CIMD URL as an agent identity and grants it
+  the scope before anyone connects (Learn, *Manage CIMD clients in
+  Microsoft Entra ID*, read 2026-12-15). Microsoft's table gives two,
+  `https://claude.ai/oauth/mcp-oauth-client-metadata` for Claude and
+  `https://claude.ai/oauth/claude-code-client-metadata` for Claude Code
+  (*Client ID Metadata Documents*), each its own app ID. A token's
+  `iss` keeps the `/v2.0` form, while this document's own `issuer` ends
+  `/oauth21/2026-08` (observed 2026-12-15 by `curl`), so set the issuer
+  the server expects to the `/v2.0` one: "Don't equate the versioned
+  discovery identifier with the token's tenant-specific `/v2.0` issuer"
+  (Learn, *Configure a client to use a Client ID Metadata Document*,
+  read 2026-12-16).
+- **Expect a v2.0 token's claims, and check each**: `iss` is
+  `https://login.microsoftonline.com/<tenant-id>/v2.0`, `aud` the API's
+  client-ID GUID and `scp` the short scope; validate signature, issuer,
+  audience, lifetime, tenant, client and permissions with a supported
+  library (the guide). Its checklist adds `tid` as a tenant the server
+  allows (Learn, *Secure a web API with Microsoft Entra ID*, read
+  2026-12-15).
+- **Require the delegated scope**: `scp` is "Only included for user
+  tokens" (Learn, *Access token claims reference*, read 2026-12-15), and
+  a daemon's app-only token comes without it (Learn, *Secure
+  applications and APIs by validating claims*, § "Validate the actor",
+  read 2026-12-15). So a server checking signature, issuer and audience
+  alone admits an app-only token: answer a token lacking the scope 403,
+  with § 8's `insufficient_scope`, and admit an app role in `roles` only
+  on purpose, as the guide's policy does.
+- **Check the client, `azp` on v2.0 tokens, against the clients the
+  server admits**: the guide names the client among its checks, its
+  checklist asks that "The authorized-party claim identifies an allowed
+  client or blueprint where the API restricts callers" (*Secure a web
+  API*), and `azp` "may be used in authorization decisions" (*Access
+  token claims reference*). The allowlist holds each registered client's
+  Application (client) ID and each CIMD client's app ID, which Entra
+  derives from its CIMD URL and shows in sign-in logs (*Manage CIMD
+  clients*), so Claude and Claude Code take two entries; ask the
+  tenant's administrators which route they chose before filling it.

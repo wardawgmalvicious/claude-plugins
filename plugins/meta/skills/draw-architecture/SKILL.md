@@ -54,6 +54,7 @@ git ls-files --cached --others -- ARCHITECTURE.md docs/ARCHITECTURE.md
 - **No such file: draw**, steps 2 to 7.
 - **A file exists: audit**, step 8. Never draw over it: a redraw costs a
   full read of the repo and overwrites reasoning someone wrote by hand.
+  Asked only to cut its diagram down, make step 8's cut, with no audit.
 - **The user names another file**: that file, by the same test.
 
 ## 2. Find the halves and what crosses
@@ -144,7 +145,11 @@ uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/render-diagrams.py" <scratchpad
 Run it alone, as written, since the pre-approval matches this command
 text and a compound loses it. It runs `mmdc` over the file, which
 writes one PNG per fence, and prints a line per PNG: its number, its
-size in pixels at scale 1, `ok` or what it is over, and its path.
+size in pixels at scale 1 on `mmdc`'s page, its natural size, `ok` or
+what it is over, and its path. That page is 784 pixels across, and
+`mmdc` shrinks a wider diagram to it, labels and all, so only the
+natural width shows one too wide to read
+(observed 2026-12-17, mermaid-cli 12.2.0).
 
 | Exit | Means | Then |
 | --- | --- | --- |
@@ -156,18 +161,27 @@ size in pixels at scale 1, `ok` or what it is over, and its path.
 
 **Look for**, in each image: a label cut off or laid over another; an
 arrow that cannot be followed from end to end; a part drawn far from
-what it talks to; `TALL` or `WIDE`, which is a diagram over 1,200
-pixels high or 1,600 across, this skill's own limits. In a draw, redraw
-and render again until it reads at one screen.
+what it talks to; `TALL`, over 1,200 pixels high on the page, or
+`WIDE`, over 2,000 across in its natural size, where a 16-pixel label
+draws at about 6 on the page. Both limits are this skill's own, and a
+report of any size gives both, the one on the page and the natural one.
+In a draw, redraw and render again until it reads at one screen, bar
+`WIDE`, and bar a `TALL` with no cut below left.
 
-**On `TALL` in a draw, cut in this order**; in an audit it is a finding
-for step 8's table, cut on the yes only in a file this skill wrote,
-since the cuts assume its diagram. Drop each edge that crosses nothing:
-in a one-runtime repo, a call between two of the process's own
-parts, bar one a bold claim needs. Move what the host hands the
-process, such as its settings or a health probe, into the subgraph's
-title and the prose: drawn as edges, they pulled their node above its
-subgraph. Then
+**`WIDE` is only reported, in a draw as in an audit**: say the user can
+ask for the cut by name (step 8). A cut for one limit can break the
+other, since a wider label wrap widens the diagram and a narrower
+diagram draws taller on the page: a `WIDE` the wrap causes is reported
+too, and the wrap kept, saying the cut would remove the wrap and bring
+back the `TALL` it cleared.
+
+**On `TALL` in a draw, cut in this order**; an audit only reports it,
+unless the user asks for the cut by name (step 8). Drop each edge that
+crosses nothing: in a one-runtime repo, a call between two of the
+process's own parts, bar one a bold claim needs. Move what the host
+hands the process, such as its settings or a health probe, into the
+subgraph's title and the prose: drawn as edges, they pulled their node
+above its subgraph. Then, unless the render before it says `WIDE`,
 widen the label wrap with frontmatter in the fence, Mermaid's
 `flowchart.wrappingWidth` (Mermaid's config schema, read 2026-12-11),
 unchecked on GitHub, where 260 turned four-line labels into two
@@ -184,6 +198,10 @@ flowchart TD
 
 A one-runtime server's first render, 15 nodes and 19 edges, drew 784 by
 1,345; cut so, 11 and 13 drew 784 by 775 (observed 2026-12-11).
+
+**Still `TALL` with no cut left, stop cutting**: keep the diagram,
+dropping no edge that crosses something, and report both sizes, saying
+none of these cuts is left.
 
 **With no `mmdc`, exit 3, the diagram is unrendered: say so, and never
 report it as checked.** The install is the user's, once:
@@ -282,20 +300,40 @@ whole, then:
    unreadable part or a parse error is a finding, not step 5's cue to
    fix it, and a file with no fence has nothing to render.
 4. **List the findings in one table**: where in the file, what it says,
-   what the code shows with its file and line, and the fix. Ask once,
-   by `AskUserQuestion`, whether to make them.
+   what the code shows with its file and line, and the fix, which for
+   `TALL` or `WIDE` is "report only". Ask once, by `AskUserQuestion`,
+   whether to make the others; with no other, ask nothing.
 5. **On a yes, make each with Edit**, changing only the lines a finding
-   names, and render again by step 5 where a fence changed. A `TALL`,
-   `WIDE` or unreadable part that only this render shows is reported,
-   not cut.
+   names, and render again by step 5 where a fence changed. An
+   unreadable part that only this render shows is reported, not fixed.
 6. **With no finding, change nothing**, and say the file matched the
    code at the commit read.
 
-**A file this skill did not write has no sources section.** Work out
-what its diagram shows by step 2, audit against that, and offer the
-section as one more finding. Leave its length and its other sections
-alone, reporting a `TALL` or `WIDE` render and never cutting it, and
-name in the report only what was not checked. A file with
+**An audit never cuts a `TALL` or `WIDE` diagram, whoever drew it**, and
+a yes to its other fixes is no yes to that. The cuts drop edges their
+author may have wanted, and no file shows reliably who drew it: an
+earlier audit may have added its sources section. Give the size, and say
+the user can ask for the cut.
+
+**A cut the user asks for by name is a job of its own, in any file**,
+and the ask is its yes: "it's too tall, cut it down" in the prompt, or
+"cut it" after a report. "Redraw it", with no word of the size, is an
+audit. Run no audit for a cut:
+
+1. Render the file where it is, by step 5's command. Where a fence does
+   not parse, report that and stop.
+2. With Edit, make those of step 5's cuts that fit the diagram, keeping
+   the file's paragraphs and every edge they name. Where the width is
+   the complaint, or the render says `WIDE`, leave out the label wrap,
+   and remove one already there: it widens a diagram whose labels wrap
+   (observed 2026-12-17, mermaid-cli 12.2.0).
+3. Render again and report the size before and after, still too big or
+   not, and that the rest of the file was not checked against the code.
+
+**Where the file has no sources section**, work out what its diagram
+shows by step 2, audit against that, and offer the section as one more
+finding. Leave its length and its other sections alone, and name in the
+report what was not checked. A file with
 several fences is rendered whole, since the script draws each, and
 each fence's named parts are checked against the code.
 
@@ -324,11 +362,12 @@ for the diagram to change with the code, that is the same commit.
 - **Never done unrendered**, and never rendered by `npx`.
 - **Never install `mmdc` or a browser**: name the command; it is the
   user's to run.
-- **Never draw over, shorten or restructure a file that exists**, bar
-  an audit's fix on a yes, and cut a `TALL` or `WIDE` diagram only in a
-  file this skill wrote.
+- **Never draw over a file that exists**, shorten or restructure one
+  only by an audit's fix on a yes, and cut its `TALL` or `WIDE` diagram
+  only where the user asks for the cut by name.
 - **Edits on a yes**: the pointer line and every audit fix. The new
-  file itself is what was asked for.
+  file itself is what was asked for, as is a cut the user asked for by
+  name.
 - **The script writes only under `--out`, outside the repo**, so no PNG
   lands in the working tree.
 - **No commit and no push.**
