@@ -263,18 +263,22 @@ One pass per consumer, each deferring to the skill that owns it.
   measures that should be excluded, implicit measures, ambiguous date
   fields, and hidden fields that break verified answers. Two governance
   points worth stating: **report-scoped measures are invisible to the
-  agent** (move them into the model), and the DAX generation tool reads
-  only model metadata and Prep-for-AI configuration — it **ignores
-  data-agent-level instructions**, so model-specific guidance placed on
-  the agent is silently dead, and a semantic-model source takes no
-  data-source instructions or descriptions either. On the preview
-  runtime, advanced DAX generation (preview) also searches column values
-  for filters; that needs the model's Q&A setting on, the default for
-  Import and Direct Lake models, until Q&A retires (February 2027,
-  extended from December 2026 by Microsoft's 2026-09-10 notice; that
-  page has not caught up, re-read 2026-10-22) and a promised replacement
-  setting takes over (Learn, 2026-10-06). Defer
-  agent configuration to `iq-items`.
+  agent** (move them into the model), and **model-specific query guidance
+  does not belong in the data agent's own instructions**: it goes in the
+  model's AI instructions, or in the source's data source instructions
+  where the source is configured in the agent. The agent's own
+  instructions still shape the question the DAX tool receives. That
+  source configuration, description included, is preview and needs Write
+  on the model, and a model with Prep data for AI settings must have them
+  imported first, after which the agent stops reading the model's.
+  Advanced DAX generation, GA on the standard runtime, also searches column values for
+  filters; that needs the model's Q&A setting on, the default for Import
+  and Direct Lake models, until Q&A retires (February 2027, extended from
+  December 2026 by Microsoft's 2026-09-10 notice) and a promised
+  replacement setting takes over (Learn's
+  [semantic model sources page](https://learn.microsoft.com/fabric/data-science/data-agent-semantic-model-sources),
+  which still says December 2026, read 2026-12-15). Defer agent
+  configuration to `iq-items`.
 - **Ontology** — carry only the model-shape consequences; the generation
   constraint matrix belongs to `iq-items`. Cite it, don't restate it.
 - **Microsoft 365 Copilot** — Fabric IQ answers Copilot Chat questions

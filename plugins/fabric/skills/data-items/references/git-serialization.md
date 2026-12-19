@@ -109,10 +109,24 @@ Git to workspace is no uniform no-op:
   portal reapplied it seven minutes after the revert merged (observed
   2026-09). Keep each markdown cell to one paragraph with a bold
   lead-in, or split it in two. Portal commits also add a second blank
-  line after a markdown cell's last line and stop at two; that renders
-  as nothing, so leave it. A bare `#` under `# CELL` is a Python comment
-  the portal never touches, and `grep` cannot tell the two apart:
-  classify each by the cell marker above it.
+  line after some markdown cells' last line and stop at two; which
+  cells take it is unworked: two portal-written notebooks held two
+  blank lines before 2 and 3 of their cell markers and one before the
+  rest (observed 2026-12-16, a client estate). That renders as nothing,
+  so leave it, and copy a portal-written notebook's blank lines byte for
+  byte. A notebook new in Git can lack the line where the portal puts
+  it: one synced clean, then read `Modified` over an hour later with
+  that line added back and nothing else, when and by what save unseen
+  (observed 2026-12-16, a client estate). Clear that `Modified` status
+  by committing the item from the workspace. Restoring the line in Git
+  and then updating works only where Git's file then matches the
+  workspace's exactly, so that the item reads identical but behind the
+  last commit; a near miss is a change on both sides, which disables the
+  update until the conflict is resolved (by
+  [Basic concepts in Git integration](https://learn.microsoft.com/fabric/cicd/git-integration/git-integration-process),
+  read 2026-12-16; neither was run). A bare `#` under `# CELL` is a
+  Python comment the portal never touches, and `grep` cannot tell the
+  two apart: classify each by the cell marker above it.
 
 ## 4. Line endings: a Fabric repo needs a `.gitattributes`
 

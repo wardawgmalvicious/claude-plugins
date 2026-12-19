@@ -33,9 +33,10 @@ Switch via **Design** ribbon → **Customize theme**, which opens the **Theme** 
 Announced GA in the August 2026 update; page confirmed GA on 2026-09-07. No Desktop build number was verified.
 
 The published theme JSON schema referenced by visualStyles tracks the
-latest base. The newest on 2026-11-18 is
-[`reportThemeSchema-2.159.json`](https://github.com/microsoft/powerbi-desktop-samples/blob/main/Report%20Theme%20JSON%20Schema/reportThemeSchema-2.159.json),
-in `microsoft/powerbi-desktop-samples` on GitHub.
+latest base. The newest on 2026-12-15 is
+[`reportThemeSchema-2.160.json`](https://github.com/microsoft/powerbi-desktop-samples/blob/main/Report%20Theme%20JSON%20Schema/reportThemeSchema-2.160.json),
+Nov 2026 by its folder's README, published 2026-12-01, in
+`microsoft/powerbi-desktop-samples` on GitHub.
 
 ### Top-Level Theme Properties
 

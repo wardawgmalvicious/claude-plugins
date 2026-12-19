@@ -24,7 +24,7 @@ spec types `format` as a free string. Omit it, as Learn's example does
 | `data_agent.json` | yes | `$schema` only |
 | `draft/stage_config.json` | yes | layer 1, `aiInstructions`, and `experimental`, which holds the runtime |
 | `draft/<prefix>-<source name>/datasource.json` | no | layers 2 and 3, `dataSourceInstructions` and `userDescription`, and `elements`, the schema selection |
-| `draft/<prefix>-<source name>/fewshots.json` | no | layer 4; absent for a semantic model source |
+| `draft/<prefix>-<source name>/fewshots.json` | no | layer 4; absent for a semantic model source before its example queries preview, and where those land is unmeasured |
 | `publish_info.json` | once published | the publish description |
 | `published/…` | once published | the same parts as `draft/`, written by a publish |
 
@@ -137,10 +137,13 @@ response.
 
 **The seven `topics` rows serve a source's topics**, Markdown guidance
 the agent searches per question, sending NL2SQL only the matching
-sections: SQL sources on the preview runtime alone, up to 1 million
-characters a source
-([Use topics in a Fabric data agent (preview)](https://learn.microsoft.com/fabric/data-science/data-agent-topics),
-read 2026-11-09). The spec added them between `a96c37a` and `6f817cb`.
+sections: SQL sources only, GA on the standard runtime
+([data agent runtime](https://learn.microsoft.com/fabric/data-science/data-agent-runtime)),
+several topics to a source, written in the editor or imported from `.md`
+files, up to 1 million characters a source
+([Use topics in a Fabric data agent](https://learn.microsoft.com/fabric/data-science/data-agent-topics),
+both read 2026-12-15). The spec added them between `a96c37a` and
+`6f817cb`.
 A `PUT` replaces a file of the same name; `topics/format` returns the
 content with YAML front matter (`name`, `description`) and changes
 nothing until a `PUT` sends it back (spec, `6f817cb`). Where a topic

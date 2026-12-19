@@ -34,7 +34,7 @@ observed, only where no page covers it.
 | Git, the same in one command | `fab deploy --config`, which wraps the library and reads its `config.yml` and `parameter.yml` | 2 | [fab-deploy.md](references/fab-deploy.md), then [fabric-cicd.md](references/fabric-cicd.md) |
 | Git, a branch per stage, each stage's workspace connected | Git integration's Update From Git | 1 | `rest-api` § Git Integration APIs |
 | The workspace: dev promoted to test and prod in the service | deployment pipelines | 3 | [deployment-pipelines.md](references/deployment-pipelines.md) |
-| A Fabric app's Rayfin project, `rayfin/rayfin.yml` | `npx rayfin up`, or Git integration then deployment pipelines; never the library or `fab deploy` | — | [fabric-apps.md](references/fabric-apps.md) |
+| A Fabric app's Rayfin project, `rayfin/rayfin.yml` | `npx rayfin up`, or Git integration then deployment pipelines; fabric-cicd 1.6.0 or later also moves the built definition, not the source (§ 2 of its reference) | — | [fabric-apps.md](references/fabric-apps.md) |
 
 **A Rayfin project, built or deployed, starts at
 [fabric-apps.md](references/fabric-apps.md) § 1**: its scaffold's own
@@ -102,11 +102,35 @@ Item-type caveats, and a pipeline skips whatever is missing from
 [deployment-pipelines-tables.md](references/deployment-pipelines-tables.md)
 § Supported item types. Four caveats cross routes, and each lives here:
 
-- **Deployment plans** (preview): the fabric-cicd library doesn't support
-  them; attach one through Update From Git, Deploy Stage Content or Bulk
-  Import instead (Learn, 2026-10-06). The pipeline call's shape is in
+- **Deployment plans** (preview): attach one through Update From Git,
+  Deploy Stage Content or Bulk Import (Learn, 2026-10-06). A plan run
+  through any of these APIs needs the token's `Item.Execute.All` beside
+  the operation's own scope, a service principal or managed identity
+  works only if every item in the operation supports it, and a run that
+  fails rolls nothing back
+  ([plan automation](https://learn.microsoft.com/fabric/cicd/deployment-plan/deployment-plan-automation)).
+  The pipeline call's shape is in
   [deployment-pipelines.md](references/deployment-pipelines.md) §
   Deploying.
+  The fabric-cicd library, 1.6.0 or later, also publishes a plan item and
+  can run one, only in a bulk publish of a single batch
+  (*Deployment Plan* in
+  [fabric-cicd.md](references/fabric-cicd.md#item-type-caveats-the-ones-that-bite)).
+  Learn's
+  [workflow options](https://learn.microsoft.com/fabric/cicd/manage-deployment),
+  plan automation and
+  [plan overview](https://learn.microsoft.com/fabric/cicd/deployment-plan/deployment-plan-overview)
+  pages deny that the library supports plans (read 2026-12-15), and this
+  line overrules all three on a run. With `enable_experimental_features`
+  and `enable_bulk_publish` set, 1.6.0's
+  `publish_all_items(ws, deployment_plan="<name>")` sent
+  `bulkImportDefinitions?beta=true` with `options.deploymentPlan`, and the
+  plan's post-deploy notebook job ran to `Completed`, where the same
+  publish without the argument started none
+  (measured 2026-12-15, manage-deployment, deployment-plan-automation, deployment-plan-overview).
+  That run was a user through `AzureCliCredential`, updating two notebooks
+  and the plan in place, and its `az` token met no scope error; a service
+  principal and a first publish were not run.
 - **OneLake image URLs**: deployment pipelines don't rewrite them. A
   report whose visuals source images from OneLake carries the workspace
   GUID in each URL, so a promoted copy keeps loading them from the source
@@ -151,7 +175,12 @@ wait for the user's yes, as `land-branch` stops before `main`:
   deployment history and its rules for good;
 - a Fabric app's `--force` on `npx rayfin up`, `up db apply`,
   `up storage apply` or `dev storage apply`, any of which can drop data
-  ([fabric-apps.md](references/fabric-apps.md) § 4).
+  ([fabric-apps.md](references/fabric-apps.md) § 4);
+- a deploy that runs a deployment plan, by any route: its actions run
+  jobs, so show them;
+- an `AppBackend` publish or a deploy of an app with functions, where the
+  checks in [fabric-apps.md](references/fabric-apps.md) § 4 find a schema
+  change, child items an orphan pass would delete, or an owner mismatch.
 
 "Deploy it to prod" names a target, not what changes there, so it is not
 the yes. Writing a CI pipeline file, or a script for the user to run,
@@ -160,8 +189,9 @@ deploys nothing and needs no stop.
 What to show, by route:
 
 - **Library or `fab deploy`**: every run is a full deploy, so list the
-  item types and folders in scope, whether orphans go, and any
-  `enable_*_unpublish` flag that lets a data-bearing item be deleted.
+  item types and folders in scope, whether orphans go, any
+  `enable_*_unpublish` flag that lets a data-bearing item be deleted, and
+  any `deployment_plan` named for the target, with the actions it runs.
 - **Update From Git**: the `changes[]` from Get Status: the incoming
   items it will add, replace or delete, and any `conflictType` of
   `Conflict`, which stops it unless the plan adds a `conflictResolution`.

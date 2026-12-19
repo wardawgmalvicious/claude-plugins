@@ -278,6 +278,20 @@ resolves as a missing user-defined type and fails the whole DacFx build:
   which the check-then-act pattern in
   [references/table-health-metrics.md](references/table-health-metrics.md)
   reads (Learn's Lookup page and Script output table, 2026-10-13).
+- **A pipeline's Warehouse connection can hold a service principal**,
+  though Learn's connector overview gives only Organizational account
+  for every pipeline activity (Data Warehouse connector overview, read
+  2026-12-15): `GET /v1/connections/supportedConnectionTypes?showAllCreationMethods=true`
+  lists `Warehouse` with `OAuth2,ServicePrincipal`, and three Lookups
+  over a `ServicePrincipal` `Warehouse` connection each returned their
+  row in one run (observed 2026-12-15, a client estate). Script, Stored
+  procedure, Copy and Get Metadata over one are unmeasured, as is a
+  Warehouse in another workspace. **Switching a connection's credential
+  in the portal keeps its ID**, so every pipeline that binds that ID,
+  through a Variable Library's `ConnectionReference` too, switches in
+  every stage at the save, with no deploy (observed 2026-12-15, a client
+  estate): to stage it, make a second connection and move one value set
+  to it first.
 
 ## Beyond T-SQL authoring
 

@@ -350,7 +350,7 @@ Settings and status are the monthly feature summaries'.
 | Axis Layout > Initial scroll position (GA, September) | `categoryAxis.initialScrollPosition` | every bar, column, line, area, combo, ribbon, scatter and waterfall type | `'start'` or `'end'` |
 | List slicer dropdown mode (preview October, GA November) | `data.dropdownMode`, new in 2.159 | `listSlicer` | boolean |
 | Show selected first (preview October, GA November) | `selectedOnly.show`, new in 2.159 | `listSlicer`, `advancedSlicerVisual` | boolean |
-| Plot area fill color (GA, October) | `plotArea.color`, `colorTransparency`, new in 2.159 | every bar, column, line, area, combo, ribbon, scatter and waterfall type | fill, number |
+| Plot area fill color (GA, October) | `plotArea.backgroundColor`, `backgroundColorTransparency` in 2.160; `color`, `colorTransparency` in 2.159 | every bar, column, line, area, combo, ribbon, scatter and waterfall type | fill, number |
 | Hierarchy axis Auto expand (GA, October) | `categoryAxis.autoExpand`, new in 2.159 | the same, less scatter and waterfall | boolean |
 
 `slider.show`, the four slider colors and `initialScrollPosition` were
@@ -358,7 +358,14 @@ in the schema before 2.157. The schema titles none of the four colors,
 so which is the selected range and which the track is open, and it names
 no handle style beyond the three sizes. With dropdown mode, `listSlicer`
 also gained the objects `dropdownButton`, `dropdownMenu`, `pills`,
-`selectionBox` and `search` in 2.159, unmapped here.
+`selectionBox` and `search` in 2.159, unmapped here bar
+`selectionBox.singleLine` (§ November 2026 formatting properties).
+
+Schema 2.160 renamed the plot area fill on all fifteen types:
+`plotArea.color` and `colorTransparency` became `backgroundColor`, titled
+Background color, and `backgroundColorTransparency`. Write the 2.160
+names; which pair a report saved by an October build holds, and whether a
+later build still reads it, is unconfirmed by an export.
 
 **Gantt** (preview, October) is a new core visual. Its theme key is
 `ganttChart`, new in 2.159, and Learn's **Rows** > **Color** is
@@ -371,14 +378,17 @@ and **End**, a blank **End** drawing a milestone, and up to three
 category levels.
 
 Sources, read 2026-10-22: the theme schema above, diffed against 2.157
-and 2.158, and the September and October 2026 feature summaries.
+and 2.158, and the September and October 2026 feature summaries; and
+schema 2.160, diffed against 2.159 on 2026-12-15, for the plot area.
 
 ### November 2026 formatting properties
 
 The November 2026 release's settings below are named only where theme
-schema 2.159 names them: it was still the newest in
+schema 2.160
+([`reportThemeSchema-2.160.json`](https://github.com/microsoft/powerbi-desktop-samples/blob/main/Report%20Theme%20JSON%20Schema/reportThemeSchema-2.160.json),
+Nov 2026, published 2026-12-01) names them: it was the newest in
 [`Report Theme JSON Schema`](https://github.com/microsoft/powerbi-desktop-samples/tree/main/Report%20Theme%20JSON%20Schema)
-on 2026-11-18, so a setting it lacks is unmapped until a newer schema or
+on 2026-12-15, so a setting it lacks is unmapped until a newer schema or
 an export shows it. Names carry the August section's caveat. Status is
 Learn's
 [November 2026 What's new](https://learn.microsoft.com/power-bi/fundamentals/whats-new).
@@ -390,8 +400,8 @@ The **list slicer**'s dropdown mode, show selected first and multi-line
 selection box went GA. Learn's
 [list slicer](https://learn.microsoft.com/power-bi/visuals/power-bi-visualization-list-slicer)
 page lets selection pills wrap by turning off **Selection box** >
-**Layout** > **Single line**. 2.159's `selectionBox` has no property for
-it, so it is unmapped.
+**Layout** > **Single line**. That is `selectionBox.singleLine`, titled
+Single line, a boolean on `listSlicer` alone, new in 2.160.
 
 **Action buttons** (preview) add a **Filter** button to a table or
 matrix, turned on under **General** > **Action buttons**; the button
@@ -404,23 +414,35 @@ presumably goes in `visualContainerObjects`, beside `title`.
 | --- | --- | --- | --- |
 | Action buttons | `actionButtonSection.show`, presumably | `tableEx`, `pivotTable` | boolean |
 | Position | `actionButtonSection.position` | `tableEx`, `pivotTable` | `'withinTitle'`, `'aboveTitle'` or `'belowTitle'` |
+| Position > Horizontal alignment | `actionButtonSection.alignment`, new in 2.160 | `tableEx`, `pivotTable` | `'left'`, `'center'` or `'right'` |
 
 The schema puts the object on every visual; Learn allows it on table and
-matrix alone. Learn's **Position** > **Horizontal alignment**, left or
-right, has no clear property: 2.159's one Horizontal alignment,
-`textHorizontalAlignment`, takes `'left'`, `'center'` or `'right'` and
-sits among the button-text properties. The rest of the object's 60
-properties style the padding, background, icon, text, fill, border,
-shadow and glow, the sections Learn lists.
+matrix alone, and gives Horizontal alignment as left or right only.
+2.160 dropped 2.159's button-text properties, `textHorizontalAlignment`
+and the other `text*` ones with `bold`, `italic`, `underline`,
+`fontFamily` and `fontSize`, and added `label*` ones, presumably Learn's
+**Button text**, with `divider*`, `section*` padding and
+`spaceAboveTitle`: 70 properties in all. The rest style the padding,
+background, icon, fill, border, shadow and glow, the other sections
+Learn lists; it lists no divider or section padding.
 
 **Gantt** (preview) gained **Columns** > **Totals** and **Rows** >
-**Data labels**. 2.159's `ganttChart` has no object for either, its
-objects being `axis`, `axisTick`, `bar`, `columnHeaders`, `columnPanel`,
-`columnValue`, `columnWidth`, `general`, `milestone`, `progress` and
-`row`, so both are unmapped.
+**Data labels**. Totals is `ganttChart`'s `columnTotals` object, titled
+Totals, new in 2.160: `show`, `text` (Total label, a string),
+`fontFamily`, `fontSize`, `color` (Text color, a fill), `bold`, `italic`,
+`underline`, `textWrap`, `horizontalAlignment` (`'left'`, `'center'` or
+`'right'`), `backgroundColor`, `backgroundTransparency`, and `padding`
+with `individualPadding` and `paddingTop`, `paddingBottom`,
+`paddingLeft` and `paddingRight`, integers. Data labels is unmapped:
+2.160's `ganttChart` objects are `axis`, `axisTick`, `bar`,
+`columnHeaders`, `columnPanel`, `columnTotals`, `columnValue`,
+`columnWidth`, `general`, `milestone`, `progress` and `row`, and none
+holds a data-label property. Learn's
+[Create a Gantt chart](https://learn.microsoft.com/power-bi/visuals/power-bi-visualization-gantt-create)
+page puts a field in it, the sample's `Progress %` measure.
 
-Sources, read 2026-11-18: theme schema 2.159, and Learn's What's new
-above and its
+Sources, read 2026-11-18 and again 2026-12-15: theme schemas 2.159 and,
+on the second date, 2.160, and Learn's What's new above and its
 [list slicer](https://learn.microsoft.com/power-bi/visuals/power-bi-visualization-list-slicer),
 [action buttons](https://learn.microsoft.com/power-bi/visuals/power-bi-visualizations-action-buttons)
 and

@@ -215,6 +215,18 @@ Toggle: lakehouse → **Materialized lake views** → **Manage** → **Optimal r
 
 Unsupported constructs **don't block creation** — they just downgrade to full refresh. Audit MLVs whose runs always show as Full when you expected Incremental.
 
+**On Runtime 1.3, FLTSparkExtensions 1.10.2 fixed aggregate
+merge-correctness and `SUM`/`COUNT` NULL semantics in incremental
+refresh.** Row `2332432` of its release note, `Fabric/Runtime 1.3 (Spark
+3.5)/Archive/Official-Spark3.5-default-2026-10-01.0.rc.1.0-rc.md` in
+`microsoft/synapse-spark-runtime`, was published 2026-11-04. That is
+when the note was published, not when each region's image had the fix,
+so rollout can lag. A Spark SQL view with an aggregate that refreshed
+incrementally on Runtime 1.3 before the fix reached its image may hold
+values a `FULL` refresh would compute differently, and so may views
+downstream that copy them. Learn's refresh page does not mention the
+fix (checked 2026-12-15).
+
 ## Lineage and scheduling
 
 When an MLV references another MLV or table, Fabric builds a dependency DAG (the **lineage view**). A schedule runs its scope in dependency order — you don't write orchestration. Multiple schedules can coexist on one lakehouse and **each runs independently**, so give separate lineages their own cadence rather than forcing everything onto one.

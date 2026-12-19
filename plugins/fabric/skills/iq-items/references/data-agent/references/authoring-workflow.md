@@ -26,10 +26,10 @@ and operate an agent once it is live.
 
 - **Structure** — data agent has 4 configuration layers; semantic model has one unstructured text blob.
 - **Multi-source** — data agent routes across up to 5 sources; semantic model instructions apply to exactly one model.
-- **Example queries / few-shot** — data agent supports them on lakehouse/warehouse/KQL sources (not on semantic model sources); semantic model instructions don't support few-shot.
+- **Example queries / few-shot** — data agent supports them on lakehouse/warehouse/KQL sources, and in preview on semantic model sources; semantic model instructions don't support few-shot.
 - **Response formatting and conversational behavior** — configurable in the data agent; explicitly out of scope for semantic model instructions.
-- **Character limit** — semantic model is capped at 10,000 characters; the data agent's own instructions at 15,000 (Learn, 2026-10-06). No limit is documented for data-source instructions.
-- **Consumption surface** — data agent instructions apply only in the agent chat; semantic model instructions apply everywhere Copilot uses the model (reports, Q&A, Copilot chat).
+- **Character limit** — semantic model is capped at 10,000 characters; the data agent's own instructions at 15,000 (Learn, 2026-10-06), and a semantic model source's data source instructions at 15,000 too (Learn's semantic model sources page, 2026-12-15). No limit is documented for other sources' instructions.
+- **Consumption surface** — data agent instructions apply only in the agent chat; semantic model instructions apply everywhere Copilot uses the model (reports, Q&A, Copilot chat), but not in a data agent source that has imported them, which reads its own copy.
 
 ## Where each layer lands in a Git-synced repo
 
@@ -66,8 +66,9 @@ Consequences worth knowing before you diff or edit one of these:
   entries each carrying `is_selected`. Column-level selection is not honoured:
   if a table is selected all its columns are included, and if it is not, none
   are — regardless of the column flags. Review table flags, ignore column ones.
-- A semantic model source has **no** `fewshots.json`; it does not support
-  example queries.
+- A semantic model source has **no** `fewshots.json`, as observed before
+  Learn documented example queries for these sources in preview; where
+  those land in the definition is unmeasured.
 
 ## Settings and publish, by REST
 

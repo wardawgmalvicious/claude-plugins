@@ -123,6 +123,36 @@ run's end and the next start; REFERENCE.md has the loop that does.
 source-controlled meaningfully across workspaces — parameterize it
 (`deploy`) or bind it to a Variable Library connection reference.
 
+**A pipeline Lookup ran through a Lakehouse connection holding a
+service principal**, which overrules two Learn pages, both read
+2026-12-18: the
+[Lakehouse connector overview](https://learn.microsoft.com/fabric/data-factory/connector-lakehouse-overview)
+gives only Organizational account for every pipeline activity, Dataflow
+Gen2 and Copy job, and
+[Service principal support in Data Factory](https://learn.microsoft.com/fabric/data-factory/service-principals)
+lists no Lakehouse among its sources.
+`GET /v1/connections/supportedConnectionTypes?showAllCreationMethods=true`
+lists `Lakehouse` with `OAuth2,ServicePrincipal`. A `ShareableCloud`
+`Lakehouse` connection switched from OAuth2 in the portal kept its ID,
+`GET /v1/connections` then reading its `credentialType`
+`ServicePrincipal`. A pipeline a user created in a client estate bound
+it at
+`typeProperties.datasetSettings.connectionSettings.properties.externalReferences.connection`,
+not the activity-level key above; its Lookup (`LakehouseTableSource`,
+`rootFolder` `Tables`, a schema-enabled lakehouse in the pipeline's
+workspace named by `schema` and `table`) ran by
+`jobs/instances?jobType=Pipeline`, and `queryactivityruns` read it
+`Succeeded` with its row
+(measured 2026-12-18, both pages above). Unmeasured: Copy either way,
+`Files`, Get Metadata, Delete, Dataflow Gen2, Copy job, another
+workspace's lakehouse, a pipeline last modified by a principal (§ 8),
+a scheduled run, a create by `POST /v1/connections`, and the
+principal's minimum workspace role. The switch moves every pipeline
+binding the connection, in every stage, at the save, as
+[../warehouse/warehouse.md](../warehouse/warehouse.md)
+§ "Pipeline Integration" has it for Warehouse, and every other item
+bound to it too (inferred, not seen).
+
 ## 4. Activity types
 
 The REST definition's `DataPipelineActivityTypes` enum has 36 entries;
@@ -318,6 +348,10 @@ Also: max **20 schedules** per pipeline; `enabled: false` with no
 and deployment, so a disabled schedule promotes as disabled. A bound
 entry fails the published schema, which requires `enabled`, though the
 portal writes it ([references/REFERENCE.md](references/REFERENCE.md)).
+A schedule passes a direct parameter value as
+`"executionData": {"parameters": {"<Name>": <value>}}` beside
+`configuration`; where a Variable Library reference goes is unread
+(same file).
 
 ## 8. CI/CD limitations specific to pipelines
 

@@ -18,7 +18,7 @@ Supported data sources: **Lakehouse, Warehouse, KQL Database (Eventhouse), Power
 - **Data Agent** — conversational chat surface. Multi-turn interactions, multi-source routing, query orchestration, response formatting. End users interact with this directly.
 - **Semantic Model AI Instructions** — guidance attached to a single semantic model. Applies wherever Copilot consumes that model (reports, Q&A, Copilot pane).
 
-The two coexist. A data agent can use a semantic model as one of its sources, in which case both sets of instructions are in play. See the `pbi-items` skill's `references/tmdl/references/ai-instructions.md`, and [references/authoring-workflow.md](references/authoring-workflow.md) for the point-by-point contrast.
+The two coexist. A data agent can use a semantic model as one of its sources, in which case both sets of instructions are in play until that source imports the model's Prep data for AI settings, after which the agent reads only what the source is given in the agent (§ The four configuration layers). See the `pbi-items` skill's `references/tmdl/references/ai-instructions.md`, and [references/authoring-workflow.md](references/authoring-workflow.md) for the point-by-point contrast.
 
 ## Authenticating a caller
 
@@ -47,27 +47,58 @@ Each layer has a specific job — don't conflate them. Source-specific query log
 
 Hard limits, and the caveat that catches people:
 
-- **5 data sources** per agent; **100 example queries** per source, and none on ontology sources (Learn's example queries page, 2026-12-10).
-- **Example queries are not supported on Power BI semantic model sources.** The UI won't stop you in all flows, but they have no effect — rely on the model's own AI instructions and TMDL metadata instead. Learn adds Verified Answers, saying the agent looks for a matching one before it writes DAX, yet in one client estate on 2026-10-15 trigger phrases of two verified answers left the DAX unsteered on both runtimes, as an earlier project had: review each answer's DAX, as Learn's own workflow asks, before counting on one.
+- **5 data sources** per agent; **100 example queries** per source (the concept page's limitations, 2026-12-15), and none on ontology sources (Learn's example queries page, 2026-12-10).
+- **A semantic model source is configured in the data agent only in
+  preview** ([Configure semantic model sources](https://learn.microsoft.com/fabric/data-science/data-agent-semantic-model-sources),
+  2026-12-15): tables and columns, description, instructions, example
+  queries and query templates. It needs **Write** on the model at first,
+  and hidden columns can't be selected yet. A model with **Prep data for
+  AI** settings must have them imported first; after that the agent **no
+  longer reads the model's AI data schema, AI instructions or verified
+  answers**, and verified answers aren't imported. Until the import those
+  settings apply and the source can't be configured in the agent. A
+  question matching an example runs the authored DAX directly, with a
+  template's parameters filled in, and generates none. That page names no
+  runtime for templates, while Learn's example queries page puts them on
+  the preview runtime only. Topics aren't available for these sources.
+- **Verified answers have missed.** Learn has their trigger questions and
+  visuals guide DAX generation, yet in one client estate on 2026-10-15
+  trigger phrases of two verified answers left the DAX unsteered on both
+  runtimes, as an earlier project had: check each answer's DAX before
+  counting on one.
 - **Data source routing went GA in August 2026** and feeds on layers 2–4 plus schema metadata. A weak description ("contains sales data") makes the agent guess; always say what a source IS good for AND what it ISN'T.
 
-**Two more inputs, SQL sources on the preview runtime only** (both preview, 2026-10-06): **topics**, up to 1 million characters of instructions organized by topic, from which the agent retrieves the sections relevant to a question for NL2SQL; and **schema object descriptions**, business context on tables and columns. Both need the agent switched from the **standard runtime** (GA, the default) to the **preview runtime**, which carries the newest orchestration and query-generation tools before they graduate. A published agent keeps the runtime it was published with until the next publish; to read or switch it by script, see [references/authoring-workflow.md § Settings and publish, by REST](references/authoring-workflow.md#settings-and-publish-by-rest).
+**SQL sources take two more inputs, both GA on the standard runtime**
+([data agent runtime](https://learn.microsoft.com/fabric/data-science/data-agent-runtime),
+2026-12-15): **topics**, up to 1 million characters of guidance by
+subject, several to a source, written in the editor or imported from
+`.md` files, of which NL2SQL receives only the sections relevant to a
+question; and **schema object descriptions**, business context on tables
+and columns. NL2SQL, the default SQL query tool, is GA there too. The
+**standard runtime** (GA) is the default for new agents. The **preview
+runtime** carries what has yet to graduate, among it **query templates**
+and better **datetime awareness** (the user's time zone) for SQL
+sources. A published agent keeps the runtime it was published with until
+the next publish; to read or switch it by script, see
+[references/authoring-workflow.md § Settings and publish, by REST](references/authoring-workflow.md#settings-and-publish-by-rest).
 
-**Semantic model sources differ by runtime too.** The preview runtime's
-**advanced DAX generation** (preview) reasons over several steps and
-searches column values to choose its filters, a search that needs the
-model's Q&A setting, on by default for Import and Direct Lake, which
-retires in December 2026 for a replacement Learn has yet to name
-(semantic model best practices, read 2026-10-16). The DAX itself
-differs: in one client estate the standard runtime's returned empty
-months the preview runtime's left out, and one instruction line helped
-on one runtime and hurt on the other
-([references/configuration-layers.md § 1](references/configuration-layers.md#1-agent-instructions-top-level)).
-Re-read the DAX after a switch.
+**Semantic model sources get advanced DAX generation, GA on the standard
+runtime** (the runtime and semantic model sources pages, 2026-12-15). It
+reasons over several steps and uses instance value indexing to choose
+its filters, a search that needs the model's Q&A setting, on by default
+for Import and Direct Lake. Q&A retires in February 2027, by
+Microsoft's notice of 2026-09-10, which the semantic model sources page
+has not caught up with (it still says December 2026), and Learn has yet
+to name the replacement setting. The runtimes' DAX has differed: in
+one client estate on 2026-10-15, when advanced DAX was preview-only, the
+standard runtime's returned empty months the preview runtime's left out,
+and one instruction line helped on one runtime and hurt on the other
+([references/configuration-layers.md § 1](references/configuration-layers.md#1-agent-instructions-top-level)),
+not retested since. Re-read the DAX after a switch.
 
 One well-chosen example query can outperform paragraphs of prose instructions. Microsoft's recommended markdown structure for each layer, with worked examples: [references/configuration-layers.md](references/configuration-layers.md). A complete end-to-end configuration for one agent: [assets/example-retail-agent.md](assets/example-retail-agent.md).
 
-To author the layers conversationally rather than by hand, the **Creator Agent** ("Build agent with AI", preview) generates and validates all four — but only on **SQL and Eventhouse sources**, and it refuses to run if any unsupported source is attached: [references/creator-agent.md](references/creator-agent.md).
+To author the layers conversationally rather than by hand, the **Creator Agent** ("Build agent with AI", preview) generates and validates all four — but only on **SQL, Eventhouse and Power BI semantic model sources** (Learn, read 2026-12-16), and it refuses to run if any unsupported source is attached: [references/creator-agent.md](references/creator-agent.md).
 
 ## Consumption surfaces
 
@@ -111,8 +142,9 @@ If your developer instructions conflict with a higher layer (e.g., tell the agen
 - Stuffing everything into the top-level agent blob and leaving the data source blobs empty. The layers exist for a reason.
 - Data source descriptions that are too generic. "Contains sales data" doesn't help routing.
 - Missing example queries. Without them, the agent guesses at query structure.
-- Adding example queries to a Power BI semantic model data source — they have no effect.
-- Agent instructions for a semantic model source that list only its measures, or leave relative dates to the agent. Learn says they never reach the DAX tool, yet they shape the question it receives: [references/configuration-layers.md § 1](references/configuration-layers.md#1-agent-instructions-top-level).
+- Treating a semantic model source's example queries (preview) as hints. A match runs the authored DAX as written, so a stale or wrong one answers wrongly.
+- Importing Prep data for AI into a semantic model source and expecting the model's verified answers, or later edits to its AI instructions, to still reach the agent. Importing again brings the edits in, and overwrites whatever the agent holds for that model.
+- Agent instructions for a semantic model source that list only its measures, or leave relative dates to the agent. Learn's best-practices page, since replaced, said they never reach the DAX tool, yet they shape the question it receives: [references/configuration-layers.md § 1](references/configuration-layers.md#1-agent-instructions-top-level).
 - Instructions referencing deprecated tables, columns, or measures. Stale instructions are worse than none — they actively mislead the agent.
 - Duplicating rules across agent, data source, and semantic model layers. Pick the most specific layer and leave the others clean.
 - Treating the agent-level "Response guidelines" as a place for business logic. It's for conversational behavior — tone, clarification flows, disclaimers.
@@ -122,7 +154,7 @@ The positive-form counterpart — the authoring loop, regression question banks,
 
 ## Limitations to be aware of
 
-Restating the caps from above: **read-only**, **5 data sources** per agent, **100 example queries** per source, **none on semantic model or ontology sources** (Learn's example queries page, 2026-12-10). Beyond those:
+Restating the caps from above: **read-only**, **5 data sources** per agent, **100 example queries** per source (the concept page), **none on ontology sources** (Learn's example queries page, 2026-12-10), and only in preview on semantic model sources (2026-12-15). Beyond those:
 
 - **Structured data only**: no `.pdf`, `.docx`, `.txt`. For lakehouse sources, only tables are queried — standalone files under `Files/` are not read unless exposed as tables.
 - **Response row/column cap**: the preview runtime returns up to 1,000

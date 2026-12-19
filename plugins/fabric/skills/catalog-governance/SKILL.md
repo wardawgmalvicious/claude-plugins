@@ -45,8 +45,9 @@ Four neighbours own the adjacent ground:
   its own ground and vendors none of it.
 
 Everything below was drilled from Microsoft Learn on 2026-09-11, bar
-the *Policy sets* material (2026-11-02), and
-**none of it has been exercised against a tenant from this machine**.
+the *Policy sets* material (2026-11-02, 2026-12-17), and
+**none of it has been exercised against a tenant from this machine**,
+bar the calls `references/endpoints.md` dates 2026-12-15 and 2026-12-17.
 Treat it as first-party documentation, not as verified practice.
 Past it, its `references/`, then Learn, by `microsoft-learn-mcp`
 (`microsoft_docs_search`, then `microsoft_docs_fetch`), or with no server, `curl -sL -H 'Accept: text/markdown' <page URL>` (undocumented, read 2026-11-07). A live page
@@ -103,7 +104,8 @@ producing a number that quietly means something narrower than asked.
   `bulkRemoveLabels` support `User` only; a service principal cannot set
   a sensitivity label at all (§6).
 - Item ownership takeover likewise "doesn't cover ownership takeover as
-  a service principal".
+  a service principal". Associate Identity does make a principal that
+  calls it the owner, which §6's gate keeps off a Lakehouse.
 
 ### `fab` reaches the admin tier, not the data-owner one
 
@@ -150,51 +152,92 @@ scanner API**, or per item from Core `sensitivityLabel`.
 | Estate | Capacity assignment, state, region | Admin capacities; `capacityId` per workspace | Core List Capacities — only capacities the caller administers or contributes to |
 | Protect | Unlabeled items | Scanner `sensitivityLabel.labelId` (GUID only) | Core items' `sensitivityLabel` (see `security`) |
 | Protect | DLP coverage | Govern tab report only — no API drilled | none |
-| Protect | Active policy set per scope (preview) | none found; the Core read, given a workspace role | Core List Policy Sets per workspace — see *Policy sets* below |
+| Protect | Active policy set per scope (preview) | no admin route found; the Core reads, given their roles | Core Get Active For Capacity, as that capacity's admin; for any other capacity, and the tenant, Core List Policy Sets per workspace — see *Policy sets* below |
 | Access | Item-level sharing: who holds `Reshare`, `Write` or `ReadAll` on an item | Admin List Item Access Details, one call per item (Preview) | not drilled |
 | Trust | Missing descriptions | Admin List Items `description` | Core List Items |
 | Trust | Endorsement coverage | Scanner `endorsementDetails` — absent on dashboards, which cannot be endorsed | not drilled |
 | Trust | Tag coverage | Admin List Items `tags` | Core List Tags + per-item tags |
 | Trust | Staleness | `lastUpdatedDate`; activity events | Job instances; refresh history |
-| Trust | Ownership | `creatorPrincipal`, documented as "the item's owner" | item-level only |
+| Trust | Ownership | Admin List Items: `defaultIdentity` on a Lakehouse, `creatorPrincipal` on other types; a SQL analytics endpoint or an Eventstream unresolved — *Who owns an item* below | Core List Items `?include=DefaultIdentity` on a Lakehouse, and on an Eventstream whose definition shows no events source; for a SQL analytics endpoint, its Lakehouse's, paired by Get Lakehouse and reported as inferred; none for the rest, as no Core item object carries `creatorPrincipal` ([Get Item](https://learn.microsoft.com/rest/api/fabric/core/items/get-item), read 2026-12-15) |
 
 Per-endpoint permissions, scopes, limits and response fields are in
 [references/endpoints.md](references/endpoints.md). Read it before
 writing any call.
 
+### Who owns an item
+
+**A Lakehouse's owner is its `defaultIdentity`, as is an Eventstream's
+with no Azure or Fabric Events source, and a Lakehouse's SQL analytics
+endpoint's is inferred from its Lakehouse's; every other type's is
+documented as its `creatorPrincipal`. The bullets below say when to
+report it as unresolved instead.** The
+identity the two supported items associate "will appear as the owner of
+the item in item settings" ([Manage identities associated with Fabric
+items
+(beta)](https://learn.microsoft.com/rest/api/fabric/articles/item-management/associate-item-identity),
+read 2026-12-15), and a Lakehouse's `creatorPrincipal`, which Admin
+List Items documents as "The item's owner", stayed its creator once its
+owner moved (`references/endpoints.md`, Get Item). A `defaultIdentity`
+on another type, as the List Items reference's sample shows on a
+Notebook, is not documented as its owner (read 2026-12-15). Whether
+`creatorPrincipal` follows a Take over, on any type, is unmeasured.
+
+- **The bulk reads are unproven.** Admin List Items documents
+  `defaultIdentity` in its item object, and that article says Core List
+  Items returns it with `include`, which the List Items reference
+  spells `DefaultIdentity`; neither has been seen to fill it, and one
+  Core read the same minute as an owner move answered `null`
+  (`references/endpoints.md`). So confirm a Lakehouse's or such an
+  Eventstream's null or absent `defaultIdentity` by one Get Item, Admin
+  at 200/hour or Core, and with none there, report the owner unresolved.
+- **A SQL analytics endpoint's own Get Item has no `defaultIdentity`**
+  (`references/endpoints.md`). A Lakehouse's endpoint moved with its
+  Lakehouse (same): report its owner as the Lakehouse's, inferred, or
+  as a split §6 reported named it. A data owner pairs the two by Get
+  Lakehouse's `properties.sqlEndpointProperties.id`; no admin read does. Not
+  every endpoint has a Lakehouse: a mirrored database makes its own ([Open
+  mirroring](https://learn.microsoft.com/fabric/mirroring/open-mirroring),
+  read 2026-12-15). Report the owner of an endpoint no read paired with
+  a Lakehouse as unresolved, never its `creatorPrincipal`.
+- **An Eventstream with an Azure or Fabric Events source** is outside
+  associated identities, and no page read says which field names its
+  owner, nor does any admin read show an Eventstream's sources: report
+  its `defaultIdentity` as the owner only where its definition was read
+  and showed no such source (§6's gate, step 1), and else the owner as
+  unresolved.
+
 ### Policy sets (preview)
 
 **A Fabric policy set allows or blocks user actions at tenant or
 capacity scope, and only an active one does anything.** It is a
-`PolicySet` item in a workspace on a Fabric capacity, one set is active
-per scope at most, and domain and workspace scopes are not in the
-preview (Learn, 2026-11-02). The audit asks which set is active for
-each scope and what its rules allow:
+`PolicySet` item in a workspace on a Fabric capacity, and one set is
+active per scope at most (Learn, 2026-11-02; the reads, 2026-12-17).
+Audit which set is active for each scope, and what its rules allow:
 
-- **Scope and status** come from List Policy Sets, per workspace:
-  `properties.scope` (`Tenant`, or `Capacity` with its `id`) and
-  `properties.status` (`Active` or `Inactive`). It needs a Viewer role
-  there, and it is the Core API, so a Fabric administrator's finding is
-  bounded by the workspaces they hold a role in, too.
-- **Rules** come from Get Policy Set Definition, whose `policySet.json`
-  lists `policyRules`, each a `policy`, its `conditions` and an `Allow`
-  effect. It needs read *and write* on the set, and its one format,
-  `Beta`, is "not recommended for production use".
+- **A capacity's active set** (`references/endpoints.md`): Get Active For
+  Capacity, as the capacity's admin, gives the set's `id` and `workspaceId`;
+  a 404 may mean none active or a capacity unread: report it as either.
+- **The tenant's, or a capacity's you don't administer**: List Policy
+  Sets, per workspace, shows a Viewer each set's `scope` (`Tenant`, or
+  `Capacity` with its `id`) and `status` (`Active` or `Inactive`). No
+  read by scope was found for the tenant. For either, none `Active` in
+  workspaces the caller can view, even as an admin, is no proof of none.
+- **Rules**: List Policy Rules (beta) needs read on the set, Get Policy
+  Set Definition (format `Beta`) read *and write*. Each rule is a
+  `policy`, its `conditions` and an `Allow` effect. Neither read
+  documents all three policies: report one it neither lists nor returned
+  as unread, not as rule-less (`references/endpoints.md`).
 - **Report the rules as an allow list.** Once a policy has rules, an
   action no rule matches is **denied**, so one narrow allow rule blocks
   everything else. Learn gives a policy with no rules its default, but
-  the portal also lets an admin set one to *Blocked*, and the
-  definition schema shows no field for that: call a rule-less policy's
-  state unconfirmed, not the default.
+  the portal also lets an admin set one to *Blocked*, and neither read
+  documents a field for that: call a rule-less policy's state
+  unconfirmed, not the default.
 - **Enforcement reaches only** the users the *Policies (preview)* tenant
-  setting applies to, the entire organization or named security groups,
-  less any exceptions. A change takes up to 15 minutes, and the Fabric
-  audit logs record each decision.
+  setting covers, less exceptions; the audit logs record each decision.
 
-Learn's policies REST page also names Activate and Deactivate Policy
-Set, Read Active Policy Sets and a Policy Evaluation API, but no
-reference page was found for any of them (2026-11-02): say so rather
-than guess a route. Activation is §6's to gate.
+Learn also names a Policy Evaluation API, with no reference page found:
+say so rather than guess a route. Activation and rule writes are §6's.
 
 ## 4. Reporting conventions
 
@@ -280,14 +323,91 @@ before the call.**
 | **Bulk sensitivity-label change** | admin | Dry-run the exact item list with before and after labels, then confirm. **User only — no service principal or managed identity.** 25 requests/hour, 2,000 items each; the label must be in the caller's (or the delegated user's) label policy. The response is **per item**, not all-or-nothing: read every status, and treat `InsufficientUsageRights` and `FailedToGetUsageRights` as protected-label refusals rather than transient errors. The label also lands on linked autogenerated items, whose IDs are not returned. |
 | **Write a tenant setting** | admin | Read the current value and show it beside the proposed one — the blast radius is the tenant. Enabling domain-admin delegation for certification lets domain admins override *any* tenant-level certification setting, not only enable/disable as the checkbox implies. |
 | **Assign a workspace to a capacity** | data owner | Needs workspace Admin plus capacity contributor or admin. Returns **202** — do not report success from the 202; poll to a terminal state. Non-Power BI Fabric items cannot migrate across regions, and the target must be a Fabric, Fabric trial or Power BI Premium capacity. |
-| **Associate an item identity** (beta) | data owner | This is **not** an ownership change. It assigns the identity to the **caller** and nothing else, needs Write on the item *and all its children*, and stops at the first child failure with details in `errorInfo`. Learn lists only Lakehouse and Eventstream (the latter not when sourced from Azure or Fabric Events) as supported. |
-| **Activate, deactivate or replace a policy set** (preview) | scope admin: Fabric administrator for `Tenant`, capacity admin for `Capacity` | Read the set's rules and the set active for that scope now, and show both: activating replaces the active set, and once it propagates, up to 15 minutes, a policy with rules denies every action no rule allows. Deactivating returns the scope to the system defaults. Git cannot activate. No route was found in the reference (§3, *Policy sets*), so this is the portal's unless one is. |
+| **Associate an item identity** (beta) | data owner | **It moves the item's owner**: the identity set "will appear as the owner of the item in item settings" ([Manage identities associated with Fabric items (beta)](https://learn.microsoft.com/rest/api/fabric/articles/item-management/associate-item-identity), read 2026-12-15), as a Lakehouse's and its SQL endpoint's did (`references/endpoints.md`). It assigns the identity to the **caller** and nothing else. Run *Associate Identity's gate*, below, step by step. |
+| **Activate, deactivate, replace or delete a policy set** (preview) | scope admin, with read on the set: Fabric administrator for `Tenant`, capacity admin for `Capacity`; to delete, write on the set, the reference naming no scope admin | Read the set's rules and those of the set active for that scope now, and show both, then get explicit confirmation naming the set and its scope before activating or deactivating: activating replaces the active set, and once it propagates, up to 15 minutes, a policy with rules denies every action no rule allows. **`allowReplace` defaults to false**, so Activate fails with `PolicySetActivationConflict` while another set is active: send `true` only after both sets' rules were shown and the replacement confirmed, never as a retry. Deactivating returns the scope to the system defaults. Git cannot activate. Activate documents a request body for `Capacity` alone, and Deactivate, whose body takes `Tenant` too, a permission for `Capacity` alone: take either for a `Tenant` set to the portal, and say why (`references/endpoints.md`). **Before deleting**, read the set's `status` and rules, and show both. **Never delete an `Active` set**: its scope's administrator deactivates it first, by this row. Say that Learn does not document what deleting an active one does. **Deleting a set cannot be undone**: policy sets are not a recoverable item type, and Fabric "irreversibly deletes" those ([Retention and recovery](https://learn.microsoft.com/fabric/admin/retention-recovery#supported-item-types), read 2026-12-17). Say so, and get explicit confirmation naming the set before the call. |
+| **Create, update, replace or delete a policy rule** (beta) | write on the set, plus read to update; the reference names no scope admin | The rule calls list `ItemCreation` and `WorkspaceSettingsEditing` alone: take an external data sharing rule, and any update of the whole definition, to the portal, and say why (`references/endpoints.md`). Read the policy's rules now and show them beside the proposed ones, saying whether the set is active: on an active one the change is enforced within 15 minutes. A policy's first rule makes it an allow list. Deleting its last, or replacing them with none, ends that list: **say before the call** that it may reopen the action, in a state §3 calls unconfirmed. Replace Policy Rules By Policy overwrites **every** rule of that policy: send the full list to keep. Then get explicit confirmation naming the set and the policy before any of these calls. |
 | **Create or update a domain** | admin | Send no `preview` parameter: the preview versions were removed in November 2026 (`references/endpoints.md`). `displayName` is capped at 40 characters and `description` at 256; a duplicate name returns `EntityConflict`. Update accepts only `displayName`, `description` and `defaultLabelId`. |
 
 `assignmentMethod` on a label write defaults to `Standard`, which Learn
 defines as "set by an automated process"; `Priviledged` (Learn's
 spelling) means manual. Choose it deliberately — the two are treated
 differently by default-label policies.
+
+### Associate Identity's gate
+
+**The new owner takes over every job the old one did**: a supported
+item uses its associated identity "for all purposes that the owner was
+previously used for, such as access to connections and more" ([Manage
+identities associated with Fabric items
+(beta)](https://learn.microsoft.com/rest/api/fabric/articles/item-management/associate-item-identity),
+read 2026-12-15, *the identity article* below). So each step checks,
+before the call, what the caller must hold once it owns the item; each
+read it names is in `references/endpoints.md`.
+
+1. **The item is in scope**: a Lakehouse, or an Eventstream with no
+   Azure or Fabric Events source (the identity article). Read an
+   Eventstream's source `type`s from its definition, and stop on one of
+   the event groups [Introduction to Azure and Fabric
+   events](https://learn.microsoft.com/fabric/real-time-hub/fabric-events-overview)
+   names: Azure Blob Storage, workspace item, job, OneLake, capacity or
+   anomaly detection events (read 2026-12-15).
+2. **Name the current owner** beside the caller in the confirmation,
+   from Core Get Item `?include=defaultIdentity`, or as unresolved where
+   it carries none.
+3. **On a Lakehouse, call as a user**, since a principal that calls
+   makes itself the owner. [Troubleshoot OneLake security for SQL
+   analytics endpoints](https://learn.microsoft.com/fabric/onelake/security/troubleshoot-onelake-security-for-sql-analytics-endpoints),
+   *the troubleshooting page*, says "Security sync doesn't work when the
+   lakehouse owner is a service principal" and, of delegated mode's
+   shortcuts, "The owner can't be a service principal" (read
+   2026-12-15); the identity article offers a principal as the owner,
+   and one scratch run settled neither (`security`'s gotcha), so the
+   gate takes the side no page faults. No page read bars a principal
+   owning an Eventstream (2026-12-15), but a managed identity owner "may
+   require the identity to be re-associated" once its credentials change
+   (the identity article).
+4. **The caller holds what the owner needs**: read and write on the
+   item ([Associate Identity
+   reference](https://learn.microsoft.com/rest/api/fabric/core/items/associate-identity(beta)),
+   read 2026-12-15) and Write on every child (the identity article),
+   and Admin, Member or Contributor on the workspace, which a Write
+   share leaves out: on a Lakehouse, "otherwise, security isn't applied
+   to the SQL analytics endpoint" (the troubleshooting page), and on an
+   Eventstream as this gate's margin, since adding a destination needs
+   Contributor there (the topology row, `references/endpoints.md`).
+5. **The caller reaches what the item reads.** In delegated mode the
+   owner needs Fabric Read on each shortcut's source and destination
+   items (the troubleshooting page): check the caller's Read on each
+   OneLake target List Shortcuts names, every page of it, and its access
+   to each connection an external target or an Eventstream source
+   names, and its Read on each item a source names by `itemId`, a need
+   no page read states (2026-12-15). For each destination item an
+   Eventstream's Get Eventstream Topology names, check the role its
+   type's page states (`references/endpoints.md`); report one with none
+   stated, and a shortcut target naming neither, as unchecked.
+6. **Name the schedules that stay put.** Schedule ownership "is tracked
+   separately from ownership of the Fabric item" ([job
+   scheduler](https://learn.microsoft.com/fabric/fundamentals/job-scheduler#schedule-ownership-and-item-takeover),
+   read 2026-12-15); the page says a Take over leaves them with their
+   old owner and is silent on this call, so list them, by List Item
+   Schedules per job type, in the confirmation as keeping their owner.
+7. **Poll, then read every entry.** Poll a `202`'s `Location` to a
+   terminal state, then read its `/result`, which a direct `200`
+   returns as its body (the reference lists both); with no result,
+   report the operation state's `status` and `error`, run step 9, call
+   each child's owner unresolved, and stop. Each `assignmentStatus`
+   entry has its own `status`; the reference's sample shows a `Failed`
+   child beside a `Succeeded` parent. The call stops at the first child
+   that fails, so a child missing from the list was never tried:
+   compare with the children expected, its endpoint by Get Lakehouse.
+8. **Fix a failure before calling again.** The one documented
+   `errorInfo` code, `AssignmentFailed`, is "due to insufficient
+   permissions" (the reference), which a bare retry repeats. Fix the
+   caller's permission on that child, call once more on the parent, then
+   report each item's owner as it stands, a split included.
+9. **Verify on the parent** by Core Get Item `?include=defaultIdentity`,
+   which names the caller once it moved; the endpoint's own Get Item
+   carries no `defaultIdentity`.
 
 ## 7. When there is no write API, route it to a person
 
@@ -305,7 +425,9 @@ Produce a named route instead.
 - **DLP policies** are defined in the Microsoft Purview portal. Route to
   the Purview compliance owner.
 - **Item ownership** — "Currently, there's no API support for changing
-  ownership of Fabric items." Takeover is a portal action by someone
+  ownership of Fabric items", bar a Lakehouse and an Eventstream with
+  no Azure or Fabric Events source (below). Takeover is a portal
+  action by someone
   with read and write permission, it cascades to child items and cannot
   be done on a child directly. It leaves existing schedules with their
   old owner and authentication context, and a successful on-demand run
@@ -315,7 +437,17 @@ Produce a named route instead.
   Mirrored databases cannot change ownership at all — a broken one must
   be recreated. Semantic models, reports, dataflows and warehouses keep
   their own separate mechanisms. Route to the item's `creatorPrincipal`,
-  or to a workspace admin.
+  or to a workspace admin, but never to a `creatorPrincipal` that is a
+  service principal, as takeover does not cover one (§1): on the
+  Lakehouse measured, one read as `type` `User` with a null
+  `userPrincipalName` (`references/endpoints.md`, Get Item), so treat
+  such a `creatorPrincipal` as unconfirmed, not as a person.
+  **A Lakehouse, and an Eventstream with no Azure or Fabric Events
+  source, have an API**: Associate Identity (§6) makes its caller the
+  owner. Route their change to a holder of the workspace's Admin, Member
+  or Contributor role who can pass §6's gate, as a user for a Lakehouse,
+  and name the current owner from `defaultIdentity`, not
+  `creatorPrincipal` (§3, *Who owns an item*).
 - **A domain's default sensitivity label** can be set by a domain admin
   only through the portal, behind the "Domain admins can set default
   sensitivity labels for their domains (preview)" tenant setting; the
@@ -345,22 +477,31 @@ Produce a named route instead.
   independently, and 10,000 per tenant. Moving a workspace to another
   domain keeps its domain-level tags applied, but they may not be
   re-appliable there once removed.
-- **Catalog Search returns only `id`, `type`, `displayName`,
-  `description`, `catalogEntryType` and `hierarchy.workspace`** — no
-  label, endorsement or refresh state — and mixes `Workspace` entries
-  in with items. It cannot be the basis of a coverage statistic. Its
-  reference no longer lists excluded item types, and its `ItemType` enum
-  lists `Dashboard` and `Dataflow`, but no call here has shown a search
-  returning either (Catalog Search reference, read 2026-11-14).
-  What's New (2026-10-02) adds table discovery (preview): tables from
-  semantic models, lakehouses and mirrored databases, found by table
-  name, description or exact column name. The Search API reference still
-  says search covers only display name, workspace display name and
-  description, so the extension is undocumented there (2026-10-06).
+- **A Catalog Search item entry carries no label, endorsement or
+  refresh state.** It has `id`, `type`, `displayName`, `description`,
+  `catalogEntryType` and a `hierarchy` of `workspace`, plus
+  `workspaceApp` on a report or dashboard distributed through an app,
+  and a search mixes `Workspace`, workspace-app and `Object` (table)
+  entries in with items. It returns only what the caller can read, so it
+  gives no coverage statistic and no inventory count: take item counts
+  from Admin List Items or List Items. Its reference no longer lists
+  excluded item types, and its `ItemType` enum lists `Dashboard` and
+  `Dataflow`, but no call here has shown a search returning either
+  (Catalog Search reference, read 2026-12-15).
+  The workspace-app entries are documented only in Learn's catalog
+  overview, as is `hierarchy.workspaceApp`; the reference's
+  `CatalogEntryType` has no app value
+  ([overview](https://learn.microsoft.com/rest/api/fabric/articles/onelakecatalog/overview), read 2026-12-15).
+  Table entries come from `Lakehouse`, `SemanticModel` and
+  `MirroredDatabase` items, and one "is also returned when the search
+  text matches one of its column names or descriptions". They "carry no
+  endorsement or sensitivity label; governance metadata belongs to the
+  owning item" (Catalog Search reference, read 2026-12-15).
 - **Domain assignment is not access.** Assigning a workspace to a domain
   "doesn't affect item visibility or accessibility"; access is workspace
   role plus item permissions. All tenant users can see all domains.
-- **Nothing here was measured against a tenant** (2026-09-11). Where a
+- **Nothing here was measured against a tenant** (2026-09-11), bar the
+  calls `references/endpoints.md` dates 2026-12-15 and 2026-12-17. Where a
   behaviour matters and Learn is silent — what a deleted domain does to
   its workspaces, for one — say it is undocumented rather than
   predicting it.

@@ -21,9 +21,11 @@ and its reports from search for every user, and a model built on
 another doesn't inherit it
 ([Use Copilot with semantic models](https://learn.microsoft.com/power-bi/create-reports/copilot-semantic-models),
 read 2026-10-08). App-scoped Copilot in workspace apps is retiring:
-Learn says so without a date
+Learn schedules App Copilot's retirement for 2027-01-15
+([Copilot in Power BI and Microsoft Fabric](https://learn.microsoft.com/fabric/iq/connectors/copilot-power-bi-fabric),
+read 2026-12-15), though its apps page still gives no date
 ([Copilot in Power BI apps](https://learn.microsoft.com/power-bi/create-reports/copilot-apps-overview),
-read 2026-11-18), and the November 2026 feature summary says the
+read 2026-12-15), and the November 2026 feature summary says the
 experience and the app setup setting that enables it are removed in
 January 2027. Copilot within a report, one opened in a workspace app
 included, is not affected.
@@ -83,18 +85,21 @@ rule is the user's Microsoft Copilot licence, not their Power BI one
 (Free, Pro or PPU): Copilot (Premium) gets Fabric IQ and Work IQ,
 while Copilot Chat (basic) and M365 Copilot (basic) get Fabric IQ
 only, under basic licence limits. A Fabric administrator turns on
-*Make Microsoft Copilot available in Power BI and Fabric*, a preview
-setting off by default, and a Microsoft 365 administrator turns on
-*Fabric data available in Microsoft Copilot*. The first setting is
-apart from the standalone **Power BI Copilot**'s, and the two entries
-coexist. With the Microsoft 365 setting off, the entry may show but
-answers without Fabric data; RLS and OLS apply, and an enabled *Only
-show approved items in the standalone Copilot in Power BI experience*
-is honoured too. Announced, not yet in force: the Microsoft Copilot
-setting will be on by default, and the standalone Power BI Copilot
-retired, Teams and Mobile included
+*Users can use Copilot and other features powered by Azure OpenAI* and
+*Users can access Microsoft Copilot available in Power BI and Fabric*, a
+preview setting off by default until 2026-12-08 and on by default from
+then, and a Microsoft 365 administrator turns on *Fabric data available
+in Microsoft Copilot*. The Microsoft Copilot setting is apart from the
+standalone **Power BI Copilot**'s, and the two entries can coexist until
+the standalone one retires. With the Microsoft 365 setting off, the
+entry may show but answers without Fabric data; RLS and OLS apply, and
+an enabled *Only show approved items in the standalone Copilot in Power
+BI experience* is honoured too. Learn's schedule switches the standalone
+setting to off by default on 2026-12-08, an administrator able to
+re-enable it, and on 2027-01-15 retires standalone Power BI Copilot and
+App Copilot, the Home, Teams and mobile experiences included
 ([Copilot in Power BI and Microsoft Fabric](https://learn.microsoft.com/fabric/iq/connectors/copilot-power-bi-fabric),
-read 2026-11-07).
+read 2026-12-15).
 
 The Copilot Chat page mentions no AI instructions, AI data schema or
 verified answers, so the caveat above stands. Learn's Cowork page calls
@@ -115,9 +120,17 @@ Cowork's Power BI answers Frontier, against their own pages' GA
 
 For data agent specifics, invoke the `iq-items` skill and read its data
 agent reference, `references/data-agent/data-agent.md`.
-A data agent over this model takes no example queries, and verified
-answers, which Learn says steer its DAX, did not in one test: the caveat
-is in that reference, § The four configuration layers.
+A data agent over this model takes example queries and query templates
+in preview, configured in the agent with Write on the model; which
+runtime runs a DAX template Learn leaves unclear (the caveat is in that
+reference too). A model
+with Prep data for AI settings must have them imported there first,
+after which the agent reads none of its AI data schema, AI instructions
+or verified answers
+([Configure semantic model sources](https://learn.microsoft.com/fabric/data-science/data-agent-semantic-model-sources),
+2026-12-15). Until then they apply, and verified answers, which Learn
+says steer its DAX, did not in one test: the caveat is in that
+reference, § The four configuration layers.
 
 ---
 
@@ -127,7 +140,7 @@ Authoring is now available in **both** Power BI Desktop and the Power BI service
 
 1. Open the semantic model in Power BI Desktop, or select the model in the Power BI service.
 2. On the **Home** ribbon, click **Prep data for AI**.
-3. If the tabs are disabled, enable **Power BI Q&A** on the model first. Q&A itself retires in February 2027, extended from December 2026 by Microsoft's notice of 2026-09-10; `semantic-model-best-practices` has not caught up and still says December 2026 (re-read 2026-10-22).
+3. If the tabs are disabled, enable **Power BI Q&A** on the model first. Q&A itself retires in February 2027, extended from December 2026 by Microsoft's notice of 2026-09-10; Learn's data agent page on semantic model sources has not caught up and still says December 2026 (2026-12-15).
 4. Go to the **Add AI instructions** tab.
 5. Paste or author the instructions.
 6. Click **Apply**.
@@ -376,10 +389,10 @@ Hard limit. Plan for it.
 
 - **Structure** — semantic model is one unstructured blob; data agent has four configuration layers (agent, data source, description, example queries).
 - **Multi-source** — semantic model applies to exactly one model; data agent routes across up to 5 sources.
-- **Example queries / few-shot** — not available on the semantic model; dedicated feature on the data agent (but not on semantic-model data sources within the agent).
+- **Example queries / few-shot** — not available on the semantic model; a data agent feature, in preview on its semantic-model sources.
 - **Response formatting and conversational behavior** — explicitly out of scope for the semantic model; configurable on the data agent.
-- **Character limit** — semantic model is capped at 10,000; data agent has no single documented hard cap.
-- **Consumption surface** — semantic model instructions apply everywhere Copilot uses the model (reports, Q&A, the Copilot pane, downstream consumers; Microsoft 365 Copilot Chat unconfirmed, as above); data agent instructions apply only within the agent chat.
+- **Character limit** — semantic model is capped at 10,000; the data agent's own instructions at 15,000, as are a semantic model source's data source instructions (the `iq-items` data agent reference has the pages).
+- **Consumption surface** — semantic model instructions apply everywhere Copilot uses the model (reports, Q&A, the Copilot pane, downstream consumers; Microsoft 365 Copilot Chat unconfirmed, as above), though a data agent source that has imported them no longer reads the model's; data agent instructions apply only within the agent chat.
 - **Visibility to end users** — neither is visible to end users in the UI.
 
 ---
@@ -428,5 +441,5 @@ The three highest-leverage entry points (instructions, prep-for-AI overview, ver
 ### Linguistic schema (Q&A — overlaps with but is distinct from AI instructions)
 
 - [Q&A best practices](https://learn.microsoft.com/power-bi/natural-language/q-and-a-best-practices) — naming, synonyms, relationships. Per-column synonyms belong in TMDL `synonyms`, not in the AI instructions blob — this page explains the right home.
-- [Enable Q&A and Q&A data sources](https://learn.microsoft.com/power-bi/natural-language/q-and-a-data-sources) — turning Q&A on for the model (prerequisite for the "Prep data for AI" tabs to be enabled in Desktop and service). Its banner dates Q&A's retirement February 2027 (2026-10-06), the date Microsoft's 2026-09-10 notice set in place of December 2026; `semantic-model-best-practices` has not caught up and still says December 2026 (re-read 2026-10-22).
+- [Enable Q&A and Q&A data sources](https://learn.microsoft.com/power-bi/natural-language/q-and-a-data-sources) — turning Q&A on for the model (prerequisite for the "Prep data for AI" tabs to be enabled in Desktop and service). Its banner dates Q&A's retirement February 2027 (2026-10-06), the date Microsoft's 2026-09-10 notice set in place of December 2026; Learn's data agent page on semantic model sources, which replaced `semantic-model-best-practices`, still says December 2026 (2026-12-15).
 - [Intro to Q&A tooling](https://learn.microsoft.com/power-bi/natural-language/q-and-a-tooling-intro) — the Q&A setup window where synonyms and linguistic relationships live, with Copilot-suggested options.

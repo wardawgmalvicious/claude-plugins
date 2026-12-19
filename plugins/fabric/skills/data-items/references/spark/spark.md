@@ -93,24 +93,52 @@ only where a library needs it. Learn's
 [Choosing a notebook kernel](https://learn.microsoft.com/fabric/data-engineering/fabric-notebook-selection-guide)
 weighs the choice (read 2026-12-10). Its Delta feature table per engine
 is dated June 2026, against Runtimes 1.3 and 2.0, and the open-source
-engines ship often, so check a feature there, not here. In its order:
+engines ship often, so check a feature there, bar one a line below
+measured since or scopes by kernel, which overrules it. In its order:
 
 - **The table's Delta features.** No Python engine, delta-rs, DuckDB or
   Polars, writes deletion vectors, on by default from Runtime 2.0, and
   a write from one to a table that has them fails with compatibility
-  errors. delta-rs cannot read them either, nor can Polars, whose
-  `read_delta` and `write_delta` run on the `deltalake` Fabric pins
-  (Learn's [Delta Lake table format interoperability](https://learn.microsoft.com/fabric/fundamentals/delta-lake-interoperability#current-limitations),
-  updated 2026-10-07, read 2026-12-11), though the kernel guide's June
-  2026 table marks Polars' read supported: test a Polars read of such a
-  table first, or read it with DuckDB, which both pages give for it,
-  by `delta_scan`, which the interoperability page offers for "some
-  tables" `deltalake` cannot read. Neither delta-rs nor Polars reads
-  type widening or V2 checkpoints.
+  errors. **Reading them takes DuckDB's `delta_scan`, or on the 3.12
+  kernel `deltalake`'s `QueryBuilder`, each tried on the mounted path
+  alone, `abfss` untried.** On 3.12, against a Runtime 2.0 table with
+  one row deleted, `deltalake` 1.5.0's
+  `DeltaTable(...).to_pyarrow_table()` and Polars 1.34.0's `read_delta`
+  and `scan_delta` each refused the table, "not yet supported by the
+  deltalake reader" or "by the polars delta scanner", on the mounted
+  path, `to_pyarrow_table()` and `read_delta` by `abfss` too, while
+  `QueryBuilder().register(<name>, DeltaTable(...)).execute(...)` and
+  duckdb 1.4.5's `delta_scan` returned the nine rows left (observed
+  2026-12-15, a client workspace, one run). The refusal names the
+  table's reader features, not its rows, and deletion vectors are a
+  Runtime 2.0 table's default feature, at reader 3 and writer 7, in
+  the feature matrix of Learn's
+  [Delta Lake table format interoperability](https://learn.microsoft.com/fabric/fundamentals/delta-lake-interoperability);
+  the run's column-mapped table, created without
+  `delta.enableDeletionVectors`, carried them too. So those calls refuse
+  Runtime 2.0's tables whether or not a row was deleted. On 3.12,
+  `QueryBuilder`'s read overrules for that call the interoperability
+  page's § Current limitations, which says the pinned `deltalake` reads
+  no deletion vectors, and Polars' refusal overrules the kernel guide's
+  June 2026 table, which marks Polars' read supported (both read
+  2026-12-15). On 3.10 and 3.11, which pin `deltalake` 0.18.2, Polars
+  1.6.0 and duckdb 1.2.2, nothing was probed: expect `deltalake` and
+  Polars to refuse, whatever the kernel guide's table marks, as the
+  interoperability page says, naming `deltalake` as Polars' backend,
+  though 3.12's Polars refused in its own scanner; read with
+  `delta_scan` there, untried at 1.2.2, which the interoperability page
+  offers for "some tables" `deltalake` cannot read. Neither
+  delta-rs nor Polars reads type widening or V2 checkpoints.
   Spark alone writes V-Order, which speeds Direct Lake reads,
   and liquid clustering, identity and generated columns, Change Data
-  Feed and type widening. delta-rs and Polars lack column mapping, and
-  no Python engine reads a shallow clone.
+  Feed and type widening. Polars lacks column mapping. `deltalake`
+  writes it only from python-v1.6.1, past every kernel's pin (its
+  release notes, read 2026-12-15). On 3.12 its `QueryBuilder` read a
+  renamed column, as DuckDB's `delta_scan` did, where
+  `DeltaTable(...).to_pyarrow_table()` refused the table, which carried
+  `deletionVectors` too (the same run); on 3.10 and 3.11 the kernel
+  guide's no for delta-rs stands, unprobed. No Python engine reads a
+  shallow clone.
 - **The compressed data size.** Python engines are faster under about
   140 MB and still ahead at 1 to 2 GB; at 10 to 13 GB Spark with the
   Native Execution Engine is competitive and a single-node engine can
@@ -119,7 +147,19 @@ engines ship often, so check a feature there, not here. In its order:
   1 GB or growing to it, starting on a single-node 8-vCore session from
   the starter pool, which starts in about 5 seconds and scales out with
   no rewrite. Between 1 and 10 GB, where the engines trade places,
-  benchmark on real data.
+  benchmark on real data, each run its own job, not in an open session.
+  Give both engines 8 vCores: the Python notebook by `%%configure`, and
+  Spark by an Environment on the starter pool with one executor, since
+  that pool by default adds a worker within minutes
+  (Choosing a notebook kernel, read 2026-12-16). Alternate the two over
+  several runs, confirm every run produced the same rows, and time each
+  from submit to finish, recording its session start apart, since a slow
+  start can decide a small job: the kernel guide gives this setup about
+  5 seconds with a prewarmed pool, while customized compute can take
+  2 to 5 minutes (Spark compute overview, read 2026-12-16). An
+  Environment's compute is editable only once a workspace admin turns on
+  **Customize compute configurations for items** (Spark compute
+  configuration settings, read 2026-12-16).
 - **The workload's shape.** API orchestration, REST or gRPC calls and
   small interactive exploration suit the Python kernel, whose default
   node is 2 vCores to the starter pool's 8.

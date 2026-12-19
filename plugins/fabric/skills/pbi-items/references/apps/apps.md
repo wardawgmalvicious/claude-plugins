@@ -177,7 +177,7 @@ which holds is unmeasured.
 | --- | --- |
 | Git integration | yes, with no preview flag ([Supported items](https://learn.microsoft.com/fabric/cicd/git-integration/intro-to-git-integration#supported-items), read 2026-12-01) |
 | Deployment pipelines | yes, with no preview flag, and deployment rules apply ([Supported items](https://learn.microsoft.com/fabric/cicd/deployment-pipelines/intro-to-deployment-pipelines#supported-items), read 2026-12-01) |
-| fabric-cicd | on `main` only: `OrgApp` and `OrgAppAudience` are item types there and absent at `v1.4.0`, the latest release ([constants.py](https://github.com/microsoft/fabric-cicd/blob/main/src/fabric_cicd/constants.py), read 2026-12-01), so check the installed version |
+| fabric-cicd | yes, from 1.5.0; install 1.6.0 or later, which fixed audience publishing and needs Python 3.11 or later; before upgrading, read *Troubleshooting* in `deploy`'s `references/fabric-cicd.md` (its *Item-type caveats* has Org App Audience; [changelog](https://github.com/microsoft/fabric-cicd/blob/main/docs/changelog.md), read 2026-12-15) |
 | REST | yes, by `updateDefinition` on each item |
 
 **None carries a permission**: a pipeline copies no item permissions

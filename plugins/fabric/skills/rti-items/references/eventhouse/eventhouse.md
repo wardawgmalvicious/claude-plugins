@@ -60,7 +60,7 @@ Item definitions: the table above.
 .show table T details               // row count, extent count, size
 .show functions
 .show materialized-views
-.show database principals           // who has what role
+.show database principals           // cluster + database roles; not table roles (Permission Model)
 ```
 
 ## Schema Evolution
@@ -296,6 +296,40 @@ engines are the `security` skill's.
 ```
 
 Layered with **Fabric workspace roles** (Admin/Member/Contributor/Viewer). `restrict access` and security functions provide RLS.
+
+**`.show database <db> principals` lists cluster and database scope,
+never table scope, and each row is a Fabric-made `Trident Group` or an
+app** (observed in four workspaces of one client estate, 2026-12-12):
+
+- `Cluster …` roles: two groups whose `PrincipalFQN` holds the
+  **eventhouse item's** ID, not the workspace's, one `AllDatabasesAdmin`
+  and one `AllDatabasesViewer` with `AllDatabasesMonitor`, and an app
+  with `AllDatabasesMonitor`. Every database in the eventhouse lists the
+  same `Cluster …` rows: workspace roles and an eventhouse share reach
+  all its databases alike, as Learn's RBAC and Eventhouse overview pages
+  say (read 2026-12-12). So a second database bounds reads only for a
+  principal granted at database scope, by a share of that database or
+  an `.add database` command, never for a workspace role or an
+  eventhouse share.
+- `Database <id> …` roles: two groups holding **that database's** ID,
+  one `Admin` and one `Viewer` with `Monitor`, its share's edit and
+  view. Learn grants database `Monitor` by command only, so the pairing
+  is undocumented.
+- Table admins show only in `.show table T principals`: each table
+  listed its creator, the principal `.show journal` names, as
+  `Table Admin`.
+
+Masking each GUID to keep identities out of the output makes every
+group read alike, hiding whose it is and how many there are. Group by
+role set instead, then test each FQN `has` the eventhouse's and the
+workspace's IDs:
+
+```kql
+.show database MyDB principals
+| extend Role = replace_regex(Role, '[0-9a-fA-F-]{36} ', '')
+| summarize Roles = array_sort_asc(make_set(Role)) by PrincipalFQN, PrincipalType
+| summarize Principals = count() by RoleSet = strcat_array(Roles, '+'), PrincipalType
+```
 
 A **database shortcut** in an eventhouse can share selected subitems (tables, shortcut tables, materialized views, functions) instead of the whole source database, GA since September 2026 (Learn, 2026-10-06).
 

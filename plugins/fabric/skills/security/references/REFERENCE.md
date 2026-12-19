@@ -38,6 +38,11 @@ The 3 highest-leverage entry points (security overview, permission model, OneLak
 - [Authenticate with workspace identity](https://learn.microsoft.com/fabric/security/workspace-identity-authenticate) — using workspace identity in connections, supported data sources via the connector overview.
 - [Trusted workspace access](https://learn.microsoft.com/fabric/security/security-trusted-workspace-access) — accessing firewall-enabled ADLS Gen2 via workspace identity + resource instance rules. Shortcuts, pipelines, COPY INTO, semantic models, AzCopy. F SKU only; ARM templates required.
 - [Enable service principal for admin APIs](https://learn.microsoft.com/fabric/admin/enable-service-principal-admin-apis) — tenant-setting requirement for SPN-driven admin and update API calls.
+- [Fabric managed identity overview (preview)](https://learn.microsoft.com/fabric/security/fabric-managed-identity-overview) — against workspace identity, the tenant setting, the item creation policy that can restrict it, the Entra tags `Microsoft Fabric Identity` and `fabric-FMI-id:<itemId>`, and the Govern tab's inventory (read 2026-12-17).
+- [Fabric managed identity permission model](https://learn.microsoft.com/fabric/security/fabric-managed-identity-permissions) — Read, Write, ReShare, Bind and Assume, and the workspace roles that grant each (read 2026-12-17).
+- [Create and manage a Fabric managed identity](https://learn.microsoft.com/fabric/security/fabric-managed-identity-create) — the `/v1/workspaces/{ws}/managedIdentities` calls, a create's 201 or 202, and delete and restore: a soft delete stops its tokens, a restore keeps its IDs (read 2026-12-17).
+- [Grant a Fabric managed identity access](https://learn.microsoft.com/fabric/security/fabric-managed-identity-use) — granting to its service principal, and why sharing a connection with it doesn't change how the connection authenticates (read 2026-12-17).
+- [Fabric managed identity support and limitations](https://learn.microsoft.com/fabric/security/fabric-managed-identity-support) — the region list, `properties.entraState` (`Healthy`, `Unhealthy`, others to tolerate), and the 10,000-identity tenant default, workspace identities included (read 2026-12-17).
 
 ## Network security
 

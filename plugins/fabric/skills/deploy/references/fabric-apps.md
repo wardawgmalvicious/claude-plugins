@@ -135,9 +135,15 @@ workspace.
 | `npx rayfin up`, `--workspace <name>` for another stage | creates or reuses the app item, syncs `rayfin.yml`'s settings, applies the schema and storage folders, builds and uploads static content | [deploy](https://learn.microsoft.com/fabric/apps/deploy-app), [dev and prod](https://learn.microsoft.com/fabric/apps/dev-prod-workflow) |
 | Git integration, then deployment pipelines | the item definition, versioned in Git and promoted between stages | [source control](https://learn.microsoft.com/fabric/apps/source-control) |
 | Get, Create (`AppBackend`) or Update Item Definition | the same definition, scripted, with no commit, sync or pipeline run | the same page, § Automate with public APIs |
-| fabric-cicd, `fab deploy` | nothing: `AppBackend` is missing from the library's `ItemType` enum | `src/fabric_cicd/constants.py`, `main` at `e044d1e1`, read 2026-11-18 |
+| fabric-cicd, `fab deploy` | by fabric-cicd 1.6.0 or later, the full definition, less what *App Backend* in [fabric-cicd.md](fabric-cicd.md#item-type-caveats-the-ones-that-bite) names; `fab deploy` follows the library version the Fabric CLI pins, which was not read | `src/fabric_cicd/constants.py` and `docs/reference/item_types.md` at `6f23e72b09`; Learn's [lifecycle guide](https://learn.microsoft.com/fabric/apps/fabric-apps-lifecycle-management) does not list the library; both read 2026-12-15 |
 
-All three Learn pages above were read 2026-11-18.
+The Learn pages in the first three rows were read 2026-11-18.
+
+A library deploy that creates an app can outlast the default API timeout,
+as provisioning takes several minutes: raise
+`FABRIC_CICD_RETRY_API_MAX_DURATION_SECONDS`
+(`docs/reference/item_types.md` § App Backend at `6f23e72b09`, read
+2026-12-15).
 
 **`rayfin up --workspace` makes a second item, not a promotion.** It
 creates a separate app item in the other workspace and records a second
@@ -163,7 +169,9 @@ read 2026-11-18).
 
 On the Git, pipeline and definition-API routes, by
 [source control](https://learn.microsoft.com/fabric/apps/source-control)
-(read 2026-11-18):
+(read 2026-11-18), and on the library route, which deploys the same
+definition (*App Backend* in
+[fabric-cicd.md](fabric-cicd.md#item-type-caveats-the-ones-that-bite)):
 
 - **No data**: database rows, uploaded storage objects, user accounts
   and secret values stay behind. The definition is no backup.
@@ -172,11 +180,19 @@ On the Git, pipeline and definition-API routes, by
   values are kept.
 - **No remapping**: connector workspace and item IDs and absolute
   authentication redirect URIs are copied as they are, so review them
-  for the target.
+  for the target; the library rewrites them only by `parameter.yml`.
 - **Builds, not source**: `frontend/static-app.zip` and
   `functions/functions-app.zip` are deployable builds, so the source
   stays in its own repo; `functions-app.zip` travels with
   `deploymetadata.json`.
+- **A compiled-in backend URL stays the source's**: Fabric regenerates
+  `rayfin.config.json` for the target, but a frontend with the backend
+  URL and publishable key compiled in keeps calling the source app, and
+  sign-in typically fails. Rebuild it to load the runtime configuration,
+  as `resolveRayfinConfig` from `@microsoft/rayfin-client` does
+  (`docs/reference/item_types.md` § App Backend at `6f23e72b09`, read
+  2026-12-15; the library's page, and the other routes carry the same
+  built `frontend/static-app.zip`).
 - **The schema does apply**: an import applies schema changes to the
   target, and a removed or changed entity or field can destroy data.
 - **The exported `rayfin.yml` is runtime config**, not the project's
@@ -203,8 +219,25 @@ Add these to `SKILL.md` step 3's stops:
   `dist/commands/up/up.js`, `@microsoft/rayfin-cli` 2.0.0, read
   2026-11-18). A refused command suggests `--force` itself: show the
   operations or folders it listed and wait for the user's yes.
+- **A library publish that carries the app, in any stage**: where its
+  `data/dab-config.json` differs from the target's (Get Item Definition),
+  show the change, since removing or changing an entity or field can
+  destroy data. Where orphans go with `SQLDatabase` or `UserDataFunction`
+  in scope, show the `item_name_exclude_regex` (`unpublish.exclude_regex`
+  in `config.yml`, whose missing `unpublish` block unpublishes orphans)
+  that spares the app's child items, or they are deleted (*App Backend* in
+  [fabric-cicd.md](fabric-cicd.md#item-type-caveats-the-ones-that-bite)).
+- **A deploy of an app with functions, by any route, `npx rayfin up`
+  included**: read the owner of the app's child User Data Functions item
+  in the target, in its item settings, and where the deploying identity
+  is not that owner, stop and name the mismatch. Learn: "For apps with
+  functions, also verify that the deployment identity owns the User Data
+  Functions item; workspace access alone doesn't grant permission to
+  modify or publish its code"
+  ([lifecycle guide](https://learn.microsoft.com/fabric/apps/fabric-apps-lifecycle-management),
+  read 2026-12-15). A target without the app has no item to read yet.
 
-Permissions, each read 2026-11-18:
+Permissions, read 2026-11-18 unless dated otherwise:
 
 - **Deploy**: at least Edit on the app item
   ([deploy](https://learn.microsoft.com/fabric/apps/deploy-app)), and
@@ -225,6 +258,12 @@ Permissions, each read 2026-11-18:
   `ctx.getDataClient()` keeps the caller's data policies
   ([create with the CLI](https://learn.microsoft.com/fabric/apps/create-app-with-cli)).
   An owner change moves that identity: name it in the plan.
+- **Connectors with `application` authentication read their source as the
+  app owner**: where a service principal creates the App Backend, as on
+  its first library publish into a stage, grant that identity each
+  connected source item (`docs/reference/item_types.md` § App Backend at
+  `6f23e72b09`, read 2026-12-15), and, as the app's owner, each resource
+  its functions call (the bullet above).
 - **Semantic model connectors are delegated only**: each user needs the
   model's permission and a Power BI entitlement for it
   ([licensing](https://learn.microsoft.com/fabric/apps/licensing)).
