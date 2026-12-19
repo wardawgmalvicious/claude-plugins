@@ -156,6 +156,15 @@
         "./skills/tenant-config",
         "./skills/user-lifecycle"
       ]
+    },
+    {
+      "name": "azure-web",
+      "source": "./plugins/azure-web",
+      "category": "development",
+      "skills": [
+        "./skills/app-service",
+        "./skills/functions"
+      ]
     }
   ]
 }
