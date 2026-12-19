@@ -50,7 +50,10 @@ of wall time against about 158 end to end (2026-11-16, 2.1.326).
 
 **On the gate's yes, one batch at a time.** Fill
 [tester-prompt.md](tester-prompt.md) for each of the batch's skills, in
-the order the rows printed, with its batch paragraph, and launch each
+the order the rows printed, with its batch paragraph and the one group
+paragraph its group's kind takes, read by that file's numbered list: a
+plugin group's, a skills-directory plugin's or a standing group's, a
+skill in none taking none. Launch each
 as that file says, `--max-budget-usd 20` unless the user named another
 (the pilot child's own $2.33, 2026-11-03); the gate says it caps each
 child alone, not its hand-run arms, while each eval invocation has

@@ -102,7 +102,13 @@ session commits on its own branch and pushes nothing.
    printing nothing, run pre-commit run --from-ref <ref> --to-ref HEAD
    where .pre-commit-config.yaml exists, and review the range
    <ref>..HEAD by review-code where it is installed, else /code-review.
-   Fix a critical finding, commit, and run this step again.
+   Fix a critical finding, commit, and run this step again, reviewing
+   only the fix. Where a fix's review raises another, or a fix needs a
+   choice nothing has made yet, ask the user by AskUserQuestion before
+   fixing: fix once more, narrow the change, hand back as is with the
+   finding in the report, or stop here: run no other step, and end the
+   turn with a report whose first line is
+   hand-back <b>: stopped, unmarked, then the finding.
 4. Mark the branch. <b> is what git branch --show-current prints,
    <base> git merge-base <ref> HEAD, <tip> git rev-parse HEAD, and
    <time> what date -u +%Y-%m-%dT%H:%M:%SZ prints in the Bash tool.
@@ -115,7 +121,10 @@ session commits on its own branch and pushes nothing.
    worktree and edit nothing more. Never push, open a pull request,
    rename the branch or merge.
 6. A later message from <root> opening conflict, hook or critical
-   names what to fix: fix it here, then run steps 3 to 5 again. One
+   names what to fix: fix it here, asking first about a critical one
+   that needs a choice nothing has made yet or sits in a fix this
+   branch already made, then run steps 3 to 5
+   again, a critical fix reviewed as step 3 reviews a fix. One
    opening frozen names another branch's commit: fix nothing, and run
    steps 3 to 5 again. One opening landed or opened ends the work:
    report it, and ask the user to close this session.
@@ -147,8 +156,9 @@ start's `source_branch` reaches only one the app makes. **Worktree location** is
 
 **Then the parent reports and goes on.** Each child's note, as its
 turns end, opens with step 5's line, `hand-back <b>: marked <tip>`, or
-step 1's, `hand-back stopped: no worktree`: that child holds no branch
-to land, so pass it to the user and start none in its place unasked.
+step 3's, `hand-back <b>: stopped, unmarked`, or step 1's, `hand-back
+stopped: no worktree`. A child that stopped holds no branch to land, so
+pass it to the user and start none in its place unasked.
 
 ## The root's landing
 

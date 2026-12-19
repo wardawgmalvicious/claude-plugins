@@ -1,7 +1,9 @@
 # A target the user starts
 
-Read at `SKILL.md` step 2 when an issue in the chain needs the user,
-and at step 7 to report it. `$S` is the scratchpad. Past this file, the
+Read at `SKILL.md` step 2 when an issue in the chain needs the user, to
+build its row and the question, then after the answer and the launches
+it leads to, to print its line by § "The line", and at step 7 to report
+it. `$S` is the scratchpad. Past this file, the
 CLI reference, read live: where it contradicts a line here it wins, bar
 a dated measured line that names the page it overrules and the call
 that measured it, which a page changed since its date sends back to
@@ -64,18 +66,27 @@ pushd "<main checkout>" && claude --model <work-model> --effort <work-effort> -n
 - **Double quotes, no `$` and no `'`**, so the line runs pasted into
   cmd as into PowerShell.
 
-Print each line in a `powershell` fence of its own, under the launch
-table, its row there naming the issue as the user's, and write the
-lines to `$S/launch.md` with the table.
+The launch table's row names the issue as the user's, and
+`$S/launch.md` takes the lines with the table. **Print the lines only
+after the launch answer, a yes or a no, never before the question**:
+once the claims and launches it leads to are made, as that turn's last
+text, bar a closing status line, each in a `powershell` fence of its
+own under its issue's number and what it waits for. Never point to them
+as "above", or by `$S/launch.md` alone. The `AskUserQuestion` dialog
+can hide every word written before it in the turn, as the tool's own
+description warns, and its answer runs straight on to the claims and
+launches: a lead that printed two lines under its table, asked,
+launched a worker and ended its turn saying the lines were above and in
+`$S/launch.md` left the user seeing neither, the second time it had
+happened (observed 2026-12-15, 2.1.348).
 
 ## What the lead does with it
 
 - **It claims nothing.** `work-issue` claims its own card at its step 4,
   and its step 1 would read a card already In flight and assigned to its
   account as its own resume, looking for a worktree that is not there.
-- **The table's yes covers printing the lines, never running them**:
-  the user starts each session, when they choose. A no launches no
-  worker, and the lines stand, the user's to run.
+- **Either answer prints the lines, and neither runs them**: the user
+  starts each session, when they choose. A no launches no worker.
 - **Its session is no worker of this one's**: it takes no place under
   the cap, since this session neither starts nor stops it, and has no
   JSON to gate. It hands its branch over by `work-issue`'s

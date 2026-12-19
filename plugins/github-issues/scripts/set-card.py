@@ -157,7 +157,9 @@ stdout is the card as one JSON object: acting_as, repo, number, title, url,
 state, state_reason, GitHub's own (COMPLETED, NOT_PLANNED, DUPLICATE,
 REOPENED or null), duplicate_of, the number a duplicate names or null,
 board, item, status, priority, work_model, work_effort, each "" where blank,
-reopen_when, assignees, needs, the issue's needs:* labels, blocked_by, each
+reopen_when, board_fields, each single-select value of a field the board
+contract does not name, by its field's name, as a brief's board-fields sets
+one, and {} for none, assignees, needs, the issue's needs:* labels, blocked_by, each
 issue linked as blocking it, open or closed, as the view spells one, #N in
 this repo and OWNER/NAME#N in another, the first 50 read since GitHub's docs
 give no cap (read 2026-12-08), one hidden from the token, a SAML
@@ -210,6 +212,10 @@ PRIORITIES = tuple(sorted(handoff_status.PRIORITY_NAMES))
 WORK_FIELDS = {"work_model": ("Work model", "model", handoff_status.WORK_MODELS),
                "work_effort": ("Work effort", "effort", handoff_status.WORK_EFFORTS)}
 BLANK = "blank"  # a work field's value that clears it
+# The fields the board contract names, which the card's own keys report; a
+# single-select value of any other is the board's own, which a brief's
+# board-fields sets, printed under board_fields and never written here.
+CONTRACT_FIELDS = set(handoff_status.CONTRACT) | {name for name, _, _ in WORK_FIELDS.values()}
 # A close's reason as gh spells it, and as closeIssue's stateReason takes it.
 REASONS = {"completed": "COMPLETED", "not planned": "NOT_PLANNED", "duplicate": "DUPLICATE"}
 # The issue a duplicate names, read beside the card only for --duplicate-of.
@@ -237,6 +243,11 @@ WORKFLOW_ACTOR = "github-project-automation"
 # reference, read 2026-12-07): the Item closed workflow's Done move lands
 # as late, so it can follow a quick reopen and is not the move waited for.
 REOPEN_STATUS = "Open"
+# A card's fieldValues reads 50, as a project holds up to 50 fields, built-in
+# ones included (provision-board's board contract), so a board's own field
+# is never cut off; the read's cost counts requests, not values, so the 50
+# costs nothing over 20 ("Rate limits and query limits for the GraphQL API",
+# docs.github.com, read 2026-12-16).
 READ = Template("""query {
   viewer { login id }
   repo: repository(owner: $owner, name: $name) {
@@ -260,7 +271,7 @@ READ = Template("""query {
         nodes { ... on ProjectV2ItemStatusChangedEvent {
           createdAt status actor { login } project { id } } } }
       projectItems(first: 10, includeArchived: false) { nodes { id project { id }
-        fieldValues(first: 20) { nodes {
+        fieldValues(first: 50) { nodes {
           ... on ProjectV2ItemFieldSingleSelectValue {
             name field { ... on ProjectV2FieldCommon { name } } }
           ... on ProjectV2ItemFieldTextValue {
@@ -412,7 +423,11 @@ def find_card(data: dict, repo: pathlib.Path, key: str) -> dict:
     board = boards[0]
     item = next((i for i in issue["projectItems"]["nodes"]
                  if i and i["project"]["id"] == board["id"]), None)
-    values = handoff_status.card_values((item or {}).get("fieldValues", {}).get("nodes", []))
+    nodes = (item or {}).get("fieldValues", {}).get("nodes", [])
+    values = handoff_status.card_values(nodes)
+    own = {value["field"]["name"]: value["name"] for value in nodes
+           if value and value.get("name") and (value.get("field") or {}).get("name")
+           and value["field"]["name"] not in CONTRACT_FIELDS}
     match = handoff_status.MIRROR.match(issue.get("body") or "")
     mirrors = match.group(1) if match and (repo / match.group(1)).is_file() else None
     fields = {f["name"]: f for f in board["fields"]["nodes"] if f and f.get("name")}
@@ -441,7 +456,7 @@ def find_card(data: dict, repo: pathlib.Path, key: str) -> dict:
             "status": values.get("Status", ""), "priority": values.get("Priority", ""),
             "work_model": values.get("Work model", ""),
             "work_effort": values.get("Work effort", ""),
-            "reopen_when": values.get("Reopen-when", ""),
+            "reopen_when": values.get("Reopen-when", ""), "board_fields": own,
             "assignees": [a["login"] for a in issue["assignees"]["nodes"] if a],
             "needs": list(needs), "blocked_by": list(blockers), "hidden_blockers": hidden,
             "mirrors": mirrors},

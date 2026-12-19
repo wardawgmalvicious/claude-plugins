@@ -53,10 +53,7 @@ pins `GH_TOKEN`**: the
 Bash tool's `gh` is this machine's profile function, which picks the
 account by `git config user.name` (2026-11-03); `handoff-status.py`,
 `set-card.py` and `file-issues.sh` pin their own; and the login check
-below stops a shell where neither holds. Each command here ran as a
-plain command of its own in a worktree session, whose guard refuses any
-`export GH_TOKEN="$(…)"`, "too complex to verify" (2.1.317,
-2026-11-03).
+below stops a shell where neither holds.
 
 **Stop, with nothing filed, on any of these:**
 
@@ -69,7 +66,7 @@ plain command of its own in a worktree session, whose guard refuses any
   failing (`~/.claude/CLAUDE.md` § "Git identity is folder-scoped").
 
 **Warn, and file anyway, where the rule for briefs names no landing**:
-the last line prints `0`, or `No such file or directory`. The first
+the `grep -c` line prints `0`, or `No such file or directory`. The first
 `work-issue` run on that board then stops at its preflight, as one did
 in an organization's repo whose board took an issue the day it went live
 (2026-10-28; reproduced 2026-11-02), while filing stays useful. Say so
@@ -83,19 +80,35 @@ each in those words, and 8 none in their rule or root `CLAUDE.md`
 (2026-11-02). `provision-board`'s step 4 runs the same grep, so a
 change to either is made in both.
 
+**Past the stops, read the board's own fields**, each single-select
+field beyond the contract's with its options, as JSON, so a comma in a
+name shows, for step 2's drafts and step 4's check; `-L 100`, as `gh`
+lists 30 fields by default and a project holds up to 50:
+
+```bash
+gh project field-list <number> --owner <owner> --format json -L 100 > "<scratchpad>/file-issue.fields.json"
+jq -b -r '.fields[] | select((.options // []) != [] and (.name | IN("Status", "Priority", "Work model", "Work effort") | not)) | "\(.name | @json): \([.options[].name] | @json)"' "<scratchpad>/file-issue.fields.json"   # nothing: the board has no field of its own
+```
+
 ## 2. Draft each item
 
 **A subject in words is drafted here**, one `<stem>.md` per item in
 `<scratchpad>/file-issue/drafts/`. A caller's draft is used as it
 stands, and read through, bar a missing `work-` key, drafted by the
-table below and shown in step 4's table as a changed row, on any draft
-but a tracking parent's. A brief
-file under `docs/handoffs/` is no draft: it files with the keys it was
-pushed with, its Work cell shown as the file's, `—` where it has none,
-a blank one set on the card after filing by `gh project item-edit`,
-since the file on `main` is not edited here. **An issue
-that exists is drafted from
-itself**, by [references/reconcile.md](references/reconcile.md) § "Board".
+table below, **and bar a missing required board field**, added to its
+`board-fields` as the one option of step 1's read its body points to,
+which a caller such as `triage-inbox` drafts none of: each a changed
+row in step 4's table, the option's why under it, on any draft but a
+tracking parent's, which takes no `work-` key and needs no board field.
+**Where the body points to no one option, the draft goes without it**:
+step 4's check names it with the field's options, and the user picks. A
+brief file under `docs/handoffs/` is no draft: it files with the keys
+it was pushed with, its Work and Board fields cells shown as the
+file's, `—` where it has none. Its card is a mirror, so step 7 names
+each required field it leaves out for the user to set in the board's
+view, since the file on `main` is not edited here. **An issue that
+exists is drafted from itself**, by
+[references/reconcile.md](references/reconcile.md) § "Board".
 
 ```markdown
 ---
@@ -125,8 +138,8 @@ work-effort: <from the table below>
 ```
 
 - **The keys** are the repo's rule for briefs,
-  `.claude/rules/handoff-briefs.md` where it exists, step 1's last line
-  printing a count rather than `No such file or directory`: Read it with
+  `.claude/rules/handoff-briefs.md` where it exists, its `grep -c` line
+  in step 1 printing a count, not `No such file or directory`: Read it with
   the Read tool before the first draft, since nothing here loads it.
   A file queue's glob is `docs/handoffs/**`, which a draft in the
   scratchpad and an issue read through `gh` never match (2026-11-03),
@@ -137,11 +150,18 @@ work-effort: <from the table below>
   3; `needs`; `blocked-by` as issue numbers or brief filenames; `parent`
   for a sub-issue; `work-model` and `work-effort`, by the table below,
   or `tracking: true` in their place on a tracking parent; and the
-  optional `platform`, each from the board's options.
-- **No comment and no quoted value in the frontmatter**: the script
+  optional `platform`, each from the board's options. **A field of the
+  board's own that the rule requires**, on its `Board fields every
+  brief carries:` line or in its own words, takes `board-fields:
+  [<Field>=<Option>, ...]`, each option one step 1's read lists for
+  that field: no other key sets it. **An item holding a comma, `: `
+  or ` #` goes whole in double quotes**, `"Area=Ops, Run"`, a `"` or
+  `\` inside it written `\"` or `\\`: the key names every field, none
+  by hand.
+- **No comment and no other quoted value in the frontmatter**: the script
   reads each line as `key: value`, so a trailing `# note` becomes part of
   the value. A number is bare, `62`, since YAML reads ` #<n>` as a
-  comment; a value never holds `: ` or ` #`.
+  comment; no other value holds `: ` or ` #`.
 - **The stem and the title are the issue's identity.** The body opens
   with both, ``Filed as `<stem>` ("<title>")``, and `file-issues.sh`
   finds an issue by that opening, so an edited title or stem files a
@@ -255,8 +275,15 @@ Every item takes one verb, from [references/reconcile.md](references/reconcile.m
 **new**, **sub-issue**, **board**, **fold**, **close** or **declined**.
 Read it before the table.
 
-| # | Item | Verb | Issue | Title | Priority | Needs | Platform | Work | Links |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| # | Item | Verb | Issue | Title | Priority | Needs | Platform | Work | Board fields | Links |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+**Before the table is shown, run step 5's command on its new,
+sub-issue and board rows**, and settle what it prints by step 5's
+exits, so every board field is checked before the yes, not after it.
+**Board fields shows each `board-fields` item**, `—` where a row names
+none, and `<Field> blank` on a brief file's row for each `blank:` line
+the check printed, which step 7 names.
 
 **A sub-issue takes the one open parent whose scope clearly holds it**,
 from step 3's list, by the reference's § "Sub-issue"; two that fit are
@@ -272,6 +299,8 @@ Under the table:
   same `AskUserQuestion`;
 - each fold's edit to the body, as a diff, its comment, and each card
   field it moves, old value → new, by the reference's § "Fold";
+- each board field added to or changed in a draft, and why the body
+  points to its option, or that the user picked it;
 - each close's why, and each issue it blocks, which turns ready;
 - each decline's reason;
 - each `needs` phrase, any value but `user`, the one label every
@@ -283,8 +312,9 @@ Ask once, by `AskUserQuestion`: file the table as shown. **The user may
 change any row**, and a row changed to a fold is shown as a diff first.
 **A caller's approved table is that yes** for the rows it showed,
 verb, title and fields alike: `triage-inbox`'s step 5 table is one. A
-row that differs from it, a duplicate found here, a verb changed or a
-parent found for a row that named none, is asked again, **as is a
+row that differs from it, a duplicate found here, a verb changed, a
+parent found for a row that named none, or a board field added to or
+changed in its draft, is asked again, **as is a
 Deferred parent an open sub-issue will reopen that no line under the
 caller's table named**: the yes covers a reopen only where it showed
 one, and unasked the parent stays Deferred over its open child. So with
@@ -299,17 +329,24 @@ refuses a nested one.
 ## 5. Check every body before anything is written
 
 ```bash
-uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/scripts/brief-bodies.py" . <scratchpad>/file-issue/issues --blob https://github.com/<owner/name>/blob/<default-branch>/ --require-work --brief <scratchpad>/file-issue/drafts/<stem>.md
+uv run --no-project python "${CLAUDE_PLUGIN_ROOT}/scripts/brief-bodies.py" . <scratchpad>/file-issue/issues --blob https://github.com/<owner/name>/blob/<default-branch>/ --require-work --fields "<scratchpad>/file-issue.fields.json" --rule .claude/rules/handoff-briefs.md --brief <scratchpad>/file-issue/drafts/<stem>.md
 # where step 1 read PRIVATE or INTERNAL, the same line ending --allow-no-denylist
 ```
 
+**Step 4 runs this before its table, and it runs again after the yes**,
+as a row may have changed: **a `board-fields` item added or changed
+after the yes is a changed row, shown and asked again before step 6**.
 One `--brief` per new issue, sub-issue and board row, the brief file's
 own path for one under `docs/handoffs/`. `--require-work` fails a draft
 with no file missing either `work-` key, `no work-model`; a brief file
 files as pushed, and a draft marked `tracking: true` passes with
 neither, failing on either, `a tracking parent takes no work-model`.
+`--fields` and `--rule` hold each `board-fields` item to step 1's read
+and to the rule's `Board fields every brief carries:` line, printed
+back as `board fields required:`; a field the rule requires only in
+its own words is added as `--require-field "<Field>"`.
 A fold's edited body is
-counted the same way, without `--require-work`, into
+counted the same way, with none of those flags, into
 `<scratchpad>/file-issue/folds/`, from a wrapped copy in
 `<scratchpad>/file-issue/folds/briefs/` as
 [references/reconcile.md](references/reconcile.md) § "Fold" says: a
@@ -333,18 +370,23 @@ warns that no part was scanned for a term.
   `file-issues.sh` makes that label with no prompt, so one not named
   there, from a caller's table above all, is asked first, by
   `AskUserQuestion`. **A `denylist:` line ending
-  `so no term was counted` is always asked**, in that same question,
-  with the repo's visibility: it printed after step 4's yes, and the
-  user's yes to it files unchecked. An `exempt:` root's line, ending
-  `so nothing was counted`, asks nothing.
+  `so no term was counted` is always asked**, with the repo's
+  visibility: beside step 4's table where its run printed it, else in
+  that same question, since the user's yes to it files unchecked. An
+  `exempt:` root's line, ending `so nothing was counted`, asks nothing.
 - **Exit 1**: a denylisted term, a value outside the board's options, a
   `work-` key missing or on a tracking parent, a `tracking` value other
-  than `true`, a parent or blocker that names nothing, or a
+  than `true`, a `board-fields` item the script refuses, a parent or
+  blocker that names nothing, or a
   draft that cannot be filed,
   each on stderr by file. The count names the file, **never the term**:
   rewrite by kind and run it again. Nothing is filed meanwhile. A board
   row's hit is already on GitHub, so its reference says what to do.
-- **Exit 2**: no denylist to check against in a `PUBLIC` repo, or a
+  **A board field's line is settled by
+  [references/reconcile.md](references/reconcile.md) § "A board field
+  the check names"**, a pick the body cannot make being the user's.
+- **Exit 2**: no denylist to check against in a `PUBLIC` repo, a fields
+  file that is not the board's whole list, read again by step 1, or a
   usage error. Stop: filing unchecked where anyone can read it is the
   leak this check exists for.
 
@@ -358,9 +400,14 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/file-issues.sh" --owner <owner> --project <n
 
 Its `filed:` lines hold the numbers, `found:` one already filed and
 `board:` one put on the board. It sets each card's Status, Priority,
-Reopen-when, Work model and Work effort, labels each issue it files or
-is named, links each `parent` and `blocked-by`, then reads every card
-back. **Exit 1 stops for the user**,
+Reopen-when, Work model, Work effort and `board-fields`, labels each
+issue it files or is named, links each `parent` and `blocked-by`, then
+reads every card back. **A `board-fields` value the board cannot take
+stops the whole run first**, exit 1 with nothing filed: the board
+changed since step 1's read, so read its fields again and run step 5
+again, which names each brief: each row that changes is asked again.
+
+**Exit 1 stops for the user**,
 naming each `duplicate:`, `closed:`, `parent differs:` or `orphaned:`
 line: closing the duplicates, reopening an issue, moving a parent or
 replacing a card the board does not list, by the `hint:` lines, is the
@@ -373,7 +420,10 @@ by `uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n>
 --priority P<n> --work-model <m> --work-effort <e>`, its `High`,
 `Medium` and `Low` being `P1`, `P2` and `P3`, and read it back.
 Leave out each field the hint printed `blank`, and `--priority` for
-`Urgent`, which it cannot write and the user sets on the board.
+`Urgent`, which it cannot write and the user sets on the board. A field
+of the board's own, which the hint prints after Reopen-when, is set by
+`references/reconcile.md` § "Setting a card field by hand", since
+`set-card.py` writes none.
 **A Deferred card adds
 `--status Deferred --reopen-when "$(cat "<scratchpad>/file-issue/<n>.trigger")"`**,
 the hint's Reopen-when written to that file by Write first, never
@@ -419,6 +469,9 @@ with a ledger records it there.
   the last read gave it, or why it was not filed.
 - **Each parent reopened**: its number and the comment's URL, and its
   card as `set-card.py` read it back.
+- **Each field a mirror's card owes**: each `blank:` line's field, its
+  blank Work and an orphan's hint fields, the user's to set in the
+  board's view.
 - **What the caller owes**: a skill brief's `- **Issue**: #<n>` line,
   committed alone (`author-skill`'s filing reference); the numbers in
   `triage-inbox`'s commit message; a mirror's fold, in a commit.

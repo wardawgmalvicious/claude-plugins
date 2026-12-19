@@ -16,13 +16,13 @@ that lands. It lands every branch marked ready from one queue, its own
 workers' and those `work-issue` sessions hand it. Given **targets**,
 each a **brief stem**, the filename less `.md`, or a board issue as
 `#12`, it also runs each brief and whatever blocks it, or a parent
-issue's open sub-issues, as one chain, launching up to four workers at
-once, each in a fresh headless session. Given `test`, it retests the
-due stale skills, a headless tester each; given `audit`, it audits the
-due drift sources, a headless worker each; bare, it only
-lands. The user stands by for the prompts the landings raise, all of
-which come to this session: that is where their attention goes instead
-of a session per brief.
+issue's open sub-issues, as one chain, up to four headless workers at
+once. Given `test`, it retests the due stale skills, a tester each;
+given `audit`, it audits the due drift sources, a worker each; bare,
+it only lands. The user stands by here for the prompts the landings
+raise, not in a session per brief. **It does no other work in its own
+turns** than its run and the user's questions on it: any other ask goes
+to a session the user starts outside the main checkout; it starts none.
 
 **An issue is a brief kept on the repo's board** instead of in a file:
 its fields and labels stand for frontmatter, as
@@ -46,7 +46,7 @@ which `git branch -d` drops with their branches, and the freeze
 **After a compaction, Read this file again in full, with
 `landing-gate.md` and each part of the per-issue procedure the next
 round uses, before that round**: the skill comes back cut to its first 5,000
-tokens, which drops § 6's later steps and § 8, and a reference past that
+tokens, which drops about § 5 onward, and a reference past that
 size comes back as its path only (compaction docs, read 2026-10-30).
 Idle compaction, on by default past 200K, fires while this session waits
 for a message. **A lead compacts at its model's tuned window, `auto`**,
@@ -62,6 +62,30 @@ The worker's prompt is
 [references/worker-prompt.md](references/worker-prompt.md), and the
 steps it shares with `work-issue` the per-issue procedure, whose parts
 [../work-issue/references/preflight.md](../work-issue/references/preflight.md) lists.
+
+## Scope
+
+**A review rates a finding against this section**: a gap in what it
+guarantees is a bug; a case it only names and reports, or leaves out,
+is filed as an issue, never designed into a run.
+
+- **Guaranteed: nothing lands, launches or is written that should not
+  be.** A branch lands only by its `landReady` mark at its tip, one at a
+  time, rebased, checked and reviewed; a worker launches only once
+  every check its mode makes before a launch has passed, within the
+  cap; a failed check or gate stops what its step says it stops; § 8
+  holds; a compaction or restart changes none of it. The report names
+  every item in the run, with its state.
+- **Named and reported, never designed for: whether what waits gets
+  moving.** A round starts only on a worker's exit, a wait of its own
+  ending, or a message, so what no round sees, a reviewer's merge days
+  later, a user-started issue's deferral or its own pull request, a
+  card claimed or moved by hand or on another machine, leaves what it
+  holds parked, waiting or skipped in the report, named with what holds
+  it; the lead never watches or polls for it.
+- **Out of scope**: deciding a brief's needs, a tenant, Desktop or a
+  client repo's relink; a second lead in one main checkout, or two
+  machines' leads landing one repo; inbox notes, `triage-inbox`'s.
 
 ## 1. Preflight, from the main checkout
 
@@ -157,7 +181,8 @@ on nothing still run. No test has run this (`pull-request-landing.md`).
 `claim.md`'s § "Naming the worktree"; the chain prints its slug.
 
 **Skip any brief in the chain that a session cannot run alone**, with
-every brief it blocks, and run the rest:
+every brief it blocks, and run the rest; checks that run `pwsh` are no
+skip, by `worker-prompt.md`:
 
 - `status: deferred`, or a `needs` other than `[]`. A `needs: [user]` is
   a question for the user, not a call to make for them: an issue's alone
@@ -178,35 +203,32 @@ every brief it blocks, and run the rest:
 - A file of the brief's that a repo's `ask` or `deny` rule gates, by
   [references/permission-rules.md](references/permission-rules.md).
 
-**A brief whose checks run `pwsh` is no skip**: a `-p` worker with no
-PowerShell tool ran them by Bash (observed 2026-12-01, 2.1.334).
-
 **Briefs that touch the same files run in turn**, whatever the cap: a
 brief waits for each brief before it in the chain that shares a file
 with it to land, or to be skipped or stopped, so it branches from a
 `main` that holds the other's change. A brief's files are those its
 `## Where it lands` section names, else the repo paths its body names;
 one that names none runs with no other worker in flight. An evidence
-ledger, such as this repo's `docs/evidence/` files, holds no brief back:
-two that each append to one meet at step 6's rebase, which bounces the
-second to its worker. **A branch outside the chain counts too**, a
-`work-issue` session's or another lead's: before each launch, run
-`claim.md`'s § "Checking for a shared file", and a match makes the
-launch wait as a shared file in the chain does. One still waiting when
-the run ends is parked, naming that branch, and the freeze if it is set.
+ledger holds no brief back: two that append to one meet at step 6's
+rebase, which bounces the second. **A branch outside the chain counts
+too**, a `work-issue` session's: before each launch, run `claim.md`'s
+§ "Checking for a shared file", and a match makes the launch wait as a
+shared file in the chain does. One still waiting when the run ends is
+parked, naming that branch, and the freeze if it is set.
 
 **Then print the launch table, the run's one gate**, and write it to
 `$S/launch.md`: each brief in launch order, with its slug, its
 `work-model` and `work-effort` where it names them, its files, and what
 it waits for, a blocker or a shared file; each skipped brief, with why
-and what it blocks; and the cap, four workers at once. Ask once, by
-`AskUserQuestion` where the session has it, else by ending the turn on
-the question: launch with each brief's own recommendation, first and
-marked "(Recommended)", or with the session's defaults for every
-worker; the answer's free text can name one pair for all, or another
-cap. Add the answer to `$S/launch.md`. A no launches nothing, and this
-session goes on as a bare lead. Nothing else is asked: the user typed
-the command.
+and what it blocks; and the cap. Ask once, by `AskUserQuestion` where
+the session has it, naming each launch and user-started issue with its
+pair, each skip and the cap, as the dialog can hide the table, else by
+ending the turn on the question: launch with each brief's own pair,
+first and marked "(Recommended)", or the session's defaults for every
+worker; free text can name one pair for every worker, or another cap.
+Add the answer to `$S/launch.md`. A no launches nothing, this session a
+bare lead; `user-launch.md`'s lines, if any, end either answer's turn.
+Nothing else is asked: the user typed the command.
 
 ## 3. Launch the workers
 
@@ -251,20 +273,14 @@ nothing, then call `EnterWorktree` with the stem. Both routes work under
 `-p`; this one lets a brief measure another repo, which the worktree
 guard refuses from inside. The worktree, its branch `worktree-<stem>`
 and the lock named after the session appear when it enters, and the
-worktree claims the brief in the queue view from then on.
-
-**The worker is visible while it runs**: `claude agents --json` lists it
-as kind `interactive` with its pid, its `-n` name and its cwd, the
-worktree once entered, and `ListAgents` names it. `-n` outranks the
-`name-session` hook, so the name is the one passed.
+worktree claims the brief in the queue view from then on. It runs
+visible, by its `-n` name, as `worker-prompt.md`'s options say.
 
 ## 4. Wait
 
 Launch with `run_in_background`. The Bash tool re-invokes this session
-when a worker exits, with the exit code, so nothing polls. In an
-interactive session a background command has no time limit (2026-10-12).
-A coordinator that is itself a `-p` run has ten minutes per background
-command by default: pass `timeout` up to 7200000 there.
+when a worker exits, with the exit code, so nothing polls; a `-p`
+coordinator passes `timeout` up to 7200000, by `landing-gate.md`.
 
 **Each exit is one round**: gate that worker (step 5), land the queue
 (step 6), then launch what has become runnable (step 3). Edit nothing in
@@ -293,10 +309,7 @@ branch for landing only when all of these hold:
   branch holds at least one commit past HEAD, or past `origin/<default>`
   on the pull request route, which an issue's deferral need not;
 - the main checkout's `git status --porcelain` is what preflight saw: the
-  worker wrote nothing here. A difference only under `tests/skills/`,
-  with a `test-skill: <name>` row in `ListAgents`, is that tester's
-  fixtures or stamp, not the worker's: say so, and gate again once its
-  commit lands, rather than stopping the run.
+  worker wrote nothing here, a tester's files aside, by `landing-gate.md`.
 
 **Anything else stops that worker, not the run.** Print the worker's
 `result`, each denial's `tool_name` and command or file, any `errors` or
@@ -308,11 +321,9 @@ stderr holds, and its resume line, with a prompt naming the stop, by
 cd '<main checkout>' && claude --resume <session_id> --model <m> --effort <e> (Get-Content -Raw '<S>/<stem>.gate-stop')
 ```
 
-Resume by the result's `session_id`, never the `-n` name: `-p` sessions
-are kept out of the picker that name resolution uses, and a name resume
-exits 1 with nothing on stdout. Only a resume launched inside the
-repository returns to the worktree. Leave the worktree, the branch and an
-issue's card In flight, so the claim holds for whoever resumes it.
+Resume by the result's `session_id`, never the `-n` name, launched
+inside the repository. Leave the worktree, the branch and an issue's
+card In flight, so the claim holds for whoever resumes it.
 
 Skip every brief in the chain it blocks; the rest run on. **A worker
 that stopped for the user**, on a decision or a need its brief did not
@@ -361,15 +372,13 @@ with what the coordinator adds:
    range touches is a tester mid-run: ask for the word once it says its
    stamp is written, never on its idle notice, since its turns end while
    its probe arms run.
-3. **The lock**, on a worker of this session's. `git worktree list
-   --porcelain` may still read `locked claude session <stem> (pid N)`:
-   a `-p` run leaves its lock for a later session's sweep. With the pid
-   gone or reused, `git worktree unlock` it; alive as `claude.exe`, or no
-   pid in the reason, a lock set by hand, stop: a session or person holds
-   it ([references/landing-gate.md](references/landing-gate.md#the-lock)).
+3. **The lock**, on a worker of this session's: unlock the one its `-p`
+   run left with the pid gone or reused, and stop on one held by a live
+   `claude.exe` or `node.exe`, or naming no pid, by
+   [references/landing-gate.md](references/landing-gate.md#the-lock).
    A `work-issue` session, or a worker back from a stop, holds its own
-   lock while it waits for the reply, as the protocol has it: a lock stops
-   no rebase or fast-forward, only the removal, so it waits for the sweep.
+   lock while it waits for the reply: a lock stops no rebase or
+   fast-forward, only the removal, so it waits for the sweep.
 4. **Rebase, check and review**, by `fast-forward-landing.md`'s commands,
    keeping its subshell. A rebase auto mode refuses goes to the user,
    whose word in the conversation lets it run. A branch whose `landReviewed`
@@ -378,8 +387,8 @@ with what the coordinator adds:
    only a patch it shows changed or new; any other, a worker's of this
    session above all, has it on its whole range, its Markdown read for
    claims too; each target ends `intent: #<n>`, or `intent: <path>`.
-   **Any review, however small, is a `review-code` call, or without it
-   `prep.md`'s `/code-review` fallback: no read by eye.**
+   **Any review, however small, is `review-code`'s, its fallback's or
+   the repo's named reviewer's, by `prep.md`: no read by eye.**
 5. **Fast-forward behind a second landing check**, in one command, so
    a session that entered the main checkout since the wait never has
    the tree moved under it; then the tail's deploy and check, or the
@@ -398,14 +407,9 @@ with what the coordinator adds:
    the `landed` reply, so closing that session is the user's only step
    and no word need reach this one: no tool ends an interactive session,
    since `claude stop` and `rm` reach only background ones (2026-10-29).
-   **A folder still there after the removal's exit 255 is not a sweep
-   done**: a process holds it, so report the folder and its likely
-   holder, by `landing-gate.md`'s § "The landing queue", and force
-   nothing while it holds; the folder outlives the holder, and the next
-   run's preflight sweeps it once empty, by `preflight.md`'s
-   § "Preflight, from the main checkout". After exit 128 git refused the
-   removal, a lock or a dirty tree, and its error says which.
-   A brief file's worktree goes only with the brief
+   **A folder left after the removal is no sweep done**: read it by
+   `landing-gate.md`'s § "The landing queue", which tells exit 0, 128
+   and 255 apart. A brief file's worktree goes only with the brief
    gone from `main`: one waiting for `test-skill` step 10 keeps both,
    the view reading `merged`, and the worktree holds the claim until the
    check passes.
@@ -420,8 +424,8 @@ with what the coordinator adds:
 
 **The coordinator bounces, never fixes**, bar a tester's stamp conflict
 (`test-mode.md`): the worker that wrote a change mends it. A rebase
-conflict, a hook failed on the branch's own commits or a critical
-`review-code` finding aborts any rebase still stopped, unsets the mark and
+conflict, a hook failed on the branch's own commits or a critical review
+finding, by prep.md, aborts any rebase still stopped, unsets the mark and
 goes back in `lead-hand-off.md`'s words: `conflict #<n>: <paths>`,
 `hook #<n>: <hook-id>` or `critical #<n>: <finding>`. A `work-issue`
 session, or a worker back from a stop, gets it by `SendMessage`, and marks
@@ -478,9 +482,7 @@ by [references/export-offer.md](references/export-offer.md), read then.
   its first failed gate.** Each brief costs what it does by hand, and
   four at once, the user's call of 2026-11-15, spend a usage
   window four times as fast, so a run is bounded by its targets and the
-  launch table's yes. A landing that fails bounces to its
-  worker instead. A parent's sub-issues that touch different files
-  gain nothing by waiting, and those that share one still run in turn.
+  launch table's yes.
 - **Never work around a denial.** The classifier's own rule says the
   response is another safe alternative or the user; a worker that
   tunnels the same action is the bypass that rule names. Stop that
@@ -505,5 +507,3 @@ by [references/export-offer.md](references/export-offer.md), read then.
 - **This skill's `model:` lasts one turn**, so after its first turn the
   coordinator runs on the session's model; a worker's model and effort
   are its `--model` and `--effort` flags.
-- **Not in scope**: deciding briefs that need the user, a tenant or
-  Desktop; inbox notes, which `triage-inbox` takes.

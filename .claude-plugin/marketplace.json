@@ -49,6 +49,7 @@
       "source": "./plugins/github-issues",
       "category": "development",
       "skills": [
+        "./skills/audit-issues",
         "./skills/file-issue",
         "./skills/group-issues",
         "./skills/lead-sessions",

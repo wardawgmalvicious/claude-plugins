@@ -113,6 +113,11 @@ the brief. A worker that deferred leaves the brief with
 `status: deferred` and a `reopen-when`, and `lint-briefs` fails the
 commit without one, so a deferral that passed `commit-changes` has it.
 
+**A main checkout that differs only under `tests/skills/`, with a
+`test-skill: <name>` row in `ListAgents`, holds that tester's fixtures
+or stamp, not the worker's**: say so, and gate again once its commit
+lands, rather than stopping the run.
+
 ## The stop
 
 ```powershell
@@ -407,7 +412,7 @@ landing](#this-repos-landing) says, never a request of the
 coordinator's own:
 
 ```bash
-<clear>; rc=$?; { [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && git merge --ff-only "$B"; echo "exit=$?"   # 1: a session it holds entered since the wait; wait again; git's own refusal is also 1, and its message says so
+<clear>; rc=$?; { [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } || exit "$rc"; git merge --ff-only "$B"; echo "exit=$?"   # 1: a session it holds entered since the wait; wait again; 2, or another code of the clear's: stop, and print why; git's own refusal is 1 or 128, and its message says so
 ```
 
 **A bounce** reads a conflict's paths before the abort, and unsets the

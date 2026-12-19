@@ -250,11 +250,18 @@ the board and the account once for the run. **Stop on any of these:**
   assigned to the acting account alone is `work-issue`'s resume, its
   step 1; `lead-sessions` stops on any card in flight.
 - **A parent**: `gh issue view <n> --json subIssuesSummary` reads a
-  `total` above 0. It holds no work of its own, so take its open
+  `total` above 0. It is never claimed or worked, so take its open
   sub-issues instead, as [§ "The ready order"](#the-ready-order) lists
   them. With every one closed, the queue view reads `all <total>
   sub-issues closed: close it`: one
   [§ "Closing a parent"](#closing-a-parent) leaves to the user.
+  **A body asking for work no sub-issue holds is filed, not worked
+  there**: `work-issue`'s pick of sub-issues offers, by
+  `AskUserQuestion`, to file that work by `file-issue` as a sub-issue
+  of `<n>`, and on a yes works the new one as `<n>`, its card read
+  again. Offered as the parent's own work, one such scope was worked on
+  the parent, whose finishing commit then said `Closes #<n>` by
+  `work-issue`'s step 6 (observed 2026-12-17, 2.1.352).
 
 **Then `work-issue` compares the card's Work model with its session's,
 before any write**, on the card it will work, a parent's picked
@@ -327,7 +334,7 @@ blocked one names what it waits for in the view's table.
 ## Closing a parent
 
 **No commit closes a parent**: a commit says `Closes #<n>` for its own
-issue alone. A parent holds no work and closes with its last sub-issue
+issue alone. A parent is never worked, and closes with its last sub-issue
 (`provision-board`'s `references/board-contract.md` § "Parents and
 sub-issues"), but a commit cannot know it is the last while a sibling
 lands beside it, so no commit of one parent's four sub-issues carried the
@@ -343,3 +350,33 @@ line, its last three landing within 25 minutes (2026-11-01).
   push or the merge
   closes the last sub-issue, the queue view reads `all <total>
   sub-issues closed: close it`.
+
+**A check holds the rule, since a default writes against it**:
+`work-issue`'s step 6 puts `Closes #<n>` on the finishing commit, and
+it did so on a parent worked by mistake, this section in context
+(observed 2026-12-17, 2.1.352). So run this over the range right after
+the finishing commit and at prep, `<range>` being `<default>..HEAD`, or
+on the pull request route `origin/<default>..HEAD` after `git fetch
+origin`, as local `<default>` lags there:
+
+```bash
+n=$(git rev-list --count <range>) && [ "$n" -gt 0 ] && git log --format=%B <range> | grep -ioE '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?):? *#[0-9]+' | grep -oE '[0-9]+$' | sort -un | while read -r m; do t=$(gh issue view "$m" --json subIssuesSummary -q .subIssuesSummary.total) || { echo "stop: #$m did not read"; continue; }; [ "$t" = 0 ] || echo "stop: #$m is a parent, $t sub-issues: ask the user"; done; echo "checked: ${n:-no} commits"   # a pass is a checked: line counting 1 or more, and no stop: line
+```
+
+**Only a `checked:` line counting 1 or more passes**: a range git
+cannot read prints `checked: no commits` after its `fatal:`, an empty
+one `checked: 0 commits`, and a missing line means the call never ran
+whole (observed 2026-12-17). **A `stop: … is a parent` line holds the
+landing until the user's word**: name the parent and each commit whose
+message closes it, and ask, as this procedure rewords no commit itself.
+**`did not read` is no pass**: read that number by hand. It reads each
+keyword GitHub closes by, any casing, colon or not, before `#<m>` in
+this repository, and passed a leaf issue, a `Refs` line and `disclosed
+#<m>` while it stopped on two parents and an unknown number (observed
+2026-12-17, gh 2.106.1). **A keyword naming `<owner>/<repo>#<m>` or a
+URL, or with a tab before `#<m>`, goes unchecked**: name any the
+range's messages hold in prep's gate question, or in a sender's own
+gate before its hand-off where it runs prep without that one, each
+coming before any hand-off, push or merge; never only in step 9's
+report, which on the pull request route can follow the merge that
+closes it.

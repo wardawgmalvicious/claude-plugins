@@ -2,7 +2,8 @@
 
 Part of the per-issue procedure, read from the preflight on wherever
 the repo's landing bullet names a pull request: its base check before
-the worktree, then `work-issue`'s step 8 and `lead-sessions`' step 6.
+the worktree, `work-issue`'s levelling of it after the claim, then
+`work-issue`'s step 8 and `lead-sessions`' step 6.
 Its placeholders are [preflight.md](preflight.md)'s.
 
 **A repo's landing bullet names this route, and only then does a session
@@ -42,14 +43,72 @@ grep -n -A1 '"worktree"' .claude/settings.json                    # no match, a 
   seconds, and falls back to the cached ref (worktrees page, read
   2026-10-30). So the `git fetch` above is what makes it so. `head` works
   only with `main` level with `origin/<default>`: stop on it otherwise,
-  its fix the key's removal.
+  its fix the key's removal, bar `work-issue` under `<behind>` below.
 - **`<ahead>` above 0 stops**: `main` holds commits no route here lands.
   Print them for the user.
 - **`<behind>` above 0 reads a stale tree**, which the re-measure would
   trust. With the tree clean and the placement line of [§ "This repo's
   landing"](fast-forward-landing.md#this-repos-landing) at `exit=0`, run
   `git merge --ff-only origin/<default>`. Otherwise leave it, and read
-  the evidence by `git show origin/<default>:<path>`.
+  the evidence by `git show origin/<default>:<path>`. **Under `head`,
+  `work-issue` goes on with `<ahead>` at 0**, and levels its worktree
+  after the claim, below. A lead's worker launch still stops on it.
+
+**`work-issue` levels its worktree's base after the claim**, on this
+route whatever the base: its step 4 runs these in the worktree right
+after `EnterWorktree`, before the branch description, so a session
+that ends before them leaves no branch its resume would find.
+
+```bash
+git merge --ff-only origin/<default>                        # "Already up to date." where level
+git rev-list --left-right --count HEAD...origin/<default>   # must read 0 0
+```
+
+**A branch just cut holds no commit of its own**, so the fast-forward
+cannot conflict and moves no other session's `HEAD`: a client repo's
+session, `<ahead>` 0 and `<behind>` 6 under `head` with a peer in the
+main checkout, read `0 0` after it (observed 2026-12-15, 2.1.347). On
+a level base the count reads `0 0` at once, and so checks that nothing
+reached `<default>` between the preflight's count and the worktree.
+
+**`0` and a count above it runs both lines once more**: a fetch
+elsewhere can move `origin/<default>` between them, the merge having
+exited 0. **Anything but `0 0` then stops, and undoes the claim.**
+`<ahead>` above 0 is a commit `origin/<default>` lacks, such as one
+committed to the main checkout's `<default>` after the preflight's
+count, which its branch check cannot see, and a merge refused as no
+fast-forward leaves it so: print the commits,
+`git log --oneline origin/<default>..HEAD`, as the `<ahead>` bullet
+does. `0` and a count above it again is a merge refused for another
+reason, such as an untracked file where `origin/<default>` adds a
+tracked one: print the merge's own output. **Its fix is the user's**:
+the local commit pushed by its own pull request or dropped, once the
+session that made it is done, or the file the error names moved aside;
+then `work-issue` on `<n>` again.
+
+**Leave by `ExitWorktree` `keep`, never `remove`**, which refuses a
+branch past its starting commit, as a fast-forward leaves it
+(`land-branch`'s `references/linked-worktree.md`), and may ask where
+nobody can answer. Then, from the main checkout, remove the worktree
+and its branch, and release the claim as `work-issue`'s step 4 says of
+a failed entry. The branch holds only what the branch it was cut from
+or `origin/<default>` holds, and the tree no edit, so neither loses
+work:
+
+```bash
+git worktree remove .claude/worktrees/<slug>; echo "exit=$?"   # 255 with the folder held: fast-forward-landing.md's bullet on a folder left; 128: a lock or a file, below
+git branch -D worktree-<slug>                                  # -d refuses while local <default> lags
+```
+
+**`exit=128` is a lock or a file in the tree.** A lock still naming
+this session's pid after the `keep`, on `git worktree list
+--porcelain`'s `locked` line, is one a refused `EnterWorktree` by name
+left: `git worktree unlock .claude/worktrees/<slug>`, then both lines
+again (`land-branch`'s `references/linked-worktree.md`). Another
+session's lock, or a file in the tree, keeps the worktree: skip the
+`git branch -D`, release the claim all the same, since nothing there is
+this issue's work, and name the worktree and its branch in the report,
+for the user to remove before `work-issue` on `<n>` again.
 
 **The landing.** `work-issue` runs it in its worktree after prep's
 gate, dropping the `-C` and the subshell; `lead-sessions`' coordinator
@@ -62,8 +121,8 @@ git fetch origin
 git -C .claude/worktrees/<slug> rebase origin/<default>          # the first push only; never once a pull request is open
 (cd .claude/worktrees/<slug> && pre-commit run --from-ref origin/<default> --to-ref HEAD)
 (cd .claude/worktrees/<slug> && pre-commit run --hook-stage pre-push --from-ref origin/<default> --to-ref HEAD)   # the scans of the commits, as fast-forward-landing.md's head says why; the push runs them again only where the clone installed pre-push
-git range-diff <base>..<tip> origin/<default>..worktree-<slug>   # a prepped branch: = was reviewed; review-code reads each ! patch and any new one, intent: #<n>
-git diff --stat origin/<default>...worktree-<slug>               # no prep: a language review-code's description names, Markdown among them: invoke it on this range, intent: #<n>
+git range-diff <base>..<tip> origin/<default>..worktree-<slug>   # a prepped branch: = was reviewed; review-code reads each ! patch and any new one, intent: #<n>, less the files the repo's landing bullet gives another reviewer, which its reviewer reads (prep.md)
+git diff --stat origin/<default>...worktree-<slug>               # no prep: a language review-code's description names, Markdown among them: invoke it on this range, intent: #<n>, less the bullet's files, which its reviewer reads
 git branch -m worktree-<slug> <branch>                           # a commit type, as user-scope CLAUDE.md § "Branch naming" has it
 git log --oneline origin/<default>..<branch>                     # this issue's commits alone, or stop
 git push -u origin <branch>
@@ -72,8 +131,8 @@ gh pr view <branch> -R <owner>/<repo> --json number,url,headRefOid
 ```
 
 Where `review-code` is not installed, [§ "Preparing to
-land"](prep.md#preparing-to-land)'s `/code-review` fallback reviews the
-range instead, weighing its findings as that section says.
+land"](prep.md#preparing-to-land)'s `/code-review` fallback reviews
+what `review-code` would have, weighing its findings as that section says.
 
 - **`land-branch` owns the account and the body**: load it by the Skill
   tool, `git:land-branch` where the `git` plugin serves it, its args
@@ -369,7 +428,9 @@ git rev-parse <branch>                                               # must equa
   at the mark's `<tip>` stands for each `=` line, and `review-code`
   reads each `!` patch, as the landing's own `git range-diff` line has
   it; with none on record, or on a worker of the lead's, `review-code`
-  reads the whole `origin/<default>..<branch>`, `intent: #<n>`, before the
+  reads the whole `origin/<default>..<branch>`, `intent: #<n>`, less the
+  files the repo's landing bullet gives another reviewer, which its
+  reviewer reads, by [prep.md](prep.md#preparing-to-land), before the
   pass's step 2. A critical finding takes the fallback, not a bounce:
   the branch is pushed, so its fix is the `fix first:` reply's below,
   or `work-issue` on `<n>` for a worker of the lead's.

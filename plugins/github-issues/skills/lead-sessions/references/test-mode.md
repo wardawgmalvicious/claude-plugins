@@ -84,7 +84,10 @@ Fill `work-issue`'s
 [tester-prompt.md](../../work-issue/references/tester-prompt.md) for
 the skill as it says, its `<dir>` the folder just made, its `<group>`
 `<skill-dir>`'s second segment, its `<stamp-script>` this file's,
-and no smoke paragraph, since a backlog
+the one group paragraph its group's kind takes, read by that file's
+numbered list: a plugin group's, a skills-directory plugin's or a
+standing group's, a skill in none taking none, and no smoke paragraph,
+since a backlog
 row has no `owed`; write it to `$S/<name>.prompt` with Write. Launch it
 by `run_in_background`, from the worktree, in a subshell, so this
 session's own cwd stays the main checkout:

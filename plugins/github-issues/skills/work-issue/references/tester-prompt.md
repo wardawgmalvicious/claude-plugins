@@ -77,10 +77,29 @@ backlog retest's, takes none:
 in place of the full retest.
 ```
 
-For a skill in a standing group, one the repo deploys at user scope,
-as its instructions list them, add one paragraph after the same
-one, and after the smoke
-paragraph where there is one:
+A skill in a group takes one group paragraph, added after the same
+one, and after the smoke paragraph where there is one, by the group's
+kind. `<group-dir>` is the folder holding the skill's, its `dir`'s
+parent, and the first of these that holds is the kind:
+
+1. **A plugin group**: the repo's `.claude-plugin/marketplace.json`
+   lists a plugin whose `source`, less a leading `./` and a trailing
+   `/`, is `<group-dir>`, served in place.
+2. **A skills-directory plugin**: `<group-dir>` holds its own
+   `.claude-plugin/plugin.json`, and no marketplace entry lists it.
+3. **A standing group**: one the repo deploys at user scope, as its
+   instructions list them.
+
+A skill in none, as one in the repo's `.claude/skills/`, takes no group
+paragraph. Read the first two from the worktree, `<group-dir>` written
+with no `./`:
+
+```bash
+jq -b -r --arg s "<group-dir>" '.plugins[] | select((.source | strings | sub("^\\./"; "") | rtrimstr("/")) == $s) | .name' .claude-plugin/marketplace.json   # a name: 1
+test -f <group-dir>/.claude-plugin/plugin.json; echo "exit=$?"   # exit=0, and no name above: 2
+```
+
+For a standing group:
 
 ```text
 <name> is in the standing group <group>, so ~/.claude/skills lists the
@@ -89,17 +108,42 @@ worktree's copy, on --setting-sources project,local, as test-skill
 step 7 says.
 ```
 
-For a skill in a plugin group, one the repo's marketplace serves in
-place, put this paragraph in place of the standing-group one:
+For a plugin group:
 
 ```text
 <name> is in the plugin <group>, which this machine loads from the main
 checkout: run every arm on --setting-sources project,local with
---plugin-dir naming a scratch copy of this worktree's <group> folder,
-its plugin.json given its marketplace entry's skills paths, and one
-more --plugin-dir per plugin its dependencies name, as test-skill's
-guide to reading a failure says. A copy of the skill alone leaves
-${CLAUDE_PLUGIN_ROOT} literal and tests the harness.
+--plugin-dir naming the copy of this worktree's skills/<group> folder
+that test-skill's probe script builds by -PluginTree and -PluginGroups,
+its plugin.json given its marketplace entry's skills paths, and one more
+--plugin-dir per plugin its dependencies name, at the path the script's
+report gives each. Name in that one run's -PluginGroups every folder
+under skills/ the plugin reaches, by a dependency or by a skill's ../
+path to another group: the report gives a plugin under plugins/ by its
+path in this worktree, and a NOTE for any other dependency it did not
+build, and a second run into the same -PluginTree is refused. A copy
+of the skill alone leaves ${CLAUDE_PLUGIN_ROOT} literal and tests the
+harness.
+```
+
+For a skills-directory plugin:
+
+```text
+<name> is in <group>, a skills-directory plugin this machine loads from
+the main checkout as <group>@skills-dir, its folder a junction to the
+checkout's skills/<group>: run every arm on --setting-sources
+project,local with --plugin-dir naming the junction to a clone of this
+worktree's HEAD that test-skill's probe script builds by -Payload,
+-LinkDir and -LinkGroups, and one more --plugin-dir per plugin its
+dependencies name, at the path the script's report gives each. A step
+that finds its checkout through the group folder's link, or in the
+folders above it, then finds the clone, as it finds the main checkout
+when deployed. The clone takes committed work only, so the arms run
+without any path uncommitted here; the script's NOTE counts them, and
+its "commit them" is no order to commit. A second run into the same
+-LinkDir is refused. A
+slash arm sends /<group>:<name>, not /<name>; a model-invoked arm keeps
+its prose query.
 ```
 
 For a child of `work-issue`'s retest, which runs beside the rest of its
@@ -138,14 +182,68 @@ claude -p -n "test-skill: <name>" --permission-mode auto --permission-prompts no
 - **"<command> <name>" first, on stdin**: the skill is typed only, so
   its description is not listed and no prose request reaches it; only
   the slash path does. Git Bash rewrites a leading-slash argument to a
-  path under the Git install (`test-skill` step 8, 2026-09-02), and
-  stdin is no argument. The pilot's first user record was the
-  `test-skill` expansion (the pilot skill's `tests/skills/<name>/README.md`,
-  where the repo keeps one).
+  path under the Git install (test-skill's guide to reading a failure,
+  2026-09-02), and stdin is no argument. The pilot's first user record
+  was the `test-skill` expansion (the pilot skill's
+  `tests/skills/<name>/README.md`, where the repo keeps one).
 - **The plugin-group paragraph**: a plugin's skill reaches its scripts
   by `${CLAUDE_PLUGIN_ROOT}`, which a copy of the skill alone leaves
   literal, and a bare `--plugin-dir` on the group lists none of its
   skills; test-skill's guide to reading a failure has the measure.
+- **The skills-directory paragraph**: neither other paragraph fits such
+  a group. A probe's copy of the skill alone lists it as `/<name>`, not
+  the `/<group>:<name>` it deploys by, and the group has no marketplace
+  entry to take `skills` paths from, its own manifest listing each skill
+  folder. **The junction is the shape the group deploys in**, so every
+  lookup the skills make runs as it does live: a plain copy holds no
+  checkout, and a clone's own folder no link. A lead's testers on two
+  such groups passed on their own wording, by routes that differed per
+  skill (2026-12-18, each skill's `tests/skills/<name>/README.md`):
+  - `clean-user-folder` ran on a plain copy of its group, its arms
+    reading nothing above it.
+  - `prune-installs` ran on a probe-script clone's `skills/machine`,
+    where its scripts, which look in the folders above, found the
+    clone's checkout.
+  - `add-tool` and `diagnose-machine` ran on that clone's folder too,
+    where their lookup through the group folder's link target failed,
+    `Cannot bind argument to parameter 'Path' because it is null`; it
+    passed only when run by hand on the live junction to the main
+    checkout, and no arm ran through a junction.
+  - `audit-machine-security` ran one arm on a junction to a clone's
+    folder, where that lookup passed, and one on a plain copy, where it
+    failed; none on the clone's folder itself.
+  - `audit-repo` and `provision-deploy-identity`, of the other group,
+    ran on probe-script catalogs.
+
+  `clean-user-folder`, `add-tool` and `audit-machine-security` recorded
+  `init` naming the plugin `<group>@inline`. Through such a junction,
+  `${CLAUDE_SKILL_DIR}` kept the junction's path and the link-target
+  lookup printed the clone's root (`audit-machine-security`'s junction
+  arm), and run by hand from each of the three skills' folders through
+  a `-LinkDir` junction it printed the clone's root too, where on a
+  clone's folder and on a `-PluginTree` copy it failed (observed
+  2026-12-18, pwsh 7.7.1). No tester
+  has run this paragraph's `-LinkDir` route, which is unmeasured. Its
+  slash line is the shape those runs sent, a typed-only skill's arms
+  sending `/<group>:<name>`; a model-invoked skill's routing arms send
+  prose, as test-skill's routing queries do.
+- **The kinds' order**: a skills-directory group is still deployed at
+  user scope, its folder one link, so the repo's instructions list it
+  with the standing groups, and a plugin group may hold a manifest of
+  its own; read in another order, either takes the wrong paragraph.
+- **"test-skill's probe script builds by -PluginTree and
+  -PluginGroups"**: with no such option, two testers of a plugin group
+  copied it by hand and wrote its `plugin.json`, which auto mode allowed
+  and need not have, as it refused a tester's own setup twice; a third
+  built a catalog instead, which put the skills a folder deeper, under
+  the plugin's `skills/`, loaded a skill of another group as the
+  plugin's and gave the manifest a keyword (2026-12-18). The option
+  copies the group whole, two folders below its tree, so a path such as
+  `${CLAUDE_PLUGIN_ROOT}/../../drafts` stays in the probe, and each
+  other group named with it sits beside it, as a skill's `../` path to
+  another group expects. It copies no checkout around the group and
+  makes no link, so a step that looks for either finds none there, which
+  is why a skills-directory plugin takes `-LinkDir` instead.
 - **The smoke paragraph**: the child rates nothing itself, and
   `test-skill` runs its full matrix unless told the change is a rename;
   the parent read `owed` from `retest.md`'s `--base` row.
@@ -157,8 +255,8 @@ claude -p -n "test-skill: <name>" --permission-mode auto --permission-prompts no
   workers (`worker-prompt.md` there).
 - **"as it is in this worktree"**: the child's cwd is the worktree, so
   `.claude/skills/` loads from it and step 7's probe copies come from
-  it; only a standing group's junction points elsewhere, which the
-  extra paragraph covers.
+  it; only a standing group's junction and a plugin loaded from the
+  main checkout point elsewhere, which the group paragraphs cover.
 - **"Your scratchpad is <dir>"**: a headless `claude -p` had no
   scratchpad in its environment until 2.1.327, so "your scratchpad"
   named nothing; since 2.1.330 one a desktop-app or VS Code session
@@ -323,4 +421,6 @@ one Haiku run, to results, each with no refusal, while the parent's
 guard refused `claude plugin eval --help` (2.1.317).
 **Unmeasured**: a failed retest's fix loop. A failure there is a stop:
 report it with the child's resume line as [retest.md](retest.md)
-prints it, and correct this file.
+prints it, and correct this file. A tester building its plugin copy by
+the probe script's `-PluginTree`, or its junction by `-LinkDir`, which
+only its own suite has run (2026-12-18), is unmeasured too.

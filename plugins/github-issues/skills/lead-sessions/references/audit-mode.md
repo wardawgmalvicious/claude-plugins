@@ -59,7 +59,9 @@ table with why:
   names its partner.
 - **A source the precheck holds not due**: its `due` false, its `note`
   the why, `not due before <date>` for a Next floor ahead or `unchanged
-  since <sha>, checked <date>`. **An `unchanged` one is due all the
+  since <through>, checked <date>`, `<through>` the first value of
+  the row's **Through**: a SHA, a feed item's token or a page's head.
+  **An `unchanged` one is due all the
   same while an issue waits on its next audit, or its pair's**: that
   audit owes the issue its re-check. A floor ahead holds either way,
   as an audit before it has nothing past it to read. Place the
@@ -90,9 +92,79 @@ work them first, which leaves that source out of this run, or audit
 past them; and each worker's budget, `--max-budget-usd 20` across its
 turns unless the user names another. Ask by `AskUserQuestion` where the
 session has it, the launch's yes and each gate together, else end the
-turn on the questions. A no launches nothing, and this session goes on
-as a bare lead. **With none due, ask nothing**: print the table and go
-on as a bare lead.
+turn on the questions. A no launches nothing and records nothing, and
+this session goes on as a bare lead. **With none due, ask nothing**:
+supersede and record, below, print the table and go on as a bare
+lead.
+
+## Superseding an earlier run's Checked branch
+
+**On every launch's yes, and with none due, before any worker
+launches**, whether or not this run records a source, the lead
+supersedes each earlier run's **Checked** branch still unlanded, from
+the main checkout, one plain command each:
+
+```bash
+git branch --format='%(refname:short)' --list 'worktree-ledger-checked*'   # each an earlier run's, never landed
+git config --unset "branch.<B>.landReady"   # per branch listed; exit 5: it had none
+```
+
+**Its mark unset, step 6's queue never lands it**: left marked, it
+could land ahead of this run's worker for a source it recorded, and
+that worker's filing turn, finding the row changed since its base,
+would stop after its audit is paid for. Name each branch and the
+folder `git worktree list` pairs with it in the report, for the user
+to remove.
+
+## Recording the skipped sources
+
+**On the launch's yes, or with none due, the lead records each source
+the precheck skipped**: each the launch table lists as skipped for its
+`unchanged` alone, due by its age, held not due, and kept due by no
+issue waiting on its next audit or its pair's; a pair only where both
+its members' notes read `unchanged`. **No source this run launches a
+worker for is recorded**: on 2026-12-15 power-bi read `unchanged`
+with two issues waiting and launched, and a **Checked** cell beside
+its worker's row would have stopped whichever landed second. A floor
+ahead, a branch's, an age skip or a source the gate's answer leaves out
+records nothing, as no check passed alone. **Where the ledger's column
+table names no Checked**, as a ledger older than this step, record
+nothing and say so in the report. It is one commit for them all, the
+lead's own, with no worker, in a worktree cut as a worker's is, from
+the main checkout, one plain command:
+
+```bash
+git worktree add -b worktree-ledger-checked<n> .claude/worktrees/ledger-checked<n> HEAD   # <n>: none, else the first of -2, -3 … the superseding list leaves free
+```
+
+**`fatal: '<path>' already exists` names a folder with no branch
+listed**, left behind: the failed command still made
+`worktree-ledger-checked<n>` at `HEAD`, with nothing on it, which
+`git branch -D` deletes; name the folder in the report and take the
+next free `<n>` (git 2.56.1, 2026-12-15). Read the branch's own name
+for `worktree-ledger-checked`, and its folder for
+`.claude/worktrees/ledger-checked`, below.
+
+Read the worktree's `docs/audits/ledger.md` by its full path, the main
+checkout's own joined to `.claude/worktrees/ledger-checked`, and Edit
+each such row's **Checked** cell to today, by `date +%F` above, leaving
+**Run** and every other cell as they are; the ledger's column table says
+why. Then:
+
+```bash
+git -C .claude/worktrees/ledger-checked diff --numstat   # one line, <n> <n> docs/audits/ledger.md, <n> the sources recorded
+git -C .claude/worktrees/ledger-checked add docs/audits/ledger.md
+git -C .claude/worktrees/ledger-checked commit -m "docs(audit-source-drift): record the sources the precheck skipped on <today>"
+```
+
+Mark it by [landing-gate.md](landing-gate.md#the-landing-queue)'s mark
+commands, with no description, as a worker's `filed` branch is. Step 6
+lands it as § "Landing a headless worker's branch" lands a worker's, a
+ledger conflict included, its commands reading `worktree-ledger-checked`
+for `worktree-audit-<id>`, `.claude/worktrees/ledger-checked` for
+`.claude/worktrees/audit-<id>`, and the rows it recorded for this run's
+ids: no worker writes those rows, so either side landing first leaves
+the other's alone. With no source skipped that way, cut no worktree.
 
 ## A headless worker
 
@@ -103,8 +175,9 @@ the audit, the table, and the filing on the user's answer.
 [audit-worker-prompt.md](audit-worker-prompt.md) holds the three
 prompts. A pair is one worker under its partner's id.
 
-**Launch what the cap allows, in the table's order**, while fewer than
-four workers' processes run: a worker counts while a turn runs, never
+**Launch what the cap allows, in the table's order**, once § "Superseding
+an earlier run's Checked branch" has run, while fewer than four
+workers' processes run: a worker counts while a turn runs, never
 while it waits on the user. From the main checkout, one plain command
 each:
 
@@ -241,8 +314,10 @@ stops its source alone.
 
 Step 7's, per source: landed, with its post-rebase SHAs and its
 worker's last `STATUS:`; stopped, with its resume command; skipped, and
-why. Then **this session's own cost**, as `test-mode.md` § "The report"
-measures it. **A worker's cost** is its latest
+why, with the **Checked** commit's post-rebase SHA beside each source
+it recorded, or why it stopped, and any earlier run's branch it
+superseded. Then **this session's own cost**, as `test-mode.md`
+§ "The report" measures it. **A worker's cost** is its latest
 turn's `total_cost_usd`, never a sum of its turns', since each resumed
 turn's already counts the turns before it (§ "A headless worker"):
 give each turn's own as the difference from the turn before it. Name
@@ -300,6 +375,23 @@ and the first turn's JSON to name it says when.
   one source write one row from one base, so the first to land makes
   the second's row stale, which the filing prompt's ledger check stops
   on only after the audit is paid for.
+- **A skipped source's check goes in Checked, not Run**, the user's
+  call of 2026-12-15 that a skipped source be recorded: until then its
+  row kept its old **Run**, and the precheck's note lived only in the
+  launch table. Moving **Run** to today would reset its age, so a
+  source that moved the next day would wait `<days>` more with nothing
+  audited. **Checked** sits beside it, read by no due rule, and an
+  audit's row puts `—` back. Its branch is named off `audit-`, so
+  § "Due sources" never reads it as a worker's.
+- **No route for a source owed only a re-check**, left out on
+  2026-12-15. power-bi then launched with an empty window, since two
+  issues waited on its next audit for a Learn re-check, and its three
+  turns cost $2.38, the audit turn about $1.40 of it. A one-turn
+  re-check worker saves at most the other two, under $1, on the runs
+  where such a source turns up: one of 15 that day. That is less than
+  a fourth prompt in [audit-worker-prompt.md](audit-worker-prompt.md),
+  kept in step with the audit's re-check rules, would cost to keep
+  true.
 
 ## Measured, and not
 
@@ -330,4 +422,6 @@ $24.10 at list prices, compacting once at 356k. Unmeasured:
   and every 2026-11-30 worker's `modelUsage` named Opus 5.5 alone, but
   under a default model of `opus`, so the pin went unseparated again;
 - what a resume costs after the user's answer took over an hour, when
-  the conversation's cache is written again.
+  the conversation's cache is written again;
+- the skipped sources' **Checked** commit and its landing beside the
+  workers', written from reading on 2026-12-15.

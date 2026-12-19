@@ -40,8 +40,8 @@
 # for git config user.name in the working directory: a script's gh is
 # whatever it inherits or PATH finds first, and the raw gh.exe answers as
 # the keyring's active account, which may be another identity. A caller
-# needing no pin line matters in a worktree session, whose guard refuses
-# any export GH_TOKEN="$(...)" as too complex to verify (2.1.317,
+# needing no pin line mattered in a worktree session, whose guard refused
+# any export GH_TOKEN="$(...)" before Claude Code 2.1.345 (2.1.317,
 # 2026-11-03). gh reads an empty GH_TOKEN as unset, so one set empty, a
 # caller's pin that failed, stops the run, as does a mint that prints
 # nothing. Then it refuses unless gh acts as the account user.name names,

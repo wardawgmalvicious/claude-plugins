@@ -48,6 +48,10 @@ A brief states its own state in frontmatter, or an index states it:
               work-effort  low | medium | high | xhigh | max, optional
               platform     [fabric, claude, ...], optional: what the work
                            touches, each lowercase kebab
+              board-fields [Area=Pipelines, ...], optional: a value for
+                           each field of the board's own a repo's rule
+                           requires, each <field>=<option>, one holding
+                           a comma, ': ' or ' #' whole in double quotes
             Such briefs print grouped -- ready, needs you, a group for
             each other need, named for it (needs desktop, needs tenant),
             blocked, deferred -- by bucket, then oldest first, and one is
@@ -114,6 +118,28 @@ A brief states its own state in frontmatter, or an index states it:
             as no repo with work: dropped whole, a board provisioned that day
             read as `"repos": []`, which file-issue took for no board
             (2026-11-02).
+  Workflows  each active GitHub workflow whose newest run on the default
+            branch to reach a verdict was no pass prints as `failing:
+            <name>`, with that run's conclusion, date and URL. A push has
+            its session to watch its CI and a scheduled run has nobody:
+            one weekly workflow failed five runs in a row unsaid
+            (2026-12-16). A skipped run is no verdict, nor is one a newer run
+            superseded, and a pull request's run is that pull request's to
+            show, a fork's own `main` among them, so each is stepped past.
+            Any other cancelled run prints as `cancelled`: GitHub gives a run
+            that hit its job's time limit that conclusion, and one stopped by
+            hand, which prints until a later run finishes. Each workflow's
+            own runs are read, never one page of the repo's, which a busy
+            workflow fills within days. The reads are REST, since GraphQL
+            lists no repo's workflows, each a spawn beside the board's as
+            the same account: the repo's workflows, its default branch,
+            then each workflow's newest runs, and a failing one's file,
+            since GitHub keeps a workflow `active` once its file has left
+            the branch, and its last failure with it. A failed read says
+            why on the repo's `workflows:` line, as it may where the
+            board's works, needing the token's Actions permission. Either
+            line counts as work to show, and neither is a finding: --check
+            reads no workflow.
 
 A brief is any .md under docs/handoffs/ other than a README.md or an
 instruction file, a CLAUDE.md or AGENTS.md, other than anything under
@@ -156,13 +182,17 @@ entry carries parent: `#<number>`, `<owner>/<name>#<number>` for another
 repo's issue, or null. An issue off the board is in neither briefs nor
 findings, whose readers take it for queue work or a commit's blocker, but
 in the repo's off_board, each with its `#<number>` path, title and url.
+Each repo's workflows is null where none was asked about, as off GitHub or
+under --no-board, or {"failing", "note"}: each failing workflow's name, path,
+conclusion, date and url, and a note saying what was not read, or null, so an
+empty failing with a note is no clean bill.
 Each repo's counts tallies what the rest prints, so no reader counts rows by
 hand and miscounts them (2026-11-02, 48 and 49 against 50): briefs, groups
 (one count per GROUPS entry, zero included), needs (the "needs something
 else" briefs by the heading the tables print them under), in_flight, off_board,
-notes, findings and standalone: the board issues group-issues would group,
-those with no parent, no sub-issue open or closed, and no In flight card,
-which it leaves alone.
+failing_workflows, notes, findings and standalone: the board issues
+group-issues would group, those with no parent, no sub-issue open or closed,
+and no In flight card, which it leaves alone.
 Each repo's regroup lists the cues to type group-issues, one entry a line,
 empty when none holds: {"kind": "standalone", "count"} where standalone
 reaches STANDALONE_CUE, and {"kind": "parent", "path", "open", "triggers",
@@ -172,11 +202,13 @@ other than the user's, the signals group-issues groups by. open is GitHub's
 count; triggers and places read the sub-issues the board lists. A cue runs
 nothing: group-issues stays typed only.
 
---no-board reads files alone; --board-answer FILE, for tests, reads each
-repo's GitHub answer from a JSON object keyed `owner/name` instead, a node
-holding projectsV2 and issues as the queries ask for them, or a string for
-the error that stands in for one; a later page of issues is keyed
-`owner/name@<endCursor>`.
+--no-board reads files alone, no board and no workflow; --board-answer FILE,
+for tests, reads each repo's GitHub answer from a JSON object keyed
+`owner/name` instead, a node holding projectsV2 and issues as the queries ask
+for them, or a string for the error that stands in for one; a later page of
+issues is keyed `owner/name@<endCursor>`. A REST read is keyed by the path
+asked for, as `repos/owner/name/actions/workflows?per_page=100&page=1`, and a
+repo with no `repos/owner/name/` key is asked about no workflow.
 
 Stdlib only. Reads other repos and GitHub, and never writes to either.
 """
@@ -193,11 +225,12 @@ import pathlib
 import re
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from string import Template
-from typing import Union
+from typing import Any, Union
+from urllib.parse import quote
 
 INBOX = pathlib.Path.home() / "handoff-inbox"
 
@@ -232,10 +265,10 @@ NOTE_DATE = re.compile(r"^(\d{4}-\d{2}-\d{2})-")
 STATE_WIDTH = 46
 
 FM_KEYS = ("status", "priority", "needs", "blocked-by", "reopen-when", "written",
-           "work-model", "work-effort", "platform", "parent")
+           "work-model", "work-effort", "platform", "parent", "board-fields")
 # An issue's number, as parent and a blocked-by item take one.
 ISSUE_NUMBER = re.compile(r"[1-9][0-9]*")
-FM_LISTS = {"needs", "blocked-by", "platform"}
+FM_LISTS = {"needs", "blocked-by", "platform", "board-fields"}
 FM_LINE = re.compile(r"^([a-z][a-z-]*):[ \t]*(.*?)[ \t]*$")
 STATUSES = ("open", "deferred")
 PRIORITIES = ("1", "2", "3")
@@ -292,6 +325,14 @@ ISSUE_PAGES = 20  # 2,000 open issues a repo, past which a note says more were l
 REPOS_PER_QUERY = 10
 REMOTE_WORKERS = 8  # git spawns, one per swept repo
 ACCOUNT_WORKERS = 4  # one gh token and its queries per account
+ACTIONS_WORKERS = 16  # gh spawns side by side, an account: a repo's lists, then each workflow's
+ACTIONS_PAGE = 100  # GitHub's most, so a workflow that nearly always skips costs ten calls
+ACTIONS_MAX = 1000  # what GitHub answers one filtered listing of runs with, at most
+# A run's conclusion that passes, and one that says nothing of the workflow: it
+# has none while unfinished, or every job's own `if` skipped it. `cancelled` is
+# in neither: last_failure reads it by whether a newer run superseded it.
+PASSED = {"success", "neutral"}
+NO_VERDICT = {None, "skipped", "stale"}
 # One alias per repo, so one query asks for every repo an account holds.
 PROJECTS = Template("""
   $alias: repository(owner: $owner, name: $name) {
@@ -495,8 +536,18 @@ class Board:
     url: str
 
 
+@dataclass
+class FailedWorkflow:
+    """An active workflow whose last verdict on the default branch was no pass."""
+    name: str
+    path: str
+    conclusion: str
+    date: str
+    url: str
+
+
 class BoardError(Exception):
-    """Why an account's boards went unread, said once, its repos reading files alone."""
+    """Why a read of GitHub, a board's or a workflow's, went unanswered."""
 
 
 def needs_group(needs: list[str]) -> str:
@@ -521,6 +572,8 @@ class RepoReport:
     board_note: str = ""
     issues: list[Issue] = field(default_factory=list)
     off_board: list[OffBoard] = field(default_factory=list)
+    failing: list[FailedWorkflow] | None = None  # None until the repo's workflows are read
+    workflow_note: str = ""
 
     def unread_board(self, note: str) -> None:
         """Drop everything a board read set, so a repo read before a failure keeps none of it.
@@ -555,9 +608,12 @@ class RepoReport:
 
     @property
     def empty(self) -> bool:
-        """Whether the repo holds no handoff work, which the summary's count reads."""
+        """Whether the repo holds no handoff work, which the summary's count reads.
+
+        A failing workflow is work, and a board or a workflow left unread may be.
+        """
         return not (self.rows or self.briefs or self.notes or self.issues or self.off_board
-                    or self.board_note)
+                    or self.board_note or self.failing or self.workflow_note)
 
     @property
     def shown(self) -> bool:
@@ -626,6 +682,55 @@ def yaml_misread(value: str) -> str:
     return ""
 
 
+def split_quoted(text: str) -> list[tuple[str, bool]] | None:
+    """Split a board-fields list, an item in double quotes keeping its commas.
+
+    As brief-bodies.py's split_items reads one: a quote opens an item only at
+    its start and closes it at the next quote no backslash precedes, and a
+    backslash inside goes only before a quote or a backslash, which it keeps
+    as itself: YAML takes no other there.
+
+    Args:
+        text: The list, less its brackets.
+
+    Returns:
+        Each item, trimmed, with whether quotes held it, blanks dropped, or
+        None where a quote is never closed, text follows a closing one, or
+        a backslash inside one precedes neither a quote nor a backslash.
+    """
+    items: list[tuple[str, bool]] = []
+    position, end = 0, len(text)
+    while position < end:
+        while position < end and text[position] in " \t":
+            position += 1
+        quoted = position < end and text[position] == '"'
+        if quoted:
+            position += 1
+            item: list[str] = []
+            while position < end and text[position] != '"':
+                if text[position] == "\\":
+                    if text[position + 1:position + 2] not in ('"', "\\"):
+                        return None
+                    position += 1
+                item.append(text[position])
+                position += 1
+            if position == end:
+                return None
+            comma = text.find(",", position + 1)
+            comma = end if comma == -1 else comma
+            if text[position + 1:comma].strip():
+                return None
+            value = "".join(item).strip()
+        else:
+            comma = text.find(",", position)
+            comma = end if comma == -1 else comma
+            value = text[position:comma].strip()
+        if value:
+            items.append((value, quoted))
+        position = comma + 1
+    return items
+
+
 def read_frontmatter(path: pathlib.Path) -> Brief | None:
     """Parse a brief's frontmatter, or return None when it has none."""
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -652,13 +757,23 @@ def read_frontmatter(path: pathlib.Path) -> Brief | None:
             if not (raw.startswith("[") and raw.endswith("]")):
                 brief.problems.append(("frontmatter", f"`{key}` is not a list, [a, b]"))
                 continue
-            items = [item.strip() for item in raw[1:-1].split(",") if item.strip()]
-            for item in items:
-                if why := yaml_misread(item):
+            if key == "board-fields":
+                items = split_quoted(raw[1:-1])
+                if items is None:
+                    brief.problems.append(
+                        ("frontmatter", "`board-fields` holds a quote never closed, or text "
+                                        "after one that closes an item, or inside one a "
+                                        'backslash before neither " nor \\'))
+                    continue
+            else:
+                items = [(item.strip(), False) for item in raw[1:-1].split(",") if item.strip()]
+            for item, quoted in items:
+                # In quotes an item is a YAML string, whatever it holds.
+                if not quoted and (why := yaml_misread(item)):
                     brief.problems.append(
                         ("frontmatter",
                          f"`{key}` item {item!r} would not parse as plain YAML: {why}"))
-            brief.meta[key] = items
+            brief.meta[key] = [item for item, _ in items]
         else:
             if why := yaml_misread(raw):
                 brief.problems.append(
@@ -690,6 +805,13 @@ def validate(brief: Brief) -> None:
         if not PLATFORM.fullmatch(name):
             brief.problems.append(("frontmatter", f"platform {name} is not lowercase kebab, "
                                                   "as power-bi"))
+    # The shape alone: brief-bodies.py refuses the rest at filing, and
+    # file-issues.sh checks each against the board.
+    for position, item in enumerate(brief.items("board-fields"), start=1):
+        name, _, option = (part.strip() for part in item.partition("="))
+        if not (name and option):
+            brief.problems.append(("frontmatter", f"board-fields item {position} is not "
+                                                  "<field>=<option>"))
     if "parent" in brief.meta and not ISSUE_NUMBER.fullmatch(brief.get("parent")):
         brief.problems.append(("frontmatter", f"parent is {brief.get('parent') or 'empty'}; "
                                               "want an issue's number, bare"))
@@ -910,21 +1032,34 @@ def first_line(raw: bytes) -> str:
     return next(iter(raw.decode("utf-8", "replace").strip().splitlines()), "")
 
 
+def run_gh(args: list[str], env: dict[str, str], asked: str = "GitHub",
+           query: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
+    """Run gh, raising BoardError where it cannot start or answer in time.
+
+    Args:
+        args: The arguments after `gh`.
+        env: The whole environment, which holds the token or leaves it out.
+        asked: What gave no answer, as a timeout's message names it.
+        query: What gh reads on stdin, if anything.
+    """
+    try:
+        return subprocess.run(["gh", *args], input=query, capture_output=True,
+                              timeout=GH_TIMEOUT, env=env)
+    except FileNotFoundError:
+        raise BoardError("gh is not on PATH") from None
+    except OSError as error:  # a refused start: Defender's ASR, or no executable
+        raise BoardError(f"gh could not run: {error}") from None
+    except subprocess.TimeoutExpired:
+        raise BoardError(f"{asked} gave no answer in {GH_TIMEOUT} s") from None
+
+
 def gh_token(account: str) -> str:
     """The keyring's token for an account, so gh answers as it and not the active one."""
     if not account:
         raise BoardError("no git user.name to pick a gh account by")
     # A token already in the environment would answer for every account.
     env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
-    try:
-        result = subprocess.run(["gh", "auth", "token", "--user", account],
-                                capture_output=True, timeout=GH_TIMEOUT, env=env)
-    except FileNotFoundError:
-        raise BoardError("gh is not on PATH") from None
-    except OSError as error:  # a refused start: Defender's ASR, or no executable
-        raise BoardError(f"gh could not run: {error}") from None
-    except subprocess.TimeoutExpired:
-        raise BoardError(f"gh auth token gave no answer in {GH_TIMEOUT} s") from None
+    result = run_gh(["auth", "token", "--user", account], env, "gh auth token")
     token = result.stdout.decode("utf-8", "replace").strip()
     if result.returncode or not token:
         raise BoardError(first_line(result.stderr) or f"no gh account {account} in the keyring")
@@ -938,16 +1073,8 @@ def ask_github(token: str, parts: dict[str, str]) -> dict[str, dict | str]:
     The query goes on stdin: argv is one Windows command line, and visible.
     """
     query = "query {" + "".join(parts.values()) + "\n}"
-    try:
-        result = subprocess.run(["gh", "api", "graphql", "-F", "query=@-"],
-                                input=query.encode("utf-8"), capture_output=True,
-                                timeout=GH_TIMEOUT, env={**os.environ, "GH_TOKEN": token})
-    except FileNotFoundError:
-        raise BoardError("gh is not on PATH") from None
-    except OSError as error:
-        raise BoardError(f"gh could not run: {error}") from None
-    except subprocess.TimeoutExpired:
-        raise BoardError(f"GitHub gave no answer in {GH_TIMEOUT} s") from None
+    result = run_gh(["api", "graphql", "-F", "query=@-"], {**os.environ, "GH_TOKEN": token},
+                    query=query.encode("utf-8"))
     try:
         answer = json.loads(result.stdout.decode("utf-8", "replace") or "null")
     except json.JSONDecodeError:
@@ -1162,8 +1289,159 @@ def read_account(members: list[tuple[RepoReport, str]], token: str,
                     brief.open_issues = numbers
 
 
-def read_boards(reports: list[RepoReport], answer: dict | None) -> None:
-    """Join each repo's open board issues to its report, as its briefs are joined.
+def why_unread(error: Exception) -> str:
+    """A failed read's reason, as its repo's line prints it."""
+    return (str(error) if isinstance(error, BoardError)
+            else f"an answer shaped unlike the query ({error!r})")
+
+
+def read_boards(account: str, members: list[tuple[RepoReport, str]], token: str,
+                answer: dict | None) -> None:
+    """Join each repo's open board issues to its report, as its briefs are joined."""
+    try:
+        read_account(members, token, answer)
+    except (BoardError, KeyError, TypeError) as error:
+        why = why_unread(error)
+        # A repo read before the failure would print a board and its refusal both.
+        for report, _ in members:
+            report.unread_board(f"not read: {why}")
+        print(f"note: no board read as {account or 'no account'}: {why}", file=sys.stderr)
+
+
+def ask_rest(token: str, path: str, answer: dict | None) -> dict:
+    """GitHub's answer to one REST path, as the token's account, or its stand-in's."""
+    if answer is not None:
+        body = answer.get(path, "no answer for it in --board-answer")
+        if isinstance(body, str):
+            raise BoardError(body)
+        return body
+    result = run_gh(["api", path], {**os.environ, "GH_TOKEN": token})
+    if result.returncode:
+        raise BoardError(first_line(result.stderr).removeprefix("gh: ")
+                         or f"gh api exited {result.returncode}")
+    return json.loads(result.stdout)
+
+
+def listed_items(token: str, path: str, key: str, answer: dict | None) -> Iterator[dict]:
+    """Each item under a listing's key, a page asked for only once the last is used up."""
+    joint = "&" if "?" in path else "?"
+    for page in range(1, ACTIONS_MAX // ACTIONS_PAGE + 1):
+        items = ask_rest(token, f"{path}{joint}per_page={ACTIONS_PAGE}&page={page}", answer)[key]
+        yield from items
+        if len(items) < ACTIONS_PAGE:
+            return
+
+
+def active_workflows(token: str, key: str, answer: dict | None) -> tuple[str, list[dict]]:
+    """A repo's default branch, left "" where no workflow needs it, and its active workflows."""
+    found = [workflow for workflow in listed_items(token, f"repos/{key}/actions/workflows",
+                                                   "workflows", answer)
+             if workflow["state"] == "active"]
+    branch = ask_rest(token, f"repos/{key}", answer)["default_branch"] if found else ""
+    return branch, found
+
+
+def file_kept(token: str, key: str, path: str, answer: dict | None) -> bool:
+    """Whether a workflow's file is still on the default branch, where it has one.
+
+    GitHub keeps a removed file's workflow `active` and its old runs listed, so
+    its last failure would print for good. A `dynamic/` path, as Dependabot's
+    is, names no file. The repo has answered by now, so a 404 is the file's.
+    """
+    if path.startswith("dynamic/"):
+        return True
+    try:
+        ask_rest(token, f"repos/{key}/contents/{quote(path)}", answer)
+    except BoardError as error:
+        if "(HTTP 404)" not in str(error):
+            raise
+        return False
+    return True
+
+
+def last_failure(token: str, key: str, branch: str, workflow: dict,
+                 answer: dict | None) -> FailedWorkflow | None:
+    """A workflow's newest run on the branch to reach a verdict, unless that was a pass.
+
+    branch= matches the head branch's name alone, so it returns a pull request's
+    runs too: one from the branch, or from a fork's branch of the same name.
+
+    GitHub concludes a run as `cancelled` when a newer one supersedes it, when
+    it hits its job's time limit and when a person stops it. One is taken as
+    superseded, so no verdict, where a newer run of the branch's own, finished
+    or not, began before it ended. That leaves the verdict to the newer run, so
+    a time limit hit beside one that is skipped, or overlapped in its turn,
+    goes unsaid. A pull request's run is not asked: taken for the newer one, it
+    would hide a time limit too.
+    """
+    path = (f"repos/{key}/actions/workflows/{workflow['id']}/runs"
+            f"?branch={quote(branch, safe='')}")
+    seen = 0
+    newer_began = ""  # when the next newer run was created, "" at the newest
+    for run in listed_items(token, path, "workflow_runs", answer):
+        seen += 1
+        if run["event"].startswith("pull_request"):
+            continue
+        # GitHub's stamps are all UTC to the second, so they compare as text.
+        superseded = bool(newer_began) and newer_began <= run["updated_at"]
+        newer_began = run["created_at"]
+        if (run["conclusion"] in NO_VERDICT
+                or (run["conclusion"] == "cancelled" and superseded)):
+            continue
+        if run["conclusion"] in PASSED or not file_kept(token, key, workflow["path"], answer):
+            return None
+        return FailedWorkflow(name=workflow["name"], path=workflow["path"],
+                              conclusion=run["conclusion"],
+                              date=local_date(run["created_at"]), url=run["html_url"])
+    if seen >= ACTIONS_MAX:
+        raise BoardError(f"no verdict in its newest {ACTIONS_MAX:,} runs")
+    return None
+
+
+def read_workflows(members: list[tuple[RepoReport, str]], token: str,
+                   answer: dict | None) -> None:
+    """Give each repo its failing workflows, or why they went unread.
+
+    A refused read costs only its own repo or workflow, whose line names it.
+    Two checkouts of one remote are asked about once, and each gets the answer.
+    """
+    def attempt(read: Callable[..., Any], *args: Any) -> Any:
+        """A read's answer, or as a string why there is none."""
+        try:
+            return read(token, *args, answer)
+        except (BoardError, KeyError, TypeError, ValueError) as error:
+            return why_unread(error)
+
+    keys = list(dict.fromkeys(key for _, key in members))
+    if answer is not None:
+        keys = [key for key in keys if any(path.startswith(f"repos/{key}/") for path in answer)]
+    failing: dict[str, list[FailedWorkflow]] = {}
+    notes: dict[str, str] = {}
+    refused: dict[str, dict[str, list[str]]] = {}  # repo -> why -> the workflows unread for it
+    with ThreadPoolExecutor(max_workers=ACTIONS_WORKERS) as pool:
+        jobs: list[tuple[str, str, dict]] = []
+        for key, found in zip(keys, pool.map(lambda k: attempt(active_workflows, k), keys)):
+            if isinstance(found, str):
+                notes[key] = f"not read: {found}"
+                continue
+            failing[key] = []
+            jobs += [(key, found[0], workflow) for workflow in found[1]]
+        verdicts = pool.map(lambda job: attempt(last_failure, *job), jobs)
+        for (key, _, workflow), verdict in zip(jobs, verdicts):
+            if isinstance(verdict, str):
+                refused.setdefault(key, {}).setdefault(verdict, []).append(workflow["name"])
+            elif verdict:
+                failing[key].append(verdict)
+    for key, reasons in refused.items():
+        notes[key] = "; ".join(f"{', '.join(names)} not read: {why}"
+                               for why, names in reasons.items())
+    for report, key in members:
+        report.failing = failing.get(key)
+        report.workflow_note = notes.get(key, "")
+
+
+def read_github(reports: list[RepoReport], answer: dict | None) -> None:
+    """Read each repo's board and its workflows, as the account its git user.name names.
 
     The spawns run side by side, as each would cost ~0.4 s in turn here.
     """
@@ -1176,14 +1454,19 @@ def read_boards(reports: list[RepoReport], answer: dict | None) -> None:
 
     def read(account: str, members: list[tuple[RepoReport, str]]) -> None:
         try:
-            read_account(members, "" if answer is not None else gh_token(account), answer)
-        except (BoardError, KeyError, TypeError) as error:
-            why = (error if isinstance(error, BoardError)
-                   else f"an answer shaped unlike the query ({error!r})")
-            # A repo read before the failure would print a board and its refusal both.
+            token = "" if answer is not None else gh_token(account)
+        except BoardError as error:
             for report, _ in members:
-                report.unread_board(f"not read: {why}")
-            print(f"note: no board read as {account or 'no account'}: {why}", file=sys.stderr)
+                report.unread_board(f"not read: {error}")
+                report.workflow_note = f"not read: {error}"
+            print(f"note: no board or workflow read as {account or 'no account'}: {error}",
+                  file=sys.stderr)
+            return
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            reads = [pool.submit(read_boards, account, members, token, answer),
+                     pool.submit(read_workflows, members, token, answer)]
+        for done in reads:
+            done.result()  # raises what its thread raised, which submit alone would swallow
 
     with ThreadPoolExecutor(max_workers=ACCOUNT_WORKERS) as pool:
         list(pool.map(lambda item: read(*item), accounts.items()))
@@ -1338,6 +1621,10 @@ def print_report(report: RepoReport, today: dt.date) -> None:
         print(f"  off board: {label}")
     if report.board_note:
         print(f"  board: {report.board_note}")
+    for failed in report.failing or []:
+        print(f"  failing: {failed.name}  {failed.conclusion} {failed.date}  {failed.url}")
+    if report.workflow_note:
+        print(f"  workflows: {report.workflow_note}")
     for row in report.dangling:
         print(f"  ! dangling   {rel(row.index)} links {row.target.name}, "
               f"which does not exist")
@@ -1423,6 +1710,11 @@ def report_json(report: RepoReport, today: dt.date) -> dict:
                  "title": report.board and report.board.title,
                  "url": report.board and report.board.url,
                  "note": report.board_note or None}
+    failing = [{"name": f.name, "path": f.path, "conclusion": f.conclusion, "date": f.date,
+                "url": f.url} for f in report.failing or []]
+    workflows = None
+    if report.failing is not None or report.workflow_note:
+        workflows = {"failing": failing, "note": report.workflow_note or None}
     rows = [r for r in report.rows if r.target.exists() and r.target not in stated]
     findings = [{"kind": "dangling", "path": rel(row.index),
                  "text": f"links {row.target.name}, which does not exist"}
@@ -1442,6 +1734,7 @@ def report_json(report: RepoReport, today: dt.date) -> dict:
         "needs": split,
         "in_flight": sum(1 for i in queued if i.claim(report)),
         "off_board": len(report.off_board),
+        "failing_workflows": len(failing),
         "notes": len(report.notes),
         "findings": len(findings),
         "standalone": len(standalone(report)),
@@ -1450,6 +1743,7 @@ def report_json(report: RepoReport, today: dt.date) -> dict:
         "name": report.name,
         "path": repo.as_posix(),
         "board": board,
+        "workflows": workflows,
         "counts": counts,
         "regroup": regroup_cues(report),
         "briefs": [entry(item) for item in queued],
@@ -1508,9 +1802,11 @@ def main() -> int:
     ap.add_argument("--json", action="store_true",
                     help="print the view as one JSON document instead of the tables")
     ap.add_argument("--no-board", action="store_true",
-                    help="read no GitHub board, only the files; --check never reads one")
+                    help="read no GitHub board or workflow, only the files; --check never "
+                         "reads either")
     ap.add_argument("--board-answer", type=pathlib.Path,
-                    help="read each repo's board from this JSON instead of GitHub; for tests")
+                    help="read each repo's board and workflows from this JSON instead of "
+                         "GitHub; for tests")
     args = ap.parse_args()
 
     roots = args.roots
@@ -1529,7 +1825,7 @@ def main() -> int:
         answer = None
         if args.board_answer:
             answer = json.loads(args.board_answer.read_text(encoding="utf-8"))
-        read_boards(reports, answer)
+        read_github(reports, answer)
     names = {r.name for r in reports}
     loose, orphans = inbox_findings(names, inbox) if inbox else ([], [])
     findings = (sum(len(r.unindexed) + len(r.dangling) + len(r.problems) for r in reports)
@@ -1559,6 +1855,7 @@ def main() -> int:
     stated = sum(len(r.stated) for r in reports)
     issues = sum(len(r.issues) for r in reports)
     off_board = sum(len(r.off_board) for r in reports)
+    failing = sum(len(r.failing or []) for r in reports)
     unindexed = sum(len(r.unindexed) for r in reports)
     dangling = sum(len(r.dangling) for r in reports)
     problems = sum(len(r.problems) for r in reports)
@@ -1566,7 +1863,7 @@ def main() -> int:
     active = sum(not r.empty for r in reports)
     print(f"{len(repos)} repos swept, {active} with handoff work: "
           f"{open_rows} indexed brief(s), {stated} with frontmatter, {issues} board issue(s), "
-          f"{off_board} off the board, {unindexed} unindexed, "
+          f"{off_board} off the board, {failing} failing workflow(s), {unindexed} unindexed, "
           f"{dangling} dangling row(s), {problems} frontmatter finding(s), "
           f"{notes} inbox note(s), {len(loose)} loose, {len(orphans)} orphan director(ies)")
 

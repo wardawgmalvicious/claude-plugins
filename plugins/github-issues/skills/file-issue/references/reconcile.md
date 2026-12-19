@@ -130,8 +130,10 @@ and a write refuses it as `not on board`. One already on the board is
   key, by [SKILL.md](../SKILL.md) step 2. `brief-bodies.py` reads that frontmatter
   and counts that text. Nothing of the wrapping is ever filed, and no
   opening line is added, since the number finds the issue on a rerun.
-- **The table's Needs and Platform show what it will have.** Labels are
-  only added: name any `needs:*` or `platform:*` it holds already, since
+- **The table's Needs, Platform and Board fields show what it will
+  have.** A board field its new card needs comes from the draft's
+  `board-fields`, never from the issue. Labels are only added: name
+  any `needs:*` or `platform:*` it holds already, since
   dropping one is `update-issue`'s move.
 - **A denylist hit here is already on GitHub**, so no rewrite in the
   draft fixes it, and rewording the draft would only hide it from the
@@ -202,6 +204,81 @@ The same command as `update-issue` § Drop, `set-card.py --close`.
 - **The card then reads Done**, since Item closed sets Done on any
   close, and only the issue's `stateReason` tells a drop from a landing:
   the read back prints it as `state_reason`. Say so.
+
+## Setting a card field by hand
+
+**A single-select field of the board's own, on a card that is no
+mirror, is set by its IDs**, as `set-card.py` writes none: one an
+orphan's replacement card lost, or one the board gained after filing
+([SKILL.md](../SKILL.md) step 6). No name sends a field here, since
+`board-fields` can write every one. **A mirror's is the
+user's**, set in the board's view, as SKILL.md step 6's mirror
+exception says: `set-card.py`'s read names its brief file. Priority is
+no such field: `set-card.py` sets it, an owner's issue field included,
+which `field-list` lists with no options, bar Urgent, the user's on the
+board. The item's ID is `item` in
+`set-card.py`'s read; read the value back by that read, its
+`board_fields`:
+
+```bash
+gh project field-list <number> --owner <owner> --format json -L 100   # the field's id, and its options' ids
+gh project view <number> --owner <owner> --format json -q .id         # the project's id
+gh project item-edit --project-id <project> --id <item> --field-id <field> --single-select-option-id <option>
+```
+
+## A board field the check names
+
+**`brief-bodies.py` holds every `board-fields` item to the board and
+the rule before the yes** ([SKILL.md](../SKILL.md) steps 4 and 5), so
+a gap is settled in a draft, never on a card afterwards. An `error:`
+line names its brief, the item's position and what the board offers,
+never the draft's own value, which the denylist count has not read yet:
+
+| The line | What settles it |
+| --- | --- |
+| `<draft>: board field <n> names no field of the board's`, `names <Field>, which lists no options` or `names an option <Field> lacks` | that item, rewritten to a field and an option the line lists: a changed row, its why under the table |
+| `<draft>: no board field <Field>, which the rule requires` | the item added, with the one option the body points to: a changed row, its why under the table |
+| either, where the body points to no one option | the user's pick, as below |
+| the first, on a brief file | the user's: the file's fix pushed to the default branch and pulled, or the board changed; until then the row is left out, as below |
+| `<rule>: its board fields line names <Name>, …` | the user's: the rule's line, or the board; nothing files past it |
+| `blank: <file>: <Field>, …`, on stdout at any exit | nothing here: a brief file stands as pushed, so its row shows `<Field> blank` and step 7 names the field |
+
+**Where the body points to no one option, the user picks, in plain
+words**: a line per draft and field, with the options the check
+printed, since a batch outgrows `AskUserQuestion`'s four questions of
+four options. Write each answer into its draft and run the check again,
+which names a mistyped pick as it named the gap. Never a guess, and
+never a blank: a brief files without a required field only once the
+rule's line stops naming it.
+
+**No item is added or changed unasked, before the yes or after it.**
+Each one the check sends back to a draft is a changed row, shown with
+its why and asked: with the table where the check ran before it, and
+again, before SKILL.md step 6, where the run after the yes or step 6's
+own refusal named it. A caller's approved table covers none of them.
+
+**A brief file the check refuses holds the whole batch**, since the
+script exits 1 and step 6 runs only on exit 0, and the file is not
+edited here. To file the rest meanwhile, leave that file's `--brief`
+out of step 5's command and run it again. **A row blocked by one left
+out may then fail in turn**: a `blocked-by` filename is looked up in
+the manifest, then only in the naming row's own folder, a draft's being
+`docs/handoffs/execute/`. So the rerun exits 1 on `<row>: blocked-by
+item <n> is in neither this manifest nor <folder>/` wherever the file
+left out sits in another folder, and for a draft blocked by a draft
+left out. Leave each row it names out too, changing no `blocked-by`,
+and run again until it exits 0. A blocker that folder does hold passes,
+and its row prints `unlinked:` in step 6 until the file's own run files
+it. **Every row left out is named to the user before anything files**,
+with the line that left it out: under step 4's table where the check
+ran before it, and asked again where the yes came first. SKILL.md step
+7 names each as not filed.
+
+**Every name can be written in the key**, so none is set by hand: an
+item holding a comma, `: ` or ` #` goes whole in double quotes, where
+YAML and the script read it as one string, and against the board's list
+the script splits an item at the `=` that leaves a field's name on its
+left, so a name holding `=` needs nothing more.
 
 ## Declined
 
