@@ -3,16 +3,19 @@
 Read from `SKILL.md` § 7. What any host owes, the checks after each
 deploy, the pipeline, what Azure App Service did to one server, the
 rollout as an organization connector, and where skills the server
-serves load. Identity and role assignments on Azure are `access`'s.
+serves load. Identity and role assignments on Azure are `access`'s,
+and the rest of App Service `app-service`'s, where a repo has it.
 
 ## 1. What any host owes
 
 - **A public HTTPS URL on port 443**, reachable from Anthropic's ranges,
-  `160.79.104.0/21` for connector traffic (claude.com,
-  *Authentication*) and also `153.61.208.0/20` among Anthropic's
-  outbound addresses (platform.claude.com, *IP addresses*; both read
-  2026-11-16), which carry a claude.ai connector's calls in Claude Code
-  too (`SKILL.md` § 7), and, for a server added by `claude mcp add`,
+  `160.79.104.0/21` and `153.61.208.0/20`, Anthropic's outbound
+  addresses, which carry a claude.ai connector's calls in Claude Code
+  too (`SKILL.md` § 7). Connector traffic comes from `160.79.104.0/21`
+  or `153.61.216.0/21`, the `/20`'s narrower range, which a rule for
+  the `/20` covers (platform.claude.com, *IP addresses*, read
+  2026-12-15; claude.com's *Authentication* page now only links to
+  it). For a server added by `claude mcp add`, also
   from each Claude Code user's machine (observed 2026-11-13, SDK
   1.32.1). An IP allowlist must admit each route in use or stay off.
 - **A public `A` record, and no address that is not globally
@@ -97,19 +100,20 @@ Claude still uses the old values.
 
 ## 4. Azure App Service
 
-Observed on one client's two apps, Linux, Node 24, 2026-11-13:
+What one client's two apps showed, each with its first remedy
+(observed 2026-11-13, Linux Node 24). The rest of the host, a second
+instance against host moves and an alert on its health check among
+it, is the `app-service` skill's, where a repo has it.
 
-- **A first deploy reported a failure that was not one.** `az webapp
-  deploy` polled `Starting the site…` for about 10 minutes, then
-  `Site failed to start`, while the log stream showed the app started:
-  the container status kept `ContainerStartupFailure` from restarts
-  before the app had code. Check the § 2 answers first; a rerun on the
-  running app passed.
-- **Key Vault references can hold a failure.** Right after the secrets
-  were set and the apps restarted, both references still read
-  `SecretNotFound`. App Service caches reference values and refetches
-  them every 24 hours or on a configuration change, and an authenticated
-  POST to `https://management.azure.com/<resource ID>/config/configreferences/appsettings/refresh?api-version=2022-03-01`
+- **A first deploy can report a failure that is not one**: `az webapp
+  deploy` printed `Site failed to start` while the app ran. Check the
+  § 2 answers first; a rerun on the running app passed.
+- **A Key Vault reference can hold a failure**: both apps' references
+  still read `SecretNotFound` after the secrets were set and the apps
+  restarted. App Service caches reference values and refetches them
+  every 24 hours or on a configuration change, and an authenticated
+  POST to
+  `https://management.azure.com/<resource ID>/config/configreferences/appsettings/refresh?api-version=2022-03-01`
   forces it (Learn, *Use Key Vault references as app settings*,
   "Understand rotation", read 2026-11-16).
 - **A startup refusal reads as a health check that never passes**: read
@@ -152,13 +156,22 @@ Allowed token audiences take the API's client ID (`auth.md` § 9).
    the credential, or `CLAUDE_CODE_OAUTH_TOKEN` holding a token from
    `claude setup-token`, which can only make model requests. **Where the
    session runs decides what governs it** (code.claude.com, *MCP*, read
-   2026-11-21):
+   2026-12-15):
 
    | Session | Gets connectors | Governed by |
    | --- | --- | --- |
    | Terminal, VS Code, JetBrains, Agent SDK | fetches them | `disableClaudeAiConnectors`, `ENABLE_CLAUDEAI_MCP_SERVERS=false`, `allowAllClaudeAiMcps`, managed MCP configuration |
-   | Cloud | from its host | the organization's settings; `allowedMcpServers` and `deniedMcpServers`, though a `serverUrl` for the connector's own URL misses, as the session's proxy rewrites it, and in a self-hosted environment the proxy paths below admit them; a `managed-mcp.json` on the host drops them all |
-   | Desktop app, local and SSH | in-process, as `type: "sdk"` servers | `blocked` tool controls alone; no MCP setting or `managed-mcp.json` |
+   | Cloud | from its host | the organization's settings; `allowedMcpServers` and `deniedMcpServers`, though a `serverUrl` for the connector's own URL can miss, as the host can pass the connector in under another URL, and in a self-hosted environment the proxy paths below admit them; any `managed-mcp.json` on the host that runs it |
+   | Desktop app, local and SSH | in-process | `blocked` tool controls, and `disableClaudeAiConnectors` from managed settings that reach the session (Claude Desktop v6.6395.0 or later); a denylist entry in managed settings from v19.9903.0. The allowlist and `managed-mcp.json` don't filter there |
+
+   **To block connectors in a cloud session**, set an allowlist limited
+   to managed settings that lists only your own servers by `serverUrl`
+   or `serverCommand`, for example in server-managed settings, as a URL
+   entry may not match. **A `managed-mcp.json` on a self-hosted
+   runner host** makes Claude Code skip the connectors the control
+   plane delivers, apart from a few exceptions
+   (code.claude.com, *MCP*, read 2026-12-15; *Customize sessions* for
+   the self-hosted environment, read 2026-12-15).
 
    **In a self-hosted environment, a URL allowlist blocks delivered
    connectors** unless it also lists the Anthropic proxy paths they
@@ -180,58 +193,104 @@ Allowed token audiences take the API's client ID (`auth.md` § 9).
 ## 6. Where skills the server serves load
 
 Read from `SKILL.md` § 5. Skills over MCP is a beta in Claude Code, as
-of 2026-12-05:
+of 2026-12-18:
 
-- **Sessions.** v2.1.331 or later, a Fable model or Opus 4.8, Sonnet 5,
-  Haiku 5.5 or later, over a direct connection to Anthropic with
-  feature flag fetching on, in a terminal, JetBrains or the desktop
-  app's local sessions; in the VS Code extension they are rolling out
-  and turn on without a setting. Never in cloud sessions, `claude -p`,
-  `claude remote-control` server mode, GitHub Actions or the Agent SDK;
-  nor through a cloud provider, a custom `ANTHROPIC_BASE_URL`,
-  `apiKeyHelper` or `ANTHROPIC_AUTH_TOKEN`; nor in an organization under
-  HIPAA or zero data retention, or, for a connector, customer-managed
-  keys (code.claude.com, *MCP*, read 2026-12-05). From a phone or
+- **Sessions.** v2.1.331 or later, and v2.1.347 for a claude.ai
+  connector's skills, which show tools but no skills before it
+  (code.claude.com, *MCP*, read 2026-12-18); a Fable model or Opus 4.8, Sonnet 5,
+  Haiku 5.5 or later, in a terminal, JetBrains, the VS Code extension
+  or the desktop app's local sessions, and in cloud sessions started at
+  claude.ai/code or from the desktop or mobile app. In
+  `claude remote-control` server mode, only from v2.1.349, never on a
+  Team or Enterprise plan, and in a session started at claude.ai/code or
+  in the desktop or mobile app. Never in `claude -p`, GitHub Actions or the
+  Agent SDK, nor in cloud sessions started by `claude --cloud`, Slack,
+  scheduled tasks, claude.ai project threads or a self-hosted
+  environment. **On any cloud provider** (Amazon Bedrock, Claude
+  Platform on AWS, Google Cloud's Agent Platform, Claude Models on
+  Google Cloud, Microsoft Foundry), Claude Code doesn't check the
+  Anthropic organization's compliance settings, so HIPAA or zero data
+  retention is the administrator's call there; skills work from Claude
+  Code v2.1.347, once managed settings in the highest-ranked admin
+  source that reaches cloud provider sessions set
+  `disableDirectMcpSkills` to `false`, and not through a Claude apps
+  gateway, nor when `ANTHROPIC_BEDROCK_BASE_URL` or a similar variable
+  points at a proxy or LLM gateway. **On a direct connection to
+  Anthropic**, which needs feature flag fetching on, skills are off
+  through a custom `ANTHROPIC_BASE_URL`, `apiKeyHelper` or
+  `ANTHROPIC_AUTH_TOKEN`, in an organization under HIPAA, and in cloud
+  sessions under zero data retention. In some other organizations,
+  customer-managed keys among them, a connector's skills are unsupported
+  in desktop app and cloud sessions (code.claude.com, *MCP*, read
+  2026-12-18). From a phone or
   browser, Remote Control into an interactive terminal session: ask
-  Claude to use the skill, or from v2.1.332 send its command, which
-  needs the same approval as a skill Claude loads (code.claude.com,
-  *MCP*, read 2026-12-09).
-- **Not from the desktop app's own servers**: its connectors, Desktop
-  extensions and servers from `claude_desktop_config.json`
-  (code.claude.com, *MCP*, read 2026-12-05).
-- **Sign-in.** On under `/login` on Pro, Max and Ultra, and with a
-  long-lived token from any plan, where the organization's default does
-  not apply, though a token loads no claude.ai connector, so only other
-  servers' skills; with an API key or a Console login they are rolling
-  out, off now (code.claude.com, *MCP*, read 2026-12-05).
+  Claude to use the skill, or from v2.1.332 send its command, which,
+  like a command typed at the prompt, can load the skill without
+  approval (code.claude.com, *MCP*, read 2026-12-18).
+- **In the desktop app, by server.** Skills from claude.ai connectors
+  are rolling out gradually in its local sessions, so use a terminal
+  session where they are missing, and are unsupported in its SSH and WSL
+  sessions. Desktop extensions and servers from
+  `claude_desktop_config.json` serve none (code.claude.com, *MCP*, read
+  2026-12-16).
+- **Sign-in.** On under `/login` on Pro, Max and Ultra, with an API key
+  or a Console login, and with a long-lived token from a Pro, Max,
+  Ultra, Team or Enterprise plan, where the organization's default does
+  not apply, though an API key, a Console login or a token loads no
+  claude.ai connector, so only other servers' skills. All three sign-ins
+  are off where the organization uses zero data retention or
+  customer-managed encryption keys, or has product feedback turned off
+  (code.claude.com, *MCP*, read 2026-12-18).
 - **The organization's settings.** Off under a Team or Enterprise
   `/login` until an Owner turns on **Skills over MCP** in Organization
-  settings > Connectors, with the organization's **Skills** setting on,
-  or, for a server that is no connector, managed settings set
-  `disableDirectMcpSkills` to `false`. An Owner can hold one
-  connector's skills at **Restrict to Always ask** or **Restrict to
-  Blocked** by its **Default restriction for unconfigured tools**, which
-  also restricts its tools that have no restriction of their own, since
-  per-tool controls do not reach skills
-  (code.claude.com, *MCP*, read 2026-12-09).
+  settings > Connectors, with the organization's **Plugins and skills**
+  setting on, or, for other servers, plugin servers included, managed
+  settings set `disableDirectMcpSkills` to `false`, in the highest-ranked
+  admin source used, and in server-managed settings for cloud sessions.
+  To block one connector's skills and keep its tools, an Owner turns off
+  its **Skills from this connector** switch. Its **Default restriction
+  for unconfigured tools**, at **Restrict to Always ask** or **Restrict
+  to Blocked**, holds the skills and every tool with no restriction of
+  its own together, since per-tool controls do not reach skills. An
+  Enterprise organization with custom roles also turns on the **Skills
+  over MCP** permission in Organization settings > Roles for each role
+  whose members need connectors' skills. **On 2027-01-21 they turn on by
+  default** under a Team or Enterprise `/login`, bar an organization with
+  a compliance setting such as HIPAA, zero data retention or
+  customer-managed keys. To keep them off, before that date an Owner
+  selects **Keep disabled** for **Skills over MCP** in Organization
+  settings > Connectors, where no such button means connector skills do
+  not change, and managed settings set `disableDirectMcpSkills` to
+  `true`, since left unset it turns other servers' skills on in
+  terminal, VS Code and local desktop sessions from v2.1.347. Turning
+  on **Plugins and skills** after that date can turn **Skills over
+  MCP** on too, so the Owner checks it is still off
+  (code.claude.com, *MCP*, read 2026-12-18).
 - **The scan goes by how the server was added.** Anthropic scans skills
   from a third-party Directory connector added on claude.ai, and from a
-  custom connector while an Enterprise organization keeps **Skill and
-  plugin security scanning** on, and loads a version only once it
-  passes. It scans no other connector's or server's, "including
-  Directory servers added with `claude mcp add`", so the same server's
+  custom connector while an Enterprise organization keeps security
+  scanning on in the **Policy** tab of Organization settings, a setting
+  named **Plugin security scanning** or **Skill and plugin security
+  scanning**, and loads a version only once it passes, bar some
+  organizations, those with zero data retention or customer-managed keys
+  among them, whose connector skills load unscanned once an Owner turns
+  on **Skills over MCP** (code.claude.com, *MCP*, read 2026-12-18). It scans no
+  other connector's or server's, "including Directory servers added
+  with `claude mcp add`", so the same server's
   skills can wait for the scan and meet its limits as a connector,
   `claude mcp add --web`'s included (§ 5), and do neither once
   `claude mcp add --transport http` writes it to Claude Code's own
   config. A scanned skill holds at most
-  100 KB a text file and 400 KB a skill, and one with an archive, a
-  WebP or OTF file, or text in a folder such as `dist/`, does not load
-  (code.claude.com, *MCP*, read 2026-12-05).
+  16 MiB and 512 files, and one with a `.zip` archive or a system file
+  such as `.DS_Store` does not load; one with compiled or minified
+  code, or an archive the scan can't open, can fail the scan
+  (code.claude.com, *MCP*, read 2026-12-15).
 - **Limits.** A server shows up to 100 skills; during the beta
-  Anthropic keeps skills off for some connectors, which no setting
-  changes; and where a connected server's `/mcp` page has no
+  Anthropic keeps skills off for some connectors, so ask the
+  provider whether it serves skills to Claude Code; and where a
+  connected server's `/mcp` page has no
   **Protocol** row, the page says to confirm it serves 2026-07-28 or
-  later (code.claude.com, *MCP*, read 2026-12-05). Some servers list
+  later (code.claude.com, *MCP*, read 2026-12-15). Some servers list
   skills only to v2.1.332 or later: on v2.1.331 that shows as a
   **Protocol** row with no **View skills** option (code.claude.com,
   *MCP*, read 2026-12-09).

@@ -132,6 +132,7 @@ allows them and that a write lands under the person who made it
 | A 403 shows as an error, with no re-authorization | The 403 lacks `WWW-Authenticate: Bearer error="insufficient_scope"`, or the client is Claude Code (`auth.md` § 8) |
 | A discovery change not picked up | Claude's discovery cache (`auth.md` § 1) |
 | `Invalid Host: <hostname>`, 403 | The SDK's localhost guard behind a tunnel or proxy |
+| `Forbidden: Host header is not allowed`, 403, from a Rust server | `rmcp`'s `StreamableHttpServerConfig` admits only `localhost`, `127.0.0.1` and `::1` until `with_allowed_hosts` names the public host; the call replaces that list, so list loopback too where local tests still reach the server, and a tunnel's hostname where one does. It checks no `Origin` until `with_allowed_origins` sets a list, or `enforce_origin_validation` turns the check on with an empty one, refusing every `Origin` sent (rmcp 3.15.0 source, `src/transport/streamable_http_server/tower.rs`, read 2026-12-15). Test one Host served and another refused (observed 2026-12-15, rmcp 3.15.0) |
 | 403 on Claude's requests only | An Origin check stricter than Claude's requests (claude.com, *Test your connector*, read 2026-11-16) |
 | A sign-in that works alone fails under load from claude.ai | The auth router's per-IP rate limits (`auth.md` § 6) |
 | A sign-in times out though the server completes it | An endpoint past Claude's 10 seconds (`auth.md` § 3) |

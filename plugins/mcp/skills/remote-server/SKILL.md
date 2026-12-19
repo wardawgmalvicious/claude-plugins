@@ -39,18 +39,17 @@ measured it, which a page changed since its date sends back to
 re-measure. An observed claim is cited or marked pending a doc check,
 and stands, marked observed, only where no page covers it.
 
-**Not here.** Choosing local or remote, interviewing the use case,
-designing tools and scaffolding a server: Anthropic's `build-mcp-server`
-skill, in its `mcp-server-dev` plugin, which claude.com's building page
-names; install it with `/plugin` where it is missing. Local stdio
-servers and `.mcpb` or plugin packaging: `ship-plugin`. The upstream
-API's own calls: that API's skill. Managed identities and role
-assignments on Azure: `access`. Python servers, hosts other than Azure
-App Service, and directory submission were not drilled, nor were
-file transfers, in beta, which Claude makes only with a connector added
-from the Connectors Directory: an organization connector added by URL
-gets no files, and its server no error
-(claude.com, *Support file uploads and downloads*, read 2026-11-30).
+**Not here.** Choosing local or remote, interviewing the use case, designing
+tools and scaffolding a server: Anthropic's `build-mcp-server` skill, in its
+`mcp-server-dev` plugin, which claude.com's building page names; install it
+with `/plugin` where it is missing. Local stdio servers and `.mcpb` or
+plugin packaging: `ship-plugin`. The upstream API's own calls: that API's
+skill. Managed identities and role assignments on Azure: `access`. Azure App
+Service as a host: `app-service`, where a repo has it. Python and Rust
+servers, bar `rmcp`'s lines in § 2 and `references/`, other hosts and
+directory submission were not drilled, nor were file transfers, in beta
+(§ 1): an organization connector added by URL gets no files, its server no
+error (claude.com, *Support file uploads and downloads*, read 2026-11-30).
 
 Detail lives in `references/`: `auth.md` (the two token shapes and the
 ways outside OAuth, discovery, registration, tokens, the confused
@@ -79,11 +78,13 @@ File transfers, in beta, need 2026-07-28 served "along with the
 revisions that you serve today", and only for a connector added from
 the Connectors Directory
 (claude.com, *Support file uploads and downloads*, read 2026-11-30).
-MCP tasks reach claude.ai connectors on 2026-07-28 in cloud sessions
-people start themselves, not routines, and in new chats on Pro, Max,
-Ultra and Team plans, not in every existing chat, and on Free and
-Enterprise for some accounts only
-(code.claude.com, *MCP*, read 2026-11-30). On 2026-07-28 a server can
+MCP tasks reach claude.ai connectors on 2026-07-28 in self-started cloud
+sessions and routines on Anthropic's hosting, new cloud Cowork sessions, new
+chats on Pro, Max, Ultra, Team and Enterprise, not every existing one, Free
+for some accounts only, and local desktop sessions from Claude Desktop
+v18.57950.2 and Code v2.1.331; none in incognito chats on Free, Team or
+Enterprise, self-hosted routines or HIPAA or zero-retention organizations
+(code.claude.com, *MCP*, read 2026-12-15). On 2026-07-28 a server can
 also use MCP elicitation, a form or a link it sends during a tool call
 (claude.com, *Build an MCP server for Claude*, read 2026-12-09), which a
 chat shows when the call declares `elicitation`, never on the TypeScript
@@ -153,7 +154,8 @@ claude.ai connectors too. v2 froze the authorization-server helpers, § 3.
   the SDK's localhost guard answers a tunnel's hostname `Invalid Host:
   <hostname>`, 403 (MCP transports; claude.com, *Test your connector*;
   read 2026-11-16). v2's handler checks none of Host, Origin or token
-  itself: mount those in front of it.
+  itself: mount those in front of it. Rust's `rmcp` admits loopback Hosts
+  alone until `with_allowed_hosts` (3.15.0 source, read 2026-12-15).
 
 ## 3. Who issues the token
 
@@ -290,9 +292,8 @@ Sanitize tool outputs" (MCP, *Tools*, read 2026-11-16).
   with a task before doing the work, reports status and the result to
   Claude's `tasks/get` calls, and keeps a finished result for at least
   an hour (code.claude.com, *MCP*, read 2026-11-30; `testing.md` § 4).
-  Tasks need 2026-07-28 and reach claude.ai only where § 1 says, so a
-  call without the extension still takes a plain answer within the
-  limits.
+  Tasks need 2026-07-28 and reach claude.ai only where § 1 says; a call
+  without the extension takes a plain answer within the limits.
 - **Refuse unsafe configuration at startup.** A deployment that must
   not write refuses to start with writes on, and one given a credential
   for the wrong kind of upstream app or a callback that is not its own
@@ -359,31 +360,30 @@ changes it.
 - **Skills the server serves, for workflow that ships with the server.**
   With Skills over MCP, "a server can provide skills alongside its
   tools", a claude.ai connector, a server you add and one from a plugin
-  alike, and Claude Code names each `<server>:<skill>`, a connector's
-  prefixed, as `claude_ai_Docs:pdf`
-  (code.claude.com, *MCP*, read 2026-12-05). The server implements the
-  Skills extension: it declares `resources` and
+  alike, and Claude Code names each `<server>:<skill>`, a connector's and
+  a plugin server's prefixed (code.claude.com, *MCP*, read 2026-12-15).
+  The server implements the Skills extension: it declares `resources` and
   `io.modelcontextprotocol/skills` in `server/discover`, answers
   `skills/list` and `skills/get` with each skill's frontmatter and a
   manifest of every file's size and SHA-256 digest, and serves the files
   by `resources/read`, on 2026-07-28 or later
   (MCP extensions, *Skills*, read 2026-12-05). **Its reach is a beta's,
-  in Claude Code, as of 2026-12-05**: a terminal, JetBrains, the
-  desktop app's local sessions and, rolling out, the VS Code extension;
-  never cloud sessions, `claude -p` or the desktop app's own servers;
-  off under a Team or Enterprise `/login` until an Owner turns it on.
-  **How the server was added decides the scan**: Anthropic scans a
-  third-party Directory connector added on claude.ai, by `--web` too,
-  and a custom connector while an Enterprise organization keeps scanning
-  on, but no server `claude mcp add` writes to Claude Code's own config,
-  a Directory one included, so the scan's wait and limits follow the
-  route (code.claude.com, *MCP*, read 2026-12-05).
-  `references/deployment.md` § 6 has each session, sign-in, setting and
-  limit. No page read says a claude.ai chat loads them.
-  **Against a companion plugin's skills**, a
-  served skill changes with the server's deploy, once any scan passes,
-  with no plugin release, but a plugin enabled by settings also loads in
-  `-p` and CI runs
+  in Claude Code**, from v2.1.331, v2.1.347 for a connector's: a terminal,
+  JetBrains, VS Code, local desktop sessions (connectors' rolling out), and
+  cloud ones from claude.ai/code or the desktop or mobile app; never
+  `claude -p`, routines, project threads or self-hosted ones; off under a
+  Team or Enterprise `/login` until an Owner turns it on for connectors, or
+  managed settings set `disableDirectMcpSkills` to `false` for other
+  servers. **Anthropic scans some connectors' skills**, never other servers'
+  (code.claude.com, *MCP*, read 2026-12-18). `deployment.md` § 6 has which,
+  and each session and limit. No page read says a claude.ai chat loads them.
+  **Against a companion plugin's skills**, the MCP page puts a skill the
+  same for every user in the plugin, which server users must also install,
+  and serves one that depends on the user's account; a skill in both
+  shows twice, and a served one gets no `allowed-tools` or `!` commands
+  (code.claude.com, *MCP*, read 2026-12-15). A served skill changes with
+  the server's deploy, once any scan passes, with no plugin release, but
+  a plugin enabled by settings also loads in `-p` and CI runs
   (code.claude.com, *Manage Claude Code plugins for your organization*, read 2026-12-05),
   and the same format installs on claude.ai
   (code.claude.com, *Plugins overview*, read 2026-12-05), so workflow
@@ -396,9 +396,9 @@ changes it.
   (ext-skills, *Skills* specification, § "Resources", read 2026-12-05),
   and no page read says whether Claude Code loads one. The cost is
   approval: "A changed, added, or removed file revokes that approval"
-  (MCP extensions, *Skills*, read 2026-12-05), and Claude Code's
-  **Allow this version** holds "until the server changes the skill's
-  files" (code.claude.com, *MCP*, read 2026-12-05). So each upstream
+  (MCP extensions, *Skills*, read 2026-12-05), and the terminal's
+  **Allow this version**, "if shown", holds "until the skill's files
+  change" (code.claude.com, *MCP*, read 2026-12-15). So each upstream
   change that alters the guide is approved again where a prompt shows,
   and a scanned connector's waits for its scan; outside the beta's
   reach the guide stays a tool.
@@ -485,13 +485,13 @@ wrong connector, since production and sandbox sit side by side
 - **Claude Code fetches organization connectors only under a claude.ai
   login**: not with `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
   `apiKeyHelper`, a third-party provider or a profile active, nor with a
-  `claude setup-token` token in `CLAUDE_CODE_OAUTH_TOKEN`. **Only the
-  sessions that fetch them obey the switches that turn them off**:
-  cloud and desktop sessions get them delivered, governed otherwise. An
-  organization's per-tool `blocked` removes a tool in Claude Code, the
-  desktop app and claude.ai alike, and `ask` prompts on every call,
-  even under `bypassPermissions`, outside the desktop app
-  (code.claude.com, *MCP*, read 2026-11-21; `deployment.md` § 5).
+  `claude setup-token` token in `CLAUDE_CODE_OAUTH_TOKEN`. **Cloud
+  sessions ignore `disableClaudeAiConnectors`**; desktop local and SSH
+  sessions obey it only from managed settings (v6.6395.0+) and a
+  managed denylist (v19.9903.0+), not the allowlist, and no-sign-in
+  connectors stay on. An organization's per-tool `blocked` removes a
+  tool everywhere, `ask` prompts even under `bypassPermissions`, not
+  in the desktop app (*MCP*, read 2026-12-15; `deployment.md` § 5).
 
 ## 8. Constraints
 
