@@ -98,6 +98,19 @@ From the Guides' FAQ and the API reference's introduction
   Paycor's system", and "not the same as Employee Number (ie 123, as
   shown in the Employee Profile UI)". It "is not visible in Paycor's
   UI, you must retrieve it from the Public API".
+  **A system Paycor feeds may hold it as a number.** On one company's
+  444 employees only the GUID's first two groups varied, 12 hexadecimal
+  digits, and its Litmos LMS held each one in `ExternalEmployeeId` as
+  the decimal `int(id[9:13] + id[0:8], 16)`: on 237 of the 238 active
+  users holding one, and 69 of the 74 inactive (observed 2026-12-15, a
+  client; no Paycor page read says so). Before calling two systems
+  keyless, test the IDs already held in derived forms, the first two
+  groups joined in either order, each as decimal: a numeric ID whose
+  values range up to a power of two, 2^48 and 15 digits here, is the
+  tell. **Leave the last group out**: on that company it was the same
+  for every employee. Nothing read says the first two groups are
+  unique across a tenant's legal entities: **before joining on a
+  derived number, check it is unique across every legal entity read**.
 - **Other IDs**: "usually other IDs are GUIDs", "Generally these are
   also immutable", and "each ID should be used only with its specific
   API".
