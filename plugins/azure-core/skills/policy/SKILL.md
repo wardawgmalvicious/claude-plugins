@@ -34,11 +34,12 @@ Learn, by `microsoft-learn-mcp` (`microsoft_docs_search`, then
 `microsoft_docs_fetch`), or with no server,
 `curl -sL -H 'Accept: text/markdown' <page URL>` (undocumented, read
 2026-12-11). A live page that contradicts a line here wins: say so, act
-on the page, and route the fix by `capture-learning`, bar a dated
-measured line that names the page it overrules and the call that
-measured it, which a page changed since its date sends back to
-re-measure. An observed claim is cited or marked pending a doc check,
-and stands, marked observed, only where no page covers it.
+on the page, and route the fix by `capture-learning` where installed,
+else tell the user, bar a dated measured line that names the page it
+overrules and the call that measured it, which a page changed since its
+date sends back to re-measure. An observed claim is cited or marked
+pending a doc check, and stands, marked observed, only where no page
+covers it.
 
 **Not here.** `modify`, `append`, `deployIfNotExists` and
 `auditIfNotExists` policies, with the managed identity and remediation

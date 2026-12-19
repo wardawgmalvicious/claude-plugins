@@ -6,7 +6,8 @@ Learn citation, an observation from that deploy, or *unverified*.
 
 ## What the rule holds a name to
 
-**A prefix, and little more.** `like` takes one `*` and ignores case;
+**A prefix, a suffix or a fixed shape, and little more.** `like` takes
+one `*` and ignores case;
 `match` is case-sensitive and spells a fixed shape; no condition is a
 regular expression (the skill's `references/rule.md` § "Conditions").
 So `rg-*` can be required, and `rg-<workload>-<env>` with its allowed

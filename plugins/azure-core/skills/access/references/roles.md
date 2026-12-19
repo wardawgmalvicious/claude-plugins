@@ -82,6 +82,17 @@ Compare before writing: one provider returned the same refresh token at each of 
 refreshes, so a write per run only stacked versions (observed
 2026-12-04, a client repo).
 
+**Deleting a vault deletes its role assignments, and recovering it
+restores none**: redeploy them, which a template naming each assignment
+by `guid()` of fixed IDs does (derived, not run). Deleting its resource
+group soft-deletes the vault, its name reserved globally for the
+retention, 7 to 90 days set at creation, 90 by default, and purge
+protection bars purging it sooner (soft-delete-overview; the Bicep
+quickstart's "Clean up resources"; both read 2026-12-15). So a vault
+named from `uniqueString(resourceGroup().id)` blocks the next deploy
+once the group is recreated: fix the template and redeploy, never
+delete the group to start over.
+
 ### Storage
 
 | Role | Grants |
@@ -156,8 +167,8 @@ triggers only, on a user-assigned identity, 2026-10-25: one observation.
   and `--deployment-storage-auth-value <resource ID>` on
   `az functionapp create`. Live: `allowSharedKeyAccess` read `false`
   after the deploy, and `az functionapp deployment source config-zip`
-  still worked, through the SCM site's basic-auth publishing
-  credentials; with those off, *unverified*.
+  still worked. How that deploy signs in, and what follows it, is the
+  `functions` skill's, where a repo has it.
 - **Telemetry.** Keep `APPLICATIONINSIGHTS_CONNECTION_STRING`: it "is
   still required", and its instrumentation key is no secret, "Ikey unique
   identifiers aren't security tokens or security keys". Learn says to
@@ -271,8 +282,9 @@ Kudu row's action, `az rest --method get --url
 - Functions connections and app settings:
   https://learn.microsoft.com/azure/azure-functions/manage-connections and
   https://learn.microsoft.com/azure/azure-functions/functions-app-settings
-- Flex Consumption deployment settings:
-  https://learn.microsoft.com/azure/azure-functions/flex-consumption-how-to#configure-deployment-settings
+- Flex Consumption deployment settings, and its continuous deployment:
+  https://learn.microsoft.com/azure/azure-functions/flex-consumption-how-to#configure-deployment-settings and
+  https://learn.microsoft.com/azure/azure-functions/functions-continuous-deployment?pivots=flex-consumption-plan#enable-basic-authentication-for-deployments
 - Functions monitoring:
   https://learn.microsoft.com/azure/azure-functions/configure-monitoring
 - Application Insights Entra authentication, connection strings and FAQ:
