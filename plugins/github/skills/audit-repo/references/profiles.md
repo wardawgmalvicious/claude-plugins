@@ -1,9 +1,10 @@
 # Choosing a policy, and the strategy behind it
 
 The script holds each policy's rules and prints the reason for each
-finding, so this file does not list them again. It says which policy
-fits a repo, what branch and repo strategy the policies encode, and
-what was measured to build the script. The script's own help,
+finding. This file says which policy
+fits a repo, what branch and repo strategy the policies encode, how to
+read the report's checks, and what was measured to build the script.
+The script's own help,
 `audit-repo.ps1` by the path `SKILL.md` names, lists what it does not
 audit.
 
@@ -102,6 +103,40 @@ organization's skills catalog and MCP server repos:
 - **Release tags don't move.** Where releases are tags, a tag ruleset
   blocks updating and deleting them. Pass the ruleset's pattern as
   `-ReleaseTagPattern`.
+- **Dependency pins nothing watches are context under every policy
+  but `releases`** (the user's call, 2026-12-15): an exact `==` in a
+  `requirements*.txt`, a lockfile, a `.pre-commit-config.yaml`, the
+  Actions lockfile or an action pinned by SHA, where no
+  `.github/dependabot.yml` (or `.yaml`) or Renovate config file in the
+  repo watches them for a release; Renovate configured outside the repo
+  reads as none. A pin holds its version until someone
+  bumps it, so a release goes unseen until a task needs it, as two of a
+  deploy tool's did in an organization's repo (2026-12-15). Yet a repo
+  may bump by hand on purpose, as one keeping `dependabot[bot]` off its
+  contributor list and its default branch does, so the line never
+  warns, and its `fix:` is a choice: a `dependabot.yml` entry for each
+  ecosystem and directory it names, or hand bumps. **Report it once,
+  beside the findings, as that choice**, and list the `dependabot.yml`
+  among step 9's Next steps only where the user has not said the repo
+  bumps by hand. The pins' `fix:` also names the Branch-Name exclude
+  where the next bullet's line prints, which that bullet reports. No
+  work lands in a `releases` repo, so pins are not read there.
+- **A Branch-Name ruleset that refuses Dependabot's branches is context
+  too**, on an organization's repo: **report its exclude,
+  `refs/heads/dependabot/**/*`, as an item of its own**, with the caveat
+  lines the script prints beneath it, in the report and in step 9's Next
+  steps, bar a `releases` repo, whatever the pins' choice or the
+  security-updates line, since
+  hand bumps leave security updates pushing and those can be switched on
+  later; a `pull-request-branch-name` line's pattern is the one
+  [scaffolds.md](scaffolds.md) § "Branch rulesets" step 3 gives. Under
+  `releases` the line prints too, an organization's ruleset reaching
+  every repo, and is context alone, as no work lands there.
+- **A new check's caveats print from the script** (the user's call,
+  2026-12-15), as `[INFO]` lines beneath its own line, each pinned by a
+  case in the script's suite, and this file says why in a sentence, as
+  the bullet above does: a reader of the report opens no reference, and
+  prose here is pinned by no test.
 - **A handoff board is advice under either policy** (the user's call,
   2026-10-29). A gap against `provision-board`'s board contract warns and
   never fails, since a board changes nothing a merge does, and a repo
@@ -170,6 +205,70 @@ up for a personal desktop app that day:
   policy reads neither.
 - **The merge settings and the Actions token are context**: no pull
   request lands and no workflow runs.
+
+## Reading the report's checks
+
+`SKILL.md` step 4 sends here, by the report's `===` headings, before a
+session relays one of these sections' lines; the `Claude Ship` section,
+and a `Rulesets` line naming the Claude GitHub App, are
+[claude-ship.md](claude-ship.md)'s.
+
+**A required check reported on none of the commits read** is the cause
+behind a pull request stuck on "Waiting for status to be reported". Its
+`fix:` lists every name GitHub did record, so the matching one is
+usually plain: a matrix job reports as `test (20)`, never as `test`.
+With no check runs at all, as in a repo whose CI has never run or whose
+records Actions retention has deleted, the script says it could not
+compare.
+
+**Hardening warns under either policy**: an action pinned by tag, the
+server's SHA-pin rule off, secret scanning or push protection off, a
+deploy key that can write, an environment any branch can deploy to,
+whose `fix:` names `provision-deploy-identity` for its branch policy and
+the credential that trusts it, a bypass on any active ruleset, a
+code-owner rule that keeps an approval across a new push, and, on a
+public repo, a pre-commit config that no workflow runs. **Secret
+scanning on a private or internal organization repo is a spend**, as its
+`fix:` line says, so it runs only after its bill is agreed. An action's
+pin is the commit its tag names, the `^{}` line of
+`git ls-remote --tags https://github.com/<owner>/<action> '<tag>' '<tag>^{}'`
+where there is one, else the plain line, with the tag kept as a comment.
+
+**Five things print as `[INFO]` and never warn**, each the owner's
+choice or bill: Actions policies, a lockfile with none active, a public
+repo's pull request cap, AI secret detection, and dependency pins,
+which § "The strategy the policies encode" says to report once, as the
+owner's choice. No lockfile
+rule type is documented, so a policy's rule types are read, not judged.
+
+**The `Dependency pins` line and the `branch names:` lines under
+`Rulesets`**, the Branch-Name exclude's with the caveats beneath it, are
+reported as § "The strategy the policies encode" says in its dependency
+pins and Branch-Name bullets: the pins once, as a choice, and the
+exclude as an item of its own, in step 9's Next steps too, context
+alone under `releases`.
+
+**The Claude Code Action prints under `org-internal` and
+`org-published` alone**, as `[INFO]`: each workflow whose `uses:` names
+`anthropics/claude-code-action`, or that none does, which step 8 offers.
+
+**The handoff board** is the linked project carrying
+`provision-board`'s contract, judged on its fields, workflows and the
+repo's `needs:user` label, the one every board's repo gets. A gap
+warns under either
+policy, and no board is `[INFO]`. A field or label gap's `fix:` names
+`provision-board`, for the user to type; a workflow's is the project's
+Workflows menu, since no API sets one. A board left unread, for want of
+`read:project`, is never a board missing. Beside a board, a default
+branch with no `.github/workflows/close-parent.yml`, or Actions off,
+warns too: GitHub closes no parent with its last sub-issue. Its `fix:`
+is step 8's close-parent workflow.
+
+**The handoff landing** warns, under either policy, where a board or
+`docs/handoffs/` holds a queue and `.claude/rules/handoff-briefs.md` is
+missing or names neither landing bullet: `work-issue` and
+`lead-sessions` stop until it names one. Its `fix:` is step 8's
+handoff-queue step 2, with the bullet the default branch's rules imply.
 
 ## Measured while building the script (2026-10-22, gh 2.101.0)
 

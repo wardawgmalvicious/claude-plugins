@@ -65,8 +65,8 @@
 # GH_TOKEN holds, and the run stops unless gh then acts as it, since a 404
 # from the wrong account reads as a missing project or repo. A caller's pin
 # held no better: each Bash tool call is a fresh shell, so an export of
-# GH_TOKEN in one reached no later call, and a worktree session's guard
-# refuses the export outright as too complex to verify (2.1.317,
+# GH_TOKEN in one reached no later call, and before Claude Code 2.1.345 a
+# worktree session's guard refused the export outright (2.1.317,
 # 2026-11-03).
 #
 # Usage:

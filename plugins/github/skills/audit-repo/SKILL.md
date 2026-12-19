@@ -48,24 +48,16 @@ in this skill's own repo or another.
 PowerShell 5.1, `powershell`, is not it. So before anything else, look
 for it, by `command -v pwsh` in the Bash tool or `Get-Command pwsh` in
 the PowerShell tool. **Where neither finds it, stop**, run nothing
-below, and give the user the install line for Windows, from a terminal
-outside Claude Code:
+below, and give the user the install line for Windows, a per-user MSIX
+that needs no admin, from a terminal outside Claude Code:
 
 ```powershell
 winget install --id Microsoft.PowerShell --exact --source winget --installer-type msix
 ```
 
-It needs no admin: from 7.7.0 there is no MSI, and winget installs
-PowerShell only as MSIX, which is installed for one user (Learn,
-"Install PowerShell 7 on Windows", read 2026-12-03). Where policy
-blocks MSIX, that page's ZIP package is the other route, which any user
-can deploy (Learn, "Migrating from Windows PowerShell 5.1 to PowerShell
-7", read 2026-12-03). Both of Claude Code's shells found such an
-install by its alias under the user's `WindowsApps` folder (observed
-2026-12-03, Claude Code 2.1.336, pwsh 7.7.0). Look again after the
-install; where it is still missing, restart Claude Code and the app or
-terminal it was started from. On macOS or Linux, give Learn's "Install
-PowerShell" page for the OS instead. Without `pwsh` the run fails at
+On macOS or Linux, where policy blocks MSIX, or where `pwsh` is still
+missing after the install, read [references/pwsh.md](references/pwsh.md).
+Without `pwsh` the run fails at
 its first script, `pwsh: command not found` in Bash, or `The term
 'pwsh' is not recognized` in PowerShell.
 
@@ -106,10 +98,9 @@ rights there. The script mints that account's token itself, by
 none or acts as another; left out, it reads as gh's own account.
 
 **A pin exported in a Bash block of its own reaches no later call**:
-each Bash call is a fresh shell, and in a worktree the guard refuses the
-export as too complex to verify (2026-11-05). So a write this session runs
-itself, a `fix:` line or step 6's `gh repo edit`, pins in the same call,
-by the PowerShell tool where the guard refuses the Bash form:
+each Bash call is a fresh shell. So a write this session runs itself, a
+`fix:` line or step 6's `gh repo edit`, pins in the same call, by the
+Bash block or, by the PowerShell tool, the one-line form below:
 
 ```bash
 export GH_TOKEN="$(command gh auth token --user <login>)"
@@ -233,74 +224,25 @@ shows.
   wants. The About section prints the live description, homepage and
   topics as `[INFO]` lines, which step 6 diffs against.
 
-**A required check reported on none of the commits read** is the cause
-behind a pull request stuck on "Waiting for status to be reported". Its
-`fix:` lists every name GitHub did record, so the matching one is
-usually plain: a matrix job reports as `test (20)`, never as `test`.
-With no check runs at all, as in a repo whose CI has never run or whose
-records Actions retention has deleted, the script says it could not
-compare.
-
-**Hardening warns under either policy**: an action pinned by tag, the
-server's SHA-pin rule off, secret scanning or push protection off, a
-deploy key that can write, an environment any branch can deploy to,
-whose `fix:` names `provision-deploy-identity` for its branch policy and
-the credential that trusts it, a bypass on any active ruleset, a
-code-owner rule that keeps an approval across a new push, and, on a
-public repo, a pre-commit config that no workflow runs. **Secret
-scanning on a private or internal organization repo is a spend**, as its
-`fix:` line says, so it runs only after its bill is agreed. An action's
-pin is the commit its tag names, the `^{}` line of
-`git ls-remote --tags https://github.com/<owner>/<action> '<tag>' '<tag>^{}'`
-where there is one, else the plain line, with the tag kept as a comment.
-
-**Four settings print as `[INFO]` and never warn**, each the owner's
-choice or bill: Actions policies, a lockfile with none active, a public
-repo's pull request cap, and AI secret detection. No lockfile rule type
-is documented, so a policy's rule types are read, not judged.
-
-**The Claude Code Action prints under `org-internal` and
-`org-published` alone**, as `[INFO]`: each workflow whose `uses:` names
-`anthropics/claude-code-action`, or that none does, which step 8 offers.
-
-**Claude Ship warns**: under any policy, the Claude GitHub App on a
-ruleset's or a classic rule's bypass list, graded as itself, since PR
-Steward leaves its merges to those rules; and, under any policy bar
-`releases`, where the default branch holds a Claude Approvals policy
-file, `.yml` or `.yaml`, a required
-`Claude Approvals` check or PR Steward's
-`.claude/skills/steward/SKILL.md`, a policy file naming no
-`claude/code_review`, a required check under `mode: observe`, approvals
-a push keeps, more than one required approval beside the check, and a
-long-lived branch beside the default that no rule keeps PR Steward's
-pushes off. A branch is long-lived where an environment's deployment
-branch policy names it, an open pull request merges into it, or its
-name is one such as `dev`, `prod` or `release/*`, since a pull
-request's own branch is where its pushes belong.
-A policy file's `fix:` names the built-in `/claude-approvals`, which
-edits one. Under either organization policy a missing steward file is
-`[INFO]`, which step 8 offers.
-
-**The handoff board** is the linked project carrying
-`provision-board`'s contract, judged on its fields, workflows and the
-repo's `needs:user` label, the one every board's repo gets. A gap
-warns under either
-policy, and no board is `[INFO]`. A field or label gap's `fix:` names
-`provision-board`, for the user to type; a workflow's is the project's
-Workflows menu, since no API sets one. A board left unread, for want of
-`read:project`, is never a board missing. Beside a board, a default
-branch with no `.github/workflows/close-parent.yml`, or Actions off,
-warns too: GitHub closes no parent with its last sub-issue. Its `fix:`
-is step 8's close-parent workflow.
-
-**The handoff landing** warns, under either policy, where a board or
-`docs/handoffs/` holds a queue and `.claude/rules/handoff-briefs.md` is
-missing or names neither landing bullet: `work-issue` and
-`lead-sessions` stop until it names one. Its `fix:` is step 8's
-handoff-queue step 2, with the bullet the default branch's rules imply.
+**Before relaying a section's lines, read the reference for its `===`
+heading, whole**: [references/claude-ship.md](references/claude-ship.md)
+for `Claude Ship`, and for a `Rulesets` line naming the Claude GitHub
+App; [references/profiles.md](references/profiles.md) § "Reading the
+report's checks" for `Required status checks`, the hardening sections
+(`Actions pins`, `Secret scanning`, `Deploy keys`, `Environments`,
+`Rulesets`, `Active rules on <branch>` and `Pre-commit in CI`), and
+`Pull request limits`, `Dependency pins`, `Claude Code Action`,
+`Handoff board` and `Handoff landing`; and its § "A releases repo" for
+`Releases` and `Security route`. They say which `fix:` is a spend or
+names a skill for the user to type, and which step offers the fix. The
+other sections need no reference: their `why:` and `fix:` lines say it.
 
 Give the user each `[FAIL]` and `[WARN]` with its reason, grouped as
-the script groups them, rather than the whole output.
+the script groups them, rather than the whole output. **A `fix:` that
+opens with a page's URL keeps it and all the text after the `--` that
+follows it**, the control, condition or next step, however short the
+report: condensed to "a settings-page change", it
+sent the user back to ask for the link (2026-12-15).
 
 **A going-public report leads with the scan**: each `[HIT]` and
 `[WARN]` from `going-public.ps1`, as it groups them, then the audit's.
@@ -325,7 +267,10 @@ Never run it here.
   `pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/repo-settings.ps1" -Export -Login <login>`,
   or the clone's own copy where step 3 ran one, as its owner or an
   organization's admin. `-Apply` refuses any
-  organization's repo.
+  organization's repo. **To put a merged snapshot change live, run
+  `-Apply` from an up-to-date default branch**: it reads the clone's
+  file, and refuses one that differs from origin's, where it once found
+  nothing to apply (2026-12-17).
 - **`delete_branch_on_merge` was off**: merged branches have been piling
   up, so offer `prune-branches`.
 
@@ -355,6 +300,22 @@ gh repo edit <owner>/<repo> --description '<text>' --homepage '<url>' --add-topi
 Then rerun the script, and where the repo keeps
 `.github/repo-settings.json`, which records all three, `-Export` as
 step 5 does.
+
+**After a rename, three calls, each its own, the two `gh` calls
+pinned as step 1 shows, in this order**: `gh repo rename <new> --repo
+<owner>/<old> --yes`; `git remote set-url origin` to the new URL; the
+`gh repo edit <owner>/<new>` above. Then, where the repo keeps
+`.github/repo-settings.json`, set its `_repo` to `<owner>/<new>` by
+hand, since every mode refuses a file naming another repo than
+origin's, and run `-Check`, whose drift should be only what the edit
+changed, then `-Export`. **Where the folder is under an
+`identity-guard` `exempt:` root and the owner is on its denylist**,
+the hook reads a `gh` write naming any repo but origin's as going
+elsewhere and scans its whole text, so the edit naming `<owner>/<new>`
+chained after the rename was refused
+(observed 2026-12-18, Claude Code 2.1.352). The hook reads origin
+before the call starts, so `set-url` chained before the edit is
+refused too: it runs in a call of its own first.
 
 ## 7. The social card
 
@@ -442,12 +403,21 @@ are `audit-agent-setup`'s, which § 9 lists on a repo where sessions work.
 
 End the run with a **Next steps** list, so that the last thing the user
 reads is what to do next. List first what this run left for the user:
-a `fix:` they did not run, a card to upload by hand, a typed-only
+a `fix:` they did not run, a card to upload by hand, at
+`https://github.com/<owner>/<repo>/settings`, General, Social preview,
+once the repo is public (step 7), a typed-only
 skill this run offered, such as `provision-board`, and, after the
 Claude Code Action's copy, what it cannot do: the app's install, each
 secret or variable, an allowlist entry, and the audit's rerun
-(`references/scaffolds.md` § "A Claude Code Action workflow"). Then,
-on any repo
+(`references/scaffolds.md` § "A Claude Code Action workflow"), and,
+after a `steward:` block for bots, an Owner's Steward setting and
+`Runs for` check, and the `@claude steward` test, and, after a steward
+file, the greeting to paste and where (§ "A PR Steward instructions file").
+**Each page fix left for the user is an item of its own here**, with
+the URL its `fix:` opens with and all the text after the `--`, never
+"the settings pages above", however short the report: this list is the
+last thing the user reads, and 3 of 4 runs asked to keep it short
+pointed back to the findings instead (2026-12-15). Then, on any repo
 bar one audited under `releases`, where no session works, or one the
 user keeps for reference only, list what follows the audit, each for
 the user to type:

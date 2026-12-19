@@ -698,10 +698,12 @@ which it prints under `org-internal` and `org-published` alone, since
 the user links no personal repo to Claude Ship (2026-12-01) and no work
 lands in a releases repo. Offer it only where PR Steward watches the
 repo, or the user runs a `/steward` or `/ship` watch there that can
-start, which on native Windows none can (`ship-command` § "Prerequisites
-for /ship and /steward", read 2026-12-06), and the page has a watch read
-the file, never `/ship`'s review: no GitHub read shows whether Claude
-Ship is on, which is an organization setting, so ask.
+start, which on native Windows takes Git for Windows and Claude Code
+v2.1.339 or later (`ship-command` § "Prerequisites for /ship and
+/steward", read 2026-12-15, which on 2026-12-06 still said no watch
+starts there), and the page has a watch read the file, never `/ship`'s
+review: no GitHub read shows whether Claude Ship is on, which is an
+organization setting, so ask.
 
 `.claude/skills/steward/SKILL.md` is the file PR Steward reads for its
 own house rules, beside the root `CLAUDE.md`, `.claude/CLAUDE.md`,
@@ -750,16 +752,84 @@ sooner (unverified, a client Fabric repo, 2026-12-06).
   branch to keep from its pushes needs a rule of its own
   (`pr-steward-setup` § "Require reviews with branch rules", step 4),
   which step 4 looks for on each long-lived branch once the default
-  branch shows Ship in use.
+  branch shows Ship in use. The docs' optional `steward:` block, which
+  the template leaves out, changes which pull requests PR Steward
+  starts on by itself: a listed bot's, and with `allow_auto_merge: true`
+  a listed bot's with auto-merge on too. Whether its fix can then merge
+  unread is still up to the branch rules, as the page's warning says
+  (`pr-steward-setup` § "Pull requests from bots with auto-merge on",
+  read 2026-12-15).
 
 On a yes, copy the template to `.claude/skills/steward/SKILL.md`, keep
 the docs' frontmatter as it stands, `name: steward`,
-`user-invocable: false` and `disable-model-invocation: true`, and adapt
-the lines to the repo's own checks and generated files with the user,
-naming each check as its check run reports it, read from a merged pull
-request's `gh pr view <n> --json statusCheckRollup`, since a workflow's
-name can differ from its job's (2026-12-06).
-It takes effect once it reaches the default branch; the docs' check is
+`user-invocable: false` and `disable-model-invocation: true`. Offer the
+`steward:` block (`bot_authors`, up to 20 bots; `max_usd_per_pr`, 5 to
+50 and $10 by default; `allow_auto_merge`) only where PR Steward itself
+watches a github.com repo, which the page requires for a bot, and add
+it only on the user's word, and **before that word, name** what
+`pr-steward-setup` has a reader do before listing any bot, in the
+page's order (read 2026-12-15):
+
+1. Branch rules first, then PR Steward turned on for the repository
+   (§ "Run PR Steward on pull requests from bots").
+2. § "Decide which bots to trust and limit what PR Steward can reach":
+   list a bot only if its pull requests are trusted as much as a
+   teammate's with write access, omitting a mirror or import bot, whose
+   pull requests carry outside contributors' commits; then the
+   dependency's code, since PR Steward runs the repo's installs, builds
+   and tests, so the updated dependency's code runs where PR Steward
+   does, and a failed dependency-scanner or package-blocking check can
+   start PR Steward, which might then install a version CI refused;
+   then **when a fix can merge before a person reads it**
+   (§ "Pull requests from bots with auto-merge on"), whose warning holds
+   for any bot: it can with `allow_auto_merge: true`, and even without
+   it when a person starts PR Steward on a pull request that has
+   auto-merge on, auto-merge is turned on after it starts, or the bot
+   merges its own pull requests, the branch rules deciding whether such
+   a fix needs a review first; then the three reaches, branches (keep
+   the app and a self-hosted runner's identity off the branch rules'
+   bypass lists), workflow files (an app that can write workflows can
+   push one to a new branch, where Actions runs it with the Actions
+   secrets) and the environment and credentials (limited to what
+   building and testing need, a setup script running the updated
+   dependency's code before PR Steward starts, where it installs
+   dependencies).
+3. § "Check the GitHub Actions workflows that PR Steward triggers": a
+   run it triggers gets the same `GITHUB_TOKEN` permissions and Actions
+   secrets as a teammate's, unlike Dependabot's, and a `github.actor !=
+   'dependabot[bot]'` condition no longer skips its jobs.
+
+Once the block is listed, § "Turn on PR Steward for a bot" has the rest,
+which **goes into SKILL.md § 9's Next steps after a yes**, since the
+user does it and a merged block can sit unused without it:
+
+- steps 2 and 3, an Owner's two settings: set **Steward** to **On** or
+  **On (including drafts)** (Organization settings > Claude Ship >
+  **Edit**, not the organization's switch); either option also starts
+  PR Steward by itself on people's eligible pull requests. And, with
+  the **Edit** dialog closed, where **Runs for** (on the Claude Ship
+  page, under the organization's **Steward** switch) is **Listed users
+  only**, add the bot's `<login>[bot]` to its list (unlike the block's
+  `bot:<login>`); under **All eligible authors** there is nothing to
+  add;
+- step 4's test, up to an hour after the block reaches the default
+  branch: an `@claude steward` comment from an account with write
+  access on a bot's open pull request that is no draft and has
+  auto-merge off. With **Steward** on, PR Steward starts by itself on a
+  listed bot's pull request only once a check on the latest commit
+  fails or times out within 24 hours of the pull request's last open,
+  reopen, ready-for-review or push.
+
+The block goes inside the copied front matter, between its `---`
+lines, which start on the file's first line: each bot as `bot:<login>`
+without `[bot]`, and never `bot:claude`, which makes PR Steward reject
+the whole list.
+
+Adapt the lines to the repo's own checks and generated files with the
+user, naming each check as its check run reports it, read from a merged
+pull request's `gh pr view <n> --json statusCheckRollup`, since a
+workflow's name can differ from its job's (2026-12-06).
+The file takes effect once it reaches the default branch; the docs' check is
 a test pull request that gets the `claude-pr-steward-watching` label
 and a reviewer's comment PR Steward leaves alone. **Merge it before
 opening any other pull request**: where PR Steward starts on every pull
@@ -767,6 +837,27 @@ request, one opened meanwhile was watched with no file on the default
 branch (observed 2026-12-06, 2.1.335). Restart such a watch with
 `@claude stop`, then `@claude steward`, each a comment of its own;
 whether the new watch reads the merged file is unconfirmed.
+
+**Once the file is on the default branch, hand the user the greeting**,
+for SKILL.md § 9's Next steps: an Owner pastes it into the repository's
+**Edit PR Steward greeting** dialog, reached from the Claude Ship page,
+<https://claude.ai/admin-settings/claude-ship>, whose greeting field
+"will appear at the bottom of PR Steward's first comment on each pull
+request" (observed 2026-12-15, the dialog). No API sets it: the Claude
+Code docs do not mention the field, and the platform's Admin API
+manages members, workspaces, invites and keys, and is not offered on
+the claude.ai Team plan (code.claude.com `pr-steward-setup` and
+platform.claude.com `admin-api`, read 2026-12-15). Print one text for
+every repo, as is:
+
+```text
+Stop me with a comment that is only `@claude stop`, or remove the claude-pr-steward-watching label. House rules: .claude/skills/steward/SKILL.md
+```
+
+Its stop line is the docs' (`pr-steward-pull-requests` § "Start or
+stop PR Steward on one pull request": `@claude stop` must be the whole
+comment, read 2026-12-15). Where the repo keeps no steward file, drop
+the `House rules:` sentence, which would point at nothing.
 
 **PR Steward's session is not the user's.** It runs in a cloud session
 from a fresh clone, in auto mode, where a request for permission is
@@ -886,7 +977,29 @@ Offer them in this order, each on its own yes:
    `<type>/<kebab-slug>`, `<type>` a conventional-commit type, as the
    user's own instructions may list them. A worktree branch such as
    `worktree-<name>`, a `dependabot/` branch or `gh-pages` is refused a
-   push, so add each one the repo pushes to `exclude` first. GitHub's
+   push, so add each one the repo pushes to `exclude` first.
+   **Dependabot pushes `dependabot/` branches with no `dependabot.yml`
+   at all** where security updates are on ("About the dependabot.yml
+   file", read 2026-12-15), and names one
+   `dependabot/<package-manager>/<dependency>-<version>`, which the
+   pattern refuses from its first segment, never a type, on (Dependabot
+   options reference, read 2026-12-15): add `refs/heads/dependabot/**/*`
+   to `exclude` on any repo with them on. **Never `dependabot/**`
+   alone**: a ruleset matches by `File.fnmatch`, where `qa/*` misses
+   `qa/foo/bar` and `qa/**/*` matches it ("Creating rulesets for a
+   repository", read 2026-12-15), and such a name usually holds two
+   segments or more after `dependabot/`. A `dependabot.yml` entry's
+   `pull-request-branch-name` renames that entry's branches, a
+   security update's too bar under `target-branch` (same reference), so
+   add its pattern **beside** `refs/heads/dependabot/**/*`, which an
+   ecosystem with no entry still uses: a `prefix` of `deps` takes
+   `refs/heads/deps/**/*`, a `separator` of `-` one segment,
+   `refs/heads/dependabot-*`, and a `template` the shape it renders;
+   the options compose, the separator applied after the template
+   renders. Anyone may then push
+   a branch in each excluded namespace past the naming rule; Dependabot
+   on the ruleset's bypass list instead is untried, its REST
+   `actor_type` unread. GitHub's
    docs place metadata rules under Enterprise Cloud (About rulesets,
    read 2026-11-04), so a refused create means the plan lacks them:
    report it and offer nothing in its place.

@@ -207,12 +207,15 @@ the bit in the index on a machine whose filesystem does not.
 ## Unverified
 
 - `-Apply` against a repository with no commits.
-- Whether the Bash tool's worktree guard still refuses
-  `pwsh -NoProfile -File` on the script. It refused the version that ran
-  git in the checkout it was authored in, outside the worktree (Claude
-  Code 2.1.283,
-  2026-10-01); the script now runs git only in the working directory's
-  clone. `SKILL.md` gives the PowerShell tool's `&` first.
+- A whole `-Export` run of the script by `pwsh -NoProfile -File` from
+  the Bash tool in a worktree. Its help ran so (observed 2026-12-15,
+  2.1.347), the guard having dropped its command-shape refusals in
+  2.1.345, and it cannot see git inside a script (code.claude.com
+  `worktrees` § "How Claude Code enforces isolation", read 2026-12-15).
+  It refused the version that ran git in the checkout it was authored
+  in, outside the worktree (Claude Code 2.1.283, 2026-10-01); the script
+  now runs git only in the working directory's clone. `SKILL.md` gives
+  the PowerShell tool's `&` first.
 - Whether a repository's name is reusable at once after its deletion,
   and whether a new repository under that name blocks the 90-day
   restore. Both recreates so far took the same name back.

@@ -87,6 +87,34 @@
     lockfile rule (read 2026-11-02), so no line can say which policy
     requires the lockfile: the types print as GitHub returns them.
 
+    DEPENDENCY PINS ARE CONTEXT TOO, under every policy but releases (the
+    user's call, 2026-12-15, since a repo may bump by hand on purpose): a
+    == line in a requirements*.txt, a lockfile by its name, such as uv.lock,
+    package-lock.json or Cargo.lock, a pre-commit config, a workflow holding
+    a uses: pinned by SHA, and .github/workflows/actions.lock, whose
+    entries Dependabot regenerates, each with the package-ecosystem and
+    directory a dependabot.yml entry would take, where no
+    .github/dependabot.yml or Renovate config file watches them; the fix
+    names each distinct entry once. The files come from one recursive
+    listing of the default branch, which Claude Ship reads too. A
+    watcher's entries are not read, so a dependabot.yml covering one
+    manifest of three reads as watching all, and Renovate configured
+    outside the repo reads as none; nor is a pin on a run: line, in
+    pyproject.toml or package.json, in a Dockerfile, past a truncated
+    listing or beyond the first 20 requirements files. On an
+    organization's repo, an active branch_name_pattern ruleset whose
+    include reaches a default-named Dependabot branch and whose exclude
+    leaves it in is said too, since it refuses those branches, a security
+    update's included; the patterns match as GitHub's fnmatch does, so
+    refs/heads/dependabot/** covers one level alone and
+    refs/heads/dependabot/**/* every one. Its caveats print beneath it:
+    the rule's own pattern and a bypass for Dependabot, each named as not
+    weighed; whether .github/dependabot.yml, else .github/dependabot.yaml,
+    sets a pull-request-branch-name, read as text, with its prefix,
+    separator and template; and, for an
+    account with admin rights, whether Dependabot security updates are on,
+    unknown for any other.
+
     THE ABOUT PANEL IS WARNED OF, NEVER FAILED: the description, homepage
     and topics as they stand, so the skill can propose new ones as a diff;
     the social preview; and the community profile's README, licence,
@@ -159,7 +187,15 @@
     rule keeps PR Steward's pushes off, long-lived where an environment's
     deployment branch policy names it, an open pull request merges into
     it, or its name is one such as dev, prod or release/*, a pull request's
-    own branch being where its pushes belong. Policy files are found in
+    own branch being where its pushes belong. Where the steward file's
+    front matter holds a steward: block, listing the bots whose pull
+    requests PR Steward works on, three more warn: a block PR Steward
+    rejects or never reads (bot:claude listed, over 20 bots, a bot not
+    written bot:<login>, a key beside bot_authors, max_usd_per_pr and
+    allow_auto_merge, or front matter not on the first line);
+    allow_auto_merge: true where no approval that a push dismisses is
+    required; and a workflow skipping a job by github.actor != for a
+    listed bot, a job PR Steward's pushes then run. Policy files are found in
     one recursive listing of the default branch and read as text, never as
     YAML. Whether Ship is turned
     on is an organization setting no GitHub read shows; under org-internal
@@ -169,8 +205,9 @@
     WHAT IT DOES NOT AUDIT: classic branch protection (reported, not
     read, bar the Claude GitHub App on its bypass list and, for Claude
     Ship, whether it keeps pushes off a long-lived branch), push rulesets' rules, an environment's reviewers, variables
-    and branch patterns (read only to mark a branch long-lived), secrets, Dependabot and
-    code scanning, composite actions' own uses: lines, a uses: in YAML
+    and branch patterns (read only to mark a branch long-lived), secrets, Dependabot's alerts
+    and security updates (read only beside a branch-name ruleset that refuses
+    Dependabot's branches), code scanning, composite actions' own uses: lines, a uses: in YAML
     flow style, and organization-level defaults, which it reads only as
     the repo sees them. The uses: scan reads lines, not YAML, so a line
     inside a run: block that starts with uses: is read as one. Nor does it
@@ -203,8 +240,8 @@
     the run stops unless gh then acts as it, since a 404 from the wrong
     account reads as a missing repo. A caller's own pin held no further
     than its own call: each Bash tool call is a fresh shell, so an export
-    of GH_TOKEN in one read unset in the next (2026-11-05), and a
-    worktree session's guard refuses the export as too complex to verify
+    of GH_TOKEN in one read unset in the next (2026-11-05), and before
+    Claude Code 2.1.345 a worktree session's guard refused the export
     (2.1.317, 2026-11-03). Without -Login the script reads as gh answers,
     a GH_TOKEN it inherited or else the keyring's active account, and
     names that account on its first line. The pin is this process's
@@ -682,14 +719,23 @@ function Get-RepoFileText {
 $workflowDir = '.github/workflows'
 # What the pre-commit region below reads off the same files: which run the
 # hooks, and how many went unread; the Claude Code Action's, which use it
-# and which call another repo's reusable workflow; and the board's, their
-# names.
+# and which call another repo's reusable workflow; the board's, their
+# names; and Claude Ship's, each job a github.actor condition skips for a
+# bot.
 $listed = $false
 $preCommitRunners = @()
 $claudeActionRunners = @()
 $reusableCallers = @()
+$actorSkips = @()
+# A bot's login less its [bot], as a workflow's condition and a steward:
+# block's bot:<login> entry both spell it.
+$botLoginPattern = '[A-Za-z0-9][A-Za-z0-9-]*'
 $unreadWorkflows = 0
 $workflowNames = @()
+# Each workflow file holding a uses: pinned to a commit SHA, an action's or
+# a reusable workflow's, for the dependency pins below: a SHA hides every
+# release, where a tag such as v7 moves with its major.
+$shaPinnedWorkflows = @()
 if ($actionsOn) {
     # The contents API reads the default branch when given no ref.
     $listRead = Invoke-GhApi -Endpoint "repos/$Repo/contents/$workflowDir"
@@ -756,7 +802,22 @@ if ($actionsOn) {
         if ($mentionTriggers.Count -gt 0 -and $remoteCalls.Count -gt 0) {
             $reusableCallers += $path
         }
+        # A condition skipping a bot, github.actor != '<login>[bot]' either
+        # way round, on one line; a condition another form writes, such as
+        # startsWith(), or one wrapped across lines, is missed.
+        foreach ($line in $lines) {
+            if ($line -match '^\s*#') { continue }
+            $skips = [regex]::Matches($line, ("github\.actor\s*!=\s*['`"](?<login>$botLoginPattern)\[bot\]['`"]|" +
+                    "['`"](?<login>$botLoginPattern)\[bot\]['`"]\s*!=\s*github\.actor\b"))
+            foreach ($skip in $skips) {
+                $actorSkips += [pscustomobject]@{ Path = $path; Login = $skip.Groups['login'].Value }
+            }
+        }
         $loose = @($uses | Where-Object { -not (Test-PinnedUse $_) } | Sort-Object -Unique)
+        $remotePins = @($uses | Where-Object {
+                -not ($_.StartsWith('./') -or $_.StartsWith('$/') -or $_.StartsWith('docker://')) -and $_ -notin $loose
+            })
+        if ($remotePins.Count -gt 0) { $shaPinnedWorkflows += $path }
         $onboarded = $lockText -cmatch ('(?m)^\s+[''"]?' + [regex]::Escape($path) + '[''"]?\s*:')
         if ($onboarded) {
             $outside = @($loose | Where-Object { $_ -match '/\.github/workflows/' -or $_.StartsWith('docker://') })
@@ -1263,15 +1324,185 @@ foreach ($ruleset in @($rulesets | Where-Object { $_['enforcement'] -eq 'active'
     }
 }
 
+# A branch name pattern, a ruleset's or a deployment branch policy's, as a
+# regex. GitHub matches both by Ruby's File.fnmatch, where a wildcard does
+# not match / (REST docs, deployment branch policies, read 2026-12-06;
+# "Creating rulesets for a repository", read 2026-12-15, where qa/* misses
+# qa/foo/bar and qa/**/* matches it). Only a **/ that begins a segment
+# matches any depth of folders there, and any other ** is a plain * (ruby/ruby
+# dir.c, fnmatch). A bracket or a brace is read as text, so such a pattern
+# marks fewer branches, never more.
+function ConvertTo-BranchRegex {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Pattern)
+    # Regex.Escape writes * as \* and ? as \?, and leaves / alone.
+    $body = [regex]::Escape($Pattern) -replace '(?<=^|/)\\\*\\\*/', '(?:.*/)?' -replace '\\\*', '[^/]*' -replace '\\\?', '[^/]'
+    return "^$body$"
+}
+
+# Whether a ruleset's ref_name list, include or exclude, names a ref.
+# ~ALL names every branch; ~DEFAULT_BRANCH no Dependabot branch, the refs
+# asked about here.
+function Test-RefListed {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([object[]]$Patterns, [Parameter(Mandatory)][string]$Ref)
+    foreach ($pattern in @($Patterns | Where-Object { $_ })) {
+        if ($pattern -ceq '~ALL') { return $true }
+        if ($pattern.StartsWith('~')) { continue }
+        if ($Ref -cmatch (ConvertTo-BranchRegex -Pattern $pattern)) { return $true }
+    }
+    return $false
+}
+
 # Branch names: context, on an organization's repo alone, since GitHub's
 # docs put metadata rules under Enterprise Cloud (read 2026-11-04).
+# Dependabot names a branch dependabot/<package-manager>/<dependency>-<version>,
+# which no <type>/<kebab-slug> pattern admits, and security updates push one
+# with no dependabot.yml at all (Dependabot options reference and "About the
+# dependabot.yml file", read 2026-12-15). So a namer whose include reaches
+# such a branch and whose exclude leaves it in is said, and the dependency
+# pins below repeat it in their fix. The name holds the dependency's own
+# slashes, an action's owner/name, and a non-root directory's, so three
+# depths are asked.
+#
+# Beside that line its caveats print, as [INFO] lines a reader of the report
+# gets without opening a reference: the rule's own pattern, which may already
+# admit dependabot/ names and is not tried against them; a bypass for
+# Dependabot, unread, as a bypass line names an actor by type and id alone;
+# a dependabot.yml's pull-request-branch-name, which renames its entry's
+# branches, a security update's too bar under target-branch (options
+# reference, read 2026-12-15), read as text; and whether security updates
+# are on. automated-security-fixes answers enabled and paused, or 404 where
+# Dependabot is not enabled, and wants admin read access (REST "Check if
+# Dependabot security updates are enabled for a repository", read
+# 2026-12-15); it answered 404 to an account without admin read too
+# (observed 2026-12-15, gh 2.106.1), so it is read only as an admin and is
+# unknown otherwise. The exclude stands whatever it answers, since security
+# updates can be switched on later.
+$dependabotRefs = @(
+    'refs/heads/dependabot/npm_and_yarn/lodash-4.17.21',
+    'refs/heads/dependabot/github_actions/actions/checkout-4.2.2',
+    'refs/heads/dependabot/pip/deploy/fabric-cicd-1.5.0',
+    'refs/heads/dependabot/github_actions/deploy/actions/checkout-4.2.2')
+
+# Each pull-request-branch-name block in a dependabot.yml's text, read as
+# lines, never as YAML: one string per block, its prefix, separator and
+# template joined, or a flow-style value as written.
+function Get-BranchNameOption {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([AllowEmptyString()][string]$Text)
+    $blocks = @()
+    $blockIndent = -1
+    $options = @()
+    foreach ($line in @($Text -split "`r?`n")) {
+        if ($blockIndent -ge 0) {
+            if ($line -match '^\s*(#.*)?$') { continue }
+            if (($line.Length - $line.TrimStart().Length) -gt $blockIndent) {
+                if ($line -match '^\s*(?<key>prefix|separator|template)\s*:\s*(?<value>.*?)\s*$') {
+                    $options += "$($Matches['key']): $($Matches['value'])"
+                }
+                continue
+            }
+            $blocks += $(if ($options.Count -gt 0) { $options -join ', ' } else { 'no prefix, separator or template read' })
+            $blockIndent = -1
+        }
+        # An entry's first key follows its "- ", which counts as indent, so
+        # the entry's next key, under the dash, ends the block.
+        if ($line -match '^(?<indent>\s*(?:-\s+)?)pull-request-branch-name\s*:\s*(?<inline>.*?)\s*$') {
+            $blockIndent = $Matches['indent'].Length
+            $options = @(if ($Matches['inline'] -and -not $Matches['inline'].StartsWith('#')) { $Matches['inline'] })
+        }
+    }
+    if ($blockIndent -ge 0) {
+        $blocks += $(if ($options.Count -gt 0) { $options -join ', ' } else { 'no prefix, separator or template read' })
+    }
+    return $blocks
+}
+
+$dependabotRefusers = @()
+$dependabotRefusedBy = @()
 if ($ownerType -eq 'Organization' -and $rulesetRead.ExitCode -eq 0) {
-    $namers = @($rulesets | Where-Object { $_['enforcement'] -eq 'active' } | Where-Object {
+    $namerSets = @($rulesets | Where-Object { $_['enforcement'] -eq 'active' } | Where-Object {
             $candidate = $_
             @(Get-List $candidate 'rules' | Where-Object { $_['type'] -eq 'branch_name_pattern' }).Count -gt 0
-        } | ForEach-Object { "'$($_['name'])'" })
+        })
+    $namers = @($namerSets | ForEach-Object { "'$($_['name'])'" })
+    $dependabotRefusers = @($namerSets | Where-Object {
+            $refName = Get-Key (Get-Key $_ 'conditions') 'ref_name'
+            $includes = @(Get-List $refName 'include')
+            $excludes = @(Get-List $refName 'exclude')
+            @($dependabotRefs | Where-Object {
+                    (Test-RefListed -Patterns $includes -Ref $_) -and -not (Test-RefListed -Patterns $excludes -Ref $_)
+                }).Count -gt 0
+        })
+    $dependabotRefusedBy = @($dependabotRefusers | ForEach-Object { "'$($_['name'])'" })
     if ($namers.Count -gt 0) {
         Info "branch names: ruleset $($namers -join ', ') holds a branch_name_pattern rule"
+        if ($dependabotRefusedBy.Count -gt 0) {
+            Info ("branch names: ruleset $($dependabotRefusedBy -join ', ') reaches dependabot/ branches its " +
+                "exclude leaves in, so they are refused a push, a security update's too with no " +
+                'dependabot.yml; add refs/heads/dependabot/**/* to its exclude where the repo has Dependabot updates on')
+            foreach ($refuser in $dependabotRefusers) {
+                foreach ($nameRule in @(Get-List $refuser 'rules' | Where-Object { $_['type'] -eq 'branch_name_pattern' })) {
+                    $nameParameters = Get-Key $nameRule 'parameters'
+                    $negated = if ((Get-Key $nameParameters 'negate') -eq $true) { ', negated' } else { '' }
+                    Info ("  not weighed: ruleset '$($refuser['name'])''s own rule, " +
+                        "$(Get-Key $nameParameters 'operator') '$(Get-Key $nameParameters 'pattern')'$negated, " +
+                        'is not tried against dependabot/ names, which it may already admit')
+                }
+            }
+            Info ('  not weighed: whether a bypass actor is Dependabot, as a bypass line names each actor by ' +
+                'type and id alone, or says the list was not returned')
+            $configNote = ('  no .github/dependabot.yml or .yaml, so no pull-request-branch-name renames ' +
+                "Dependabot's branches, and refs/heads/dependabot/**/* covers every one")
+            foreach ($configPath in @('.github/dependabot.yml', '.github/dependabot.yaml')) {
+                $configRead = Invoke-GhApi -Endpoint "repos/$Repo/contents/$configPath"
+                if ($configRead.ExitCode -ne 0) {
+                    if ($configRead.Text -match 'HTTP 404') { continue }
+                    $configNote = ("  ${configPath} not read, so a pull-request-branch-name there is unknown: " +
+                        $configRead.Failure)
+                    break
+                }
+                $configText = ConvertFrom-RepoContent ($configRead.Text | ConvertFrom-Json -AsHashtable)
+                if ($null -eq $configText) {
+                    $configNote = ("  ${configPath}: not read, as the contents API returned no text for it, so a " +
+                        'pull-request-branch-name there is unknown')
+                    break
+                }
+                $branchNameBlocks = @(Get-BranchNameOption -Text $configText)
+                $configNote = if ($branchNameBlocks.Count -eq 0) {
+                    ("  $configPath sets no pull-request-branch-name, so refs/heads/dependabot/**/* covers " +
+                        'every branch Dependabot pushes')
+                } else {
+                    ("  $configPath sets pull-request-branch-name ($($branchNameBlocks -join '; ')): each renames " +
+                        "its entry's branches, a security update's too, so its pattern goes in the exclude beside " +
+                        'refs/heads/dependabot/**/*, which an ecosystem with no entry still uses')
+                }
+                break
+            }
+            Info $configNote
+            $fixesStands = 'the exclude stands whatever this reads, as security updates can be switched on later'
+            if ($isAdmin) {
+                $fixesRead = Invoke-GhApi -Endpoint "repos/$Repo/automated-security-fixes"
+                if ($fixesRead.ExitCode -eq 0) {
+                    $fixes = $fixesRead.Text | ConvertFrom-Json -AsHashtable
+                    $fixesState = if ((Get-Key $fixes 'enabled') -ne $true) { 'off' }
+                    elseif ((Get-Key $fixes 'paused') -eq $true) { 'on, but paused' }
+                    else { 'on, so they push their branches with or without a dependabot.yml' }
+                    Info "  Dependabot security updates: $fixesState; $fixesStands"
+                } elseif ($fixesRead.Text -match 'HTTP 404') {
+                    Info "  Dependabot security updates: off, as Dependabot is not enabled for the repo; $fixesStands"
+                } else {
+                    Info "  Dependabot security updates not read: $($fixesRead.Failure); $fixesStands"
+                }
+            } else {
+                Info ("  Dependabot security updates: unknown, as the read needs admin rights, which $actingAs " +
+                    "lacks; $fixesStands")
+            }
+        }
     } else {
         Info ("branch names: no branch_name_pattern rule is active; audit-repo's ruleset-branch-names.json " +
             'scaffold holds every other branch to <type>/<kebab-slug>, where the plan offers metadata rules')
@@ -1587,30 +1818,215 @@ if ($rulesUnread) {
 }
 #endregion
 
+#region Dependency pins
+# A pin holds its version until someone bumps it, so a release goes unseen
+# until a task needs it, as two of an organization's deploy tool's did
+# (2026-12-15). Context under every policy, never a finding (the
+# user's call, 2026-12-15): a repo may bump its pins by hand on purpose,
+# keeping dependabot[bot] off its default branch. No work lands in a releases repo, so it
+# reads nothing there. The default branch's files are listed once, here,
+# and Claude Ship below reads the same listing.
+#
+# Pins: a == line in a requirements*.txt, a lockfile by its name, a
+# pre-commit config, whose every rev: names a tag or commit, a workflow
+# holding a uses: pinned by SHA, the Actions pins above, and the Actions
+# lockfile. Watching:
+# .github/dependabot.yml, which the docs name (.yaml counted beside it,
+# which they do not), or a Renovate config in a location Renovate's docs
+# list, its package.json section read as text (GitHub "Configuring
+# Dependabot version updates"; docs.renovatebot.com configuration-options;
+# both read 2026-12-15). Each lockfile maps to the package-ecosystem value
+# the Dependabot options reference gives its manager (read 2026-12-15).
+$lockEcosystems = [System.Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+foreach ($pair in @(
+        @('uv.lock', 'uv'), @('poetry.lock', 'pip'), @('Pipfile.lock', 'pip'),
+        @('package-lock.json', 'npm'), @('npm-shrinkwrap.json', 'npm'), @('yarn.lock', 'npm'),
+        @('pnpm-lock.yaml', 'npm'), @('bun.lock', 'bun'), @('Cargo.lock', 'cargo'),
+        @('Gemfile.lock', 'bundler'), @('composer.lock', 'composer'), @('go.sum', 'gomod'),
+        @('packages.lock.json', 'nuget'), @('mix.lock', 'mix'), @('pubspec.lock', 'pub'),
+        @('.pre-commit-config.yaml', 'pre-commit'))) {
+    $lockEcosystems[$pair[0]] = $pair[1]
+}
+$renovatePattern = '^((\.github|\.gitlab)/)?renovate\.json[c5]?$|^\.renovaterc(\.json[c5]?)?$'
+# Each requirements file is one read; past this many the rest are named
+# as unread rather than slow a run on a monorepo.
+$requirementsReadCap = 20
+$treeAnswer = $null
+if ($Policy -ne 'releases') {
+    Step 'Dependency pins'
+    $treeAnswer = Invoke-GhApi -Endpoint "repos/$Repo/git/trees/${headSha}?recursive=1"
+    if ($treeAnswer.ExitCode -ne 0) {
+        # Claude Ship's step warns of the failed listing; one WARN is enough.
+        Info "dependency pins not read: the files on $defaultBranch did not list"
+    } else {
+        $pinTree = $treeAnswer.Text | ConvertFrom-Json -AsHashtable
+        $pinPaths = @(Get-List $pinTree 'tree' | Where-Object { (Get-Key $_ 'type') -eq 'blob' } |
+                ForEach-Object { $_['path'] } | Where-Object { $_ -notmatch '(^|/)node_modules/' })
+        if (Get-Key $pinTree 'truncated') {
+            Info "the file listing of $defaultBranch came back truncated: a manifest past its end is not counted"
+        }
+        # Each pin as '<path> (<ecosystem> at /<directory>)', and each
+        # distinct '<ecosystem> at /<directory>' once for the fix: Dependabot
+        # refuses two updates blocks of one ecosystem whose directories
+        # overlap (options reference, "directories or directory", read
+        # 2026-12-15), as a root requirements.txt and poetry.lock would make.
+        $pins = @()
+        $updateEntries = [System.Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
+        foreach ($pinPath in $pinPaths) {
+            $leaf = ($pinPath -split '/')[-1]
+            if ($lockEcosystems.ContainsKey($leaf)) {
+                $pinDir = if ($pinPath.Contains('/')) { '/' + $pinPath.Substring(0, $pinPath.LastIndexOf('/')) } else { '/' }
+                $pins += "$pinPath ($($lockEcosystems[$leaf]) at $pinDir)"
+                [void]$updateEntries.Add("$($lockEcosystems[$leaf]) at $pinDir")
+            }
+        }
+        $requirementsFiles = @($pinPaths | Where-Object { $_ -cmatch '(^|/)requirements[^/]*\.txt$' })
+        foreach ($requirementsPath in @($requirementsFiles | Select-Object -First $requirementsReadCap)) {
+            $requirementsText = Get-RepoFileText $requirementsPath
+            if ($null -eq $requirementsText) {
+                Info "${requirementsPath}: not read, as the contents API returned no text for it"
+                continue
+            }
+            # A requirement pinned exactly, name==version or name===version,
+            # extras and a marker after it allowed; a comment line pins nothing.
+            $pinLines = @($requirementsText -split "`r?`n" | Where-Object {
+                    $_ -notmatch '^\s*#' -and $_ -match '^\s*[A-Za-z0-9][A-Za-z0-9._-]*(\[[^\]]*\])?\s*===?\s*[^\s=]'
+                })
+            if ($pinLines.Count -gt 0) {
+                $pinDir = if ($requirementsPath.Contains('/')) {
+                    '/' + $requirementsPath.Substring(0, $requirementsPath.LastIndexOf('/'))
+                } else { '/' }
+                $pins += "$requirementsPath, $($pinLines.Count) == line(s) (pip at $pinDir)"
+                [void]$updateEntries.Add("pip at $pinDir")
+            }
+        }
+        if ($requirementsFiles.Count -gt $requirementsReadCap) {
+            Info ("only the first $requirementsReadCap of $($requirementsFiles.Count) requirements files read: " +
+                'a pin in the rest is not counted')
+        }
+        if ($shaPinnedWorkflows.Count -gt 0) {
+            $pins += ("$($shaPinnedWorkflows.Count) workflow file(s) with a uses: pinned by SHA, " +
+                'which hides every release (github-actions at /)')
+            [void]$updateEntries.Add('github-actions at /')
+        }
+        # The Actions lockfile records each onboarded workflow's actions by
+        # commit, and Dependabot's github-actions updates regenerate its
+        # entries ("Locking action dependencies in a repository's workflows",
+        # read 2026-12-15).
+        if ("$workflowDir/actions.lock" -cin $pinPaths) {
+            $pins += "$workflowDir/actions.lock, its workflows' actions by commit (github-actions at /)"
+            [void]$updateEntries.Add('github-actions at /')
+        }
+
+        $watchers = @($pinPaths | Where-Object {
+                $_ -cin @('.github/dependabot.yml', '.github/dependabot.yaml') -or $_ -cmatch $renovatePattern
+            })
+        if ($watchers.Count -eq 0 -and 'package.json' -cin $pinPaths) {
+            # Renovate reads a "renovate" section there; matched as text, so a
+            # devDependency named renovate counts too.
+            $packageText = Get-RepoFileText 'package.json'
+            if ($packageText -and $packageText -match '"renovate"\s*:') { $watchers += 'package.json ("renovate")' }
+        }
+
+        if ($pins.Count -eq 0) {
+            Info ('dependency pins: none found: no == line in a requirements*.txt, no lockfile or pre-commit ' +
+                'config, and no uses: pinned by SHA in a workflow read')
+        } elseif ($watchers.Count -gt 0) {
+            Info "dependency pins: $($pins.Count) found, watched by $($watchers -join ', '), whose entries are not read"
+        } else {
+            Info "dependency pins: $($pins.Count) found, and no dependabot.yml or Renovate config watches them for a release"
+            foreach ($pin in $pins) { Info "  $pin" }
+            $branchNameNote = if ($dependabotRefusedBy.Count -gt 0) {
+                "; before it, add refs/heads/dependabot/**/* to ruleset $($dependabotRefusedBy -join ', ')'s exclude"
+            } else { '' }
+            Write-Reason -Why ('a pin holds its version until someone bumps it, so a release goes unseen until a ' +
+                'task needs it; Dependabot security updates, where on, open a pull request for an advisory alone') `
+                -Fix ('.github/dependabot.yml with one updates entry each for ' + (@($updateEntries) -join ', ') +
+                    ", schedule.interval weekly$branchNameNote; or bump by hand on purpose, as a repo " +
+                    'keeping dependabot[bot] off its default branch does. Not counted: a pin on a run: line, ' +
+                    'such as pip install x==1.2 or uv run --with x==1.2, which no entry reads')
+        }
+    }
+}
+#endregion
+
 #region Claude Ship
 # Claude Approvals and PR Steward, two of Claude Ship's agents, read files on
 # the default branch and lean on its rules (code.claude.com approvals,
 # approvals-github-rules, pr-steward-setup and pr-steward-pull-requests, read
 # 2026-12-01). Judged where the default branch shows Ship in use: a policy
 # file, .claude/approvals.yml or .yaml at the root or in any directory, a required
-# Claude Approvals check, or PR Steward's instructions file. Whether Ship is
-# turned on is an organization setting no GitHub read shows. A policy file is
-# read as text, never as YAML, so a key is matched on its own line. No work
-# lands in a releases repo, so it reads nothing there.
+# Claude Approvals check, or PR Steward's instructions file; or where the
+# owner's config repository holds an organization policy file, the parent
+# of the repo's root one (approvals-policy, "Organization policy", read
+# 2026-12-15). Whether Ship is turned on, and which config repository a
+# Claude organization picked, are settings no GitHub read shows. A policy
+# file is read as text, never as YAML, so a key is matched on its own line.
+# No work lands in a releases repo, so it reads nothing there.
 
-# A deployment branch policy's name pattern as a regex. GitHub matches one
-# by Ruby's File.fnmatch, where a wildcard does not match / (REST docs,
-# deployment branch policies, read 2026-12-06). Only a **/ that begins a
-# segment matches any depth of folders there, and any other ** is a plain
-# * (ruby/ruby dir.c, fnmatch). A bracket or a brace is read as text, so
-# such a pattern marks fewer branches, never more.
-function ConvertTo-BranchRegex {
+# The steward: block of PR Steward's instructions file, which lists the bots
+# whose pull requests PR Steward works on (pr-steward-setup, "Run PR Steward
+# on pull requests from bots", read 2026-12-15). Read as text, as policy
+# files are: the block style its docs show, its keys one indent deeper and
+# bot_authors a flow list on one line or a block list. A flow-style block,
+# steward: {...}, and a flow list wrapped across lines are marked Unread,
+# their bots not read. Front matter has to start on the file's first line, so
+# a steward: line at column 0 with none there is a block PR Steward never
+# reads.
+function Read-StewardBlock {
     [CmdletBinding()]
-    [OutputType([string])]
-    param([Parameter(Mandatory)][string]$Pattern)
-    # Regex.Escape writes * as \* and ? as \?, and leaves / alone.
-    $body = [regex]::Escape($Pattern) -replace '(?<=^|/)\\\*\\\*/', '(?:.*/)?' -replace '\\\*', '[^/]*' -replace '\\\?', '[^/]'
-    return "^$body$"
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
+    $block = [pscustomobject]@{ Found = $false; Late = $false; Unread = $false; Keys = @(); Bots = @(); AutoMerge = $false }
+    $lines = @($Text.TrimStart([char]0xFEFF) -split "`r?`n")
+    $close = -1
+    if ($lines[0] -ceq '---') {
+        for ($i = 1; $i -lt $lines.Count; $i++) { if ($lines[$i] -ceq '---') { $close = $i; break } }
+    }
+    if ($close -lt 0) {
+        $block.Late = @($lines | Where-Object { $_ -cmatch '^steward:\s*(#.*)?$' }).Count -gt 0
+        return $block
+    }
+    $start = -1
+    for ($i = 1; $i -lt $close; $i++) {
+        if ($lines[$i] -cmatch '^steward:\s*(#.*)?$') { $start = $i; break }
+        if ($lines[$i] -cmatch '^steward:\s*\{') {
+            $block.Found = $true
+            $block.Unread = $true
+            return $block
+        }
+    }
+    if ($start -lt 0) { return $block }
+    $block.Found = $true
+    $keyIndent = -1
+    $currentKey = ''
+    for ($i = $start + 1; $i -lt $close; $i++) {
+        $line = $lines[$i]
+        if ($line -match '^\s*(#.*)?$') { continue }
+        if ($line -notmatch '^\s') { break }
+        $indent = $line.Length - $line.TrimStart().Length
+        if ($keyIndent -lt 0) { $keyIndent = $indent }
+        $item = $line.Trim()
+        if ($item -match '^-\s*(?<value>.*)$') {
+            # YAML lets a block list sit at its key's own indent.
+            if ($currentKey -ceq 'bot_authors') { $block.Bots += ($Matches['value'] -replace '\s+#.*$', '').Trim().Trim('"', "'") }
+            continue
+        }
+        # A flow list can also start on the line after its key.
+        if ($currentKey -ceq 'bot_authors' -and $indent -gt $keyIndent -and $item.StartsWith('[')) { $block.Unread = $true }
+        if ($indent -ne $keyIndent -or $item -notmatch '^(?<key>[^:#]+?)\s*:\s*(?<value>.*)$') { continue }
+        $currentKey = $Matches['key'].Trim('"', "'")
+        $value = ($Matches['value'] -replace '\s+#.*$', '').Trim()
+        $block.Keys += $currentKey
+        if ($currentKey -ceq 'bot_authors' -and $value -match '^\[(?<list>.*)\]$') {
+            $block.Bots += @($Matches['list'] -split ',' | ForEach-Object { $_.Trim().Trim('"', "'") } | Where-Object { $_ })
+        } elseif ($currentKey -ceq 'bot_authors' -and $value.StartsWith('[')) {
+            $block.Unread = $true
+        } elseif ($currentKey -ceq 'allow_auto_merge') {
+            $block.AutoMerge = $value.Trim('"', "'") -cin @('true', 'True', 'TRUE')
+        }
+    }
+    return $block
 }
 
 if ($Policy -ne 'releases') {
@@ -1619,7 +2035,7 @@ if ($Policy -ne 'releases') {
     $stewardPath = '.claude/skills/steward/SKILL.md'
     $policyFiles = @()
     $hasStewardFile = $false
-    $treeAnswer = Invoke-GhApi -Endpoint "repos/$Repo/git/trees/${headSha}?recursive=1"
+    # Read once, by the dependency pins above.
     if ($treeAnswer.ExitCode -eq 0) {
         $treeJson = $treeAnswer.Text | ConvertFrom-Json -AsHashtable
         $blobPaths = @(Get-List $treeJson 'tree' | Where-Object { (Get-Key $_ 'type') -eq 'blob' } |
@@ -1639,21 +2055,147 @@ if ($Policy -ne 'releases') {
     } else {
         Warn "could not list the files on ${defaultBranch}: $($treeAnswer.Failure)"
     }
+
+    # The organization policy: the root .claude/approvals.yml on the default
+    # branch of the owner's config repository, claude-config unless an admin
+    # of the Claude organization picked another, and on by default. Its
+    # rules apply wherever the Claude GitHub App is installed, and one marked
+    # nested: bypass skips the repo's own rules, stricter ones too (the
+    # docs' "Organization rules and repository rules"). The docs set one up
+    # for a GitHub organization; the built-in claude-approvals skill says a
+    # personal account can have one too (its references/org.md, 2.1.347), so
+    # it is read for any owner. A 404 reads as none, as a private config
+    # repository this account cannot see answers the same.
+    $repoOwner, $repoName = $Repo -split '/', 2
+    $configRepoName = 'claude-config'
+    $configRepo = "$repoOwner/$configRepoName"
+    $orgPolicyLabel = "$configRepo/.claude/approvals.yml"
+    $orgPolicyText = $null
+    if ($repoName -eq $configRepoName) {
+        # Its own root policy file, listed above, is the organization's.
+        $orgPolicyState = 'self'
+        Info ("$Repo bears the default name of ${repoOwner}'s Claude Approvals config repository: its root " +
+            '.claude/approvals.yml is then also the organization policy, the parent of the root policy file of every ' +
+            'repository the Claude GitHub App is installed in')
+    } else {
+        $orgPolicyAnswer = Invoke-GhApi -Endpoint "repos/$configRepo/contents/.claude/approvals.yml"
+        if ($orgPolicyAnswer.ExitCode -eq 0) {
+            $orgPolicyState = 'found'
+            $orgPolicyText = ConvertFrom-RepoContent ($orgPolicyAnswer.Text | ConvertFrom-Json -AsHashtable)
+        } elseif ($orgPolicyAnswer.Text -match 'HTTP 404') {
+            $orgPolicyState = 'none'
+        } else {
+            $orgPolicyState = 'unread'
+            Info "the organization policy in $configRepo did not read: $($orgPolicyAnswer.Failure)"
+        }
+    }
+    $orgPolicyNote = switch ($orgPolicyState) {
+        'none' {
+            ", nor an organization policy in $orgPolicyLabel, by the config repository's default name, " +
+            'which a Claude admin can change unseen'
+        }
+        'unread' { ", and the organization policy in $configRepo did not read" }
+        default { '' }
+    }
+
     $approvalsRequired = $approvalsCheck -cin $required
+    $hasOrgPolicy = $orgPolicyState -eq 'found'
+    # An organization policy opens Claude Approvals' checks alone, the
+    # approval that survives a push among them, since a policy letting Claude
+    # approve leaves that review counting (approvals-github-rules, "Stale
+    # approvals", read 2026-12-18). It says nothing of PR Steward, so only
+    # the repo's own default branch opens the long-lived branches' check
+    # below, as scaffolds.md says ("once the default branch shows Ship in
+    # use"; the export review, 2026-12-18).
+    $repoShowsShip = $policyFiles.Count -gt 0 -or $hasStewardFile -or $approvalsRequired
     # A listing that failed is no proof of no policy file.
-    if ($treeAnswer.ExitCode -ne 0 -and -not $approvalsRequired) {
+    if ($treeAnswer.ExitCode -ne 0 -and -not $approvalsRequired -and -not $hasOrgPolicy) {
         Info "Claude Ship not judged: the files on $defaultBranch did not list"
-    } elseif ($policyFiles.Count -eq 0 -and -not $hasStewardFile -and -not $approvalsRequired) {
+    } elseif ($policyFiles.Count -eq 0 -and -not $hasStewardFile -and -not $approvalsRequired -and -not $hasOrgPolicy) {
         # Unread rules may hide a required check: say so, never that there is none.
         if ($rulesUnread) {
-            Info ("no Claude Approvals policy file or $stewardPath on ${defaultBranch}, and whether the " +
-                "$approvalsCheck check is required was not judged: $notRead")
+            Info ("no Claude Approvals policy file or $stewardPath on ${defaultBranch}$orgPolicyNote, and " +
+                "whether the $approvalsCheck check is required was not judged: $notRead")
         } else {
             Info ("no Claude Approvals policy file, required $approvalsCheck check or $stewardPath on " +
-                "${defaultBranch}: its rules not judged for Claude Ship")
+                "${defaultBranch}${orgPolicyNote}: its rules not judged for Claude Ship")
         }
     } else {
         $observing = @()
+        if ($hasOrgPolicy) {
+            Info ("organization policy file: $orgPolicyLabel, by the config repository's default name: it is " +
+                "the parent of this repo's root policy file wherever the Claude GitHub App is installed, so for " +
+                'each changed file the nearest enforcing policy file with a rule that has a verdict and applies ' +
+                "decides, the organization's included; an organization rule marked inherit counts beside this " +
+                "repo's rules, and one marked bypass replaces them; while it does not load, " +
+                "the $approvalsCheck check fails here too, even in observe mode")
+            if ($null -eq $orgPolicyText) {
+                Info "${orgPolicyLabel}: not read, as the contents API returned no text for it"
+            } else {
+                $orgPolicyLines = @($orgPolicyText -split "`r?`n" | Where-Object { $_ -notmatch '^\s*#' })
+                # A rule's first key follows its "- "; a flow-style rule,
+                # - { ..., nested: bypass }, is still missed.
+                if (@($orgPolicyLines | Where-Object { $_ -match '^\s*(?:-\s+)?nested:\s*["'']?bypass\b' }).Count -gt 0) {
+                    Warn "$orgPolicyLabel holds a nested: bypass rule" `
+                        -Why ("where such a rule has a verdict and applies to a file, it skips this repo's own " +
+                            'rules for that file, stricter ones too; read as text, so its paths may leave this ' +
+                            'repo out') `
+                        -Fix ("read that rule's paths in $configRepo; to keep this repo's own rules, its owners " +
+                            "can leave it out with `"!org:$repoName/**`"; the built-in /claude-approvals " +
+                            'explains one')
+                }
+                # The organization's file observing leaves this repo's own
+                # files enforcing, so it decides nothing where the repo has
+                # no root policy file, a subdirectory's ruling its own folder
+                # alone; a failed listing proves no such absence.
+                $hasRootPolicy = @($policyFiles | Where-Object { $_ -cmatch '^\.claude/approvals\.ya?ml$' }).Count -gt 0
+                if ($treeAnswer.ExitCode -eq 0 -and -not $hasRootPolicy -and
+                    @($orgPolicyLines | Where-Object { $_ -match '^mode:\s*["'']?observe\b' }).Count -gt 0) {
+                    $observing += $orgPolicyLabel
+                }
+            }
+            # Whoever can push to the config repository's default branch sets
+            # every repository's rules, so the docs' setup protects it. Its
+            # active rules read with read access; a classic rule needs admin
+            # rights there, so only an unprotected branch is called open. A
+            # ruleset alone sets protected too, so true proves no classic rule.
+            $configAnswer = Invoke-GhApi -Endpoint "repos/$configRepo"
+            $configBranch = if ($configAnswer.ExitCode -eq 0) {
+                Get-Key ($configAnswer.Text | ConvertFrom-Json -AsHashtable) 'default_branch'
+            }
+            $configRulesAnswer = $null
+            if ($configBranch) {
+                $encodedConfigBranch = [uri]::EscapeDataString($configBranch)
+                $configRulesAnswer = Invoke-GhApi -Endpoint "repos/$configRepo/rules/branches/${encodedConfigBranch}?per_page=100"
+            }
+            if (-not $configBranch -or $configRulesAnswer.ExitCode -ne 0) {
+                $configFailure = if (-not $configBranch) { $configAnswer.Failure } else { $configRulesAnswer.Failure }
+                Info "who can push to $configRepo's default branch not judged: its rules did not read: $configFailure"
+            } else {
+                $configHeldBy = @($configRulesAnswer.Text | ConvertFrom-Json -AsHashtable | Where-Object { $null -ne $_ } |
+                        ForEach-Object { $_['type'] } | Where-Object { $_ -in 'pull_request', 'update' } | Sort-Object -Unique)
+                $configBranchAnswer = Invoke-GhApi -Endpoint "repos/$configRepo/branches/$encodedConfigBranch"
+                $configProtected = if ($configBranchAnswer.ExitCode -eq 0) {
+                    Get-Key ($configBranchAnswer.Text | ConvertFrom-Json -AsHashtable) 'protected'
+                }
+                if ($configHeldBy.Count -gt 0) {
+                    Ok ("$configBranch on ${configRepo}: an active $($configHeldBy -join ' and ') rule keeps " +
+                        'direct pushes off')
+                } elseif ($configProtected -eq $false) {
+                    Warn "no rule protects $configBranch, the default branch of $configRepo" `
+                        -Why ('anyone who can push there sets the Claude Approvals rules of every repository the ' +
+                            'organization policy reaches, this one included, and can bypass its own with nested: bypass') `
+                        -Fix ("a ruleset on ${configRepo}'s default branch requiring a pull request, as the docs' " +
+                            'setup asks; a change for that repository''s owners')
+                } elseif ($configProtected -eq $true) {
+                    Info ("who can push to $configBranch on $configRepo not judged: no active pull_request or update " +
+                        'rule keeps direct pushes off, and whether a classic rule does needs admin rights there to ' +
+                        'read; whoever can push there sets this repo''s Claude Approvals rules')
+                } else {
+                    Info "who can push to $configBranch on $configRepo not judged: $($configBranchAnswer.Failure)"
+                }
+            }
+        }
         foreach ($policyFile in $policyFiles) {
             $policyText = Get-RepoFileText $policyFile
             if ($null -eq $policyText) {
@@ -1668,7 +2210,10 @@ if ($Policy -ne 'releases') {
                         'Reviews normally stop unless a rule for those files names claude/code_review, in ' +
                         'observe mode too; read as text, so a rule a file above passes down is not seen') `
                     -Fix ("list it under a rule's advisory, as the docs' example policy does: " +
-                        'advisory: [claude/code_review]; the built-in /claude-approvals skill edits a policy file')
+                        'advisory: [claude/code_review]; that listing can bill a review at each push, ' +
+                        'even where Code Review is off or set to review less often, so weigh the cost ' +
+                        'first; a rule that names a classifier with an if, or in observe mode, needs a ' +
+                        'verdict; the built-in /claude-approvals skill edits a policy file')
             }
             # Top level alone: a rule's own mode is indented under rules:.
             if (@($policyLines | Where-Object { $_ -match '^mode:\s*["'']?observe\b' }).Count -gt 0) {
@@ -1685,7 +2230,7 @@ if ($Policy -ne 'releases') {
                     '/claude-approvals, or require the check only once the policy enforces')
         } elseif ($approvalsRequired) {
             Ok "the $approvalsCheck check is required on $defaultBranch"
-        } elseif ($policyFiles.Count -gt 0) {
+        } elseif ($policyFiles.Count -gt 0 -or $hasOrgPolicy) {
             Info "the $approvalsCheck check is not required on ${defaultBranch}, so it blocks no merge"
         }
 
@@ -1733,6 +2278,11 @@ if ($Policy -ne 'releases') {
         # needs admin rights, is unverified, and a misread would warn.
         if ($rulesUnread) {
             Info "branches beside $defaultBranch not judged for PR Steward's pushes: $notRead"
+        } elseif (-not $repoShowsShip) {
+            $why = if ($treeAnswer.ExitCode -ne 0) { "the files on $defaultBranch did not list" } else {
+                "only the organization policy shows Claude Ship, and $defaultBranch holds no policy file, " +
+                "required $approvalsCheck check or $stewardPath of its own" }
+            Info "branches beside $defaultBranch not judged for PR Steward's pushes: $why"
         } else {
             $longLivedName = ('^(main|master|trunk|dev|develop|development|test|testing|qa|uat|stage|staging|' +
                 'preprod|prod|production)$|^releases?(/|$)')
@@ -1840,6 +2390,105 @@ if ($Policy -ne 'releases') {
     if ($hasStewardFile) {
         Info ("$stewardPath on ${defaultBranch}: PR Steward and /steward follow it, and anyone who " +
             "can merge to $defaultBranch can write it")
+        $stewardAnswer = Invoke-GhApi -Endpoint "repos/$Repo/contents/$stewardPath"
+        $stewardText = if ($stewardAnswer.ExitCode -eq 0) {
+            ConvertFrom-RepoContent ($stewardAnswer.Text | ConvertFrom-Json -AsHashtable)
+        }
+        if ($stewardAnswer.ExitCode -ne 0) {
+            Info "its steward: block not judged: the file did not read: $($stewardAnswer.Failure)"
+        } elseif ($null -eq $stewardText) {
+            Info 'its steward: block not judged: the contents API returned no text for it'
+        } else {
+            $steward = Read-StewardBlock -Text $stewardText
+            if ($steward.Unread) {
+                Info ("its steward: block's bots not judged: the block is written inline, steward: {...}, or its " +
+                    'bot_authors list wraps across lines, which this audit does not read')
+            }
+            # What makes PR Steward reject the block, so it starts on no listed
+            # bot's pull requests (pr-steward-troubleshooting, "Comments PR
+            # Steward posts on a pull request from a bot"; pr-steward-setup,
+            # "Turn on PR Steward for a bot"; both read 2026-12-15).
+            $malformed = @()
+            if ($steward.Late) {
+                $malformed += "its front matter does not start on the file's first line"
+            }
+            $strayKeys = @($steward.Keys | Where-Object { $_ -cnotin @('bot_authors', 'max_usd_per_pr', 'allow_auto_merge') } |
+                    Select-Object -Unique)
+            if ($strayKeys.Count -gt 0) { $malformed += "it holds the key(s) $($strayKeys -join ', ')" }
+            $botEntryPattern = "^bot:$botLoginPattern$"
+            $badForms = @($steward.Bots | Where-Object { $_ -cnotmatch $botEntryPattern })
+            if ($badForms.Count -gt 0) { $malformed += "$($badForms -join ', ') not written as bot:<login>" }
+            if (@($steward.Bots | Where-Object { $_ -ieq 'bot:claude' }).Count -gt 0) { $malformed += 'it lists bot:claude' }
+            if ($steward.Bots.Count -gt 20) { $malformed += "it lists $($steward.Bots.Count) bots" }
+            if ($malformed.Count -gt 0) {
+                Warn "the steward: block in ${stewardPath}: $($malformed -join '; ')" `
+                    -Why ("PR Steward rejects such a block, or never reads it, and then starts on none of its " +
+                        "bots' pull requests, commenting that it can't read this repository's settings for bots") `
+                    -Fix ('front matter from the first line, each bot as bot:<login> without [bot], at most 20, ' +
+                        'bot:claude left out, and no key but bot_authors, max_usd_per_pr and allow_auto_merge')
+            }
+
+            # A fix can merge unread where auto-merge is on; the default
+            # branch's rules decide whether it needs a review first
+            # (pr-steward-setup, "Pull requests from bots with auto-merge on").
+            # An approval only stops it where a push dismisses the one given
+            # before the fix. Classic protection is enforced beside any
+            # ruleset, and its reviews read with admin rights alone.
+            if ($steward.AutoMerge) {
+                $classicReviews = Get-Key $classic 'required_pull_request_reviews'
+                $classicHeld = $null -ne $classicReviews -and
+                    [int](Get-Key $classicReviews 'required_approving_review_count') -ge 1 -and
+                    ((Get-Key $classicReviews 'dismiss_stale_reviews') -or (Get-Key $classicReviews 'require_last_push_approval'))
+                $reviewHeld = $classicHeld -or
+                    (-not $rulesUnread -and $mostApprovals -ge 1 -and ($staleDismissed -or $lastPushRequired))
+                if ($classicHeld) {
+                    Info ("allow_auto_merge: true in ${stewardPath}: PR Steward starts by itself on a listed bot's " +
+                        "pull request with auto-merge on, and classic protection on $defaultBranch requires an " +
+                        'approval a new push dismisses, so its fix waits for a review there')
+                } elseif ($reviewHeld) {
+                    Info ("allow_auto_merge: true in ${stewardPath}: PR Steward starts by itself on a listed bot's " +
+                        "pull request with auto-merge on, and a pull_request rule on $defaultBranch requires an " +
+                        'approval a new push dismisses, so its fix waits for a review there')
+                } else {
+                    $rulesNow = if ($rulesUnread) { $notRead }
+                    elseif ($mostApprovals -lt 1) { "no active pull_request rule on $defaultBranch requires an approval" }
+                    else { "an approval on $defaultBranch survives a new push" }
+                    if (-not $isAdmin) { $rulesNow += '; classic protection, which needs admin rights, was not read' }
+                    Warn "allow_auto_merge: true in $stewardPath lets a fix from PR Steward merge before any person reads it" `
+                        -Why ("PR Steward then starts by itself on a listed bot's pull request with auto-merge on, " +
+                            "and GitHub can merge its fix unread: the docs' warning; $rulesNow") `
+                        -Fix ("$rulesetFix; require an approval, and dismiss stale pull request approvals when new " +
+                            'commits are pushed or require approval of the most recent reviewable push; or remove ' +
+                            'allow_auto_merge from the steward: block')
+                }
+            }
+
+            # PR Steward's pushes and labels on a listed bot's pull requests
+            # run workflows as a teammate's would, so a job skipped for that
+            # bot by github.actor runs then (pr-steward-setup, "Check the
+            # GitHub Actions workflows that PR Steward triggers").
+            $botLogins = @($steward.Bots | Where-Object { $_ -cmatch $botEntryPattern -and $_ -ine 'bot:claude' } |
+                    ForEach-Object { $_.Substring(4) } | Select-Object -Unique)
+            if ($botLogins.Count -gt 0) {
+                Info ("the steward: block lists $(@($botLogins | ForEach-Object { "$($_)[bot]" }) -join ', '): " +
+                    "PR Steward's pushes and labels on their pull requests run workflows with the GITHUB_TOKEN " +
+                    'permissions and Actions secrets a teammate''s run gets; whether the Claude GitHub App''s ' +
+                    'installation grants write on workflows is not read')
+                if ($actionsOn -and -not $listed) {
+                    Info "workflows skipping a listed bot by github.actor not judged: $workflowDir did not list"
+                } elseif ($unreadWorkflows -gt 0) {
+                    Info "$unreadWorkflows workflow file(s) not read for a github.actor condition skipping a listed bot"
+                }
+                $botSkips = @($actorSkips | Where-Object { $_.Login -in $botLogins } |
+                        Sort-Object -Property Path, Login -Unique)
+                foreach ($botSkip in $botSkips) {
+                    Warn "$($botSkip.Path) skips a job by github.actor != '$($botSkip.Login)[bot]', a bot the steward: block lists" `
+                        -Why ('when PR Steward''s push or label triggers the workflow, that job runs, with the ' +
+                            'GITHUB_TOKEN permissions and Actions secrets a teammate''s run gets') `
+                        -Fix "check what that job can reach, or leave bot:$($botSkip.Login) off bot_authors"
+                }
+            }
+        }
     } elseif ($treeAnswer.ExitCode -eq 0 -and $Policy -in @('org-internal', 'org-published')) {
         Info "no ${stewardPath}: where PR Steward watches the repo, the skill's step 8 offers one"
     }

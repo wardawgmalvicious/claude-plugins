@@ -145,6 +145,24 @@
     repo: its settings change for everyone, so they stay its owners' to
     change by hand.
 
+    -APPLY READS THE CLONE'S FILE, SO IT MUST BE THE DEFAULT BRANCH'S. On
+    2026-12-17 a pull request set a setting in the snapshot and merged, and
+    -Apply run in the main checkout, whose local default branch still sat
+    before the merge, found nothing to apply while the live setting read
+    the old value: the checked-out file was the stale one, and the script
+    said "nothing to apply". So -Apply, where the snapshot is the clone's
+    own file for the clone's own repo, asks origin which branch is its
+    default, fetches it and refuses unless the file as checked out is
+    identical to origin's copy of it (git's blob hash, so line-ending
+    filters count as git counts them). A file edited and not yet merged
+    is refused alike: the merged settings are the ones to put live. A file
+    outside the clone is -Path's own and is never compared. A recreate's
+    snapshot, taken before the delete and left untracked, is never what
+    the new repo's origin holds, wherever it sits, so recreate-repo passes
+    -AllowStale. -AllowStale applies the checked-out file anyway, and says
+    so. -Check and -Export read only and never refuse on it. HEAD being
+    behind is no refusal by itself: a file origin did not change is current.
+
     THE ACCOUNT IS -Login, PINNED HERE, where the caller names one, in
     every mode, as audit-repo.ps1's is, whose header says why a caller's
     own pin cannot reach this script: its token is minted by gh auth
@@ -177,6 +195,10 @@
     or for -Check and -Export on an organization's repo, an admin there.
     Left out, gh's own account answers; given empty, the run stops.
 
+.PARAMETER AllowStale
+    With -Apply, apply the clone's snapshot even where it differs from the
+    default branch's on origin, or origin cannot be read. See the header.
+
 .EXAMPLE
     & <skill>/scripts/repo-settings.ps1            # check, from a clone of the repo
     & <skill>/scripts/repo-settings.ps1 -Export    # snapshot after changing a setting in the UI
@@ -191,6 +213,7 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Export')][switch]$Export,
     [Parameter(ParameterSetName = 'Check')][switch]$Check,
     [Parameter(Mandatory, ParameterSetName = 'Apply')][switch]$Apply,
+    [Parameter(ParameterSetName = 'Apply')][switch]$AllowStale,
     [string]$Repo,
     [string]$Path,
     [string]$Login
@@ -582,6 +605,54 @@ function Read-Snapshot {
     }
     return $snapshot
 }
+
+# Refuses an -Apply whose snapshot, a file of the clone at $Root, is not what
+# origin's default branch holds; see the header. A file outside the clone is
+# nobody's to compare, so it returns.
+function Assert-SnapshotCurrent {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string]$File
+    )
+    $rootPrefix = $Root.Replace('\', '/').TrimEnd('/') + '/'
+    $slashFile = $File.Replace('\', '/')
+    if (-not $slashFile.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { return }
+    $relative = $slashFile.Substring($rootPrefix.Length)
+    $hint = 'Pass -AllowStale to apply the checked-out file anyway.'
+
+    # The remote's own answer, not origin/HEAD, which a clone may never have set.
+    $heads = @(git -C $Root ls-remote --symref origin HEAD 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not read origin's default branch, so $relative is not known to be current: " +
+            "$($heads -join ' ') $hint"
+    }
+    $branch = $null
+    foreach ($line in $heads) {
+        if ($line -match '^ref:\s+refs/heads/(?<branch>\S+)\s+HEAD$') { $branch = $Matches['branch'] }
+    }
+    if (-not $branch) {
+        throw "origin names no default branch, so $relative is not known to be current. $hint"
+    }
+    $fetched = @(git -C $Root fetch --quiet origin "refs/heads/$branch" 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not fetch origin/${branch}, so $relative is not known to be current: " +
+            "$($fetched -join ' ') $hint"
+    }
+    $tip = (git -C $Root rev-parse --verify --quiet 'FETCH_HEAD^{commit}') | Select-Object -First 1
+    $short = "$tip".Substring(0, [Math]::Min(9, "$tip".Length))
+    $theirs = git -C $Root rev-parse --verify --quiet "${tip}:$relative" 2>$null
+    if ($LASTEXITCODE -ne 0) { $theirs = $null }
+    $ours = git -C $Root hash-object -- $relative
+    if ($theirs -and "$theirs" -eq "$ours") {
+        Ok "$relative matches origin/$branch at $short"
+        return
+    }
+    $what = if ($theirs) { "differs from origin/$branch's (at $short)" } else { "is not on origin/$branch (at $short)" }
+    throw "$relative as checked out $what, so -Apply would put the wrong settings live: a stale " +
+        "branch applies nothing a merge changed. Update the branch (git pull) or merge the change " +
+        "first. $hint"
+}
 #endregion
 
 #region Pre-flight
@@ -694,6 +765,17 @@ if ($Export -or $Apply) {
             $what = if ($Export) { 'snapshot a repo it does not own or administer' } else { 'write settings under the wrong account' }
             throw "gh acts as '$actingAs', not the repo owner '$owner'. Refusing to $what."
         }
+    }
+}
+
+# The file -Apply reads must be the default branch's, before anything live is
+# read or written; see the header. Only the clone's own repo has a default
+# branch to compare with.
+if ($Apply) {
+    if ($AllowStale) {
+        Warn '-AllowStale: the snapshot is not compared with origin''s default branch.'
+    } elseif ($cloneRoot -and $originRepo -eq $Repo) {
+        Assert-SnapshotCurrent -Root $cloneRoot -File $Path
     }
 }
 

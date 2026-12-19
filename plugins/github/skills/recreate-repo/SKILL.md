@@ -284,12 +284,17 @@ git remote add origin https://github.com/<owner>/<name>.git
   then restores everything else the snapshot holds.
 
 ```powershell
-& "${CLAUDE_SKILL_DIR}/../audit-repo/scripts/repo-settings.ps1" -Apply -Path <the snapshot step 2 wrote> -Login <owner>
+& "${CLAUDE_SKILL_DIR}/../audit-repo/scripts/repo-settings.ps1" -Apply -Path <the snapshot step 2 wrote> -Login <owner> -AllowStale
 ```
 
 - Run it from the fresh clone once `origin` is back, or from the clone
   step 2 ran in: both origins name the new repo. `-Path` is what keeps
   it on the snapshot taken before the delete.
+- **`-AllowStale` is owed here, never a sign of a stale file**: in
+  step 2's clone the snapshot sits inside the clone, untracked, so
+  without it `-Apply` compares it with the new repo's default branch,
+  which lacks it, and refuses, `origin names no default branch` before
+  step 6's push or `is not on origin/<branch>` after it.
 - **Never `-Export` now.** The new repo holds GitHub's defaults, and an
   export over the snapshot would erase the one record of what it held.
 - `gh repo create` takes `--description` and `--homepage` and no topics
