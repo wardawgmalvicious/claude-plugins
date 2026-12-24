@@ -88,7 +88,8 @@ pre-commit run --all-files
 
 ## Visibility
 
-The repo is **private** until the first export has been validated and
-scanned; the switch to public is the owner's call. Don't change it, and
-keep any employer, client or account name out of every file, commit
-message and pull request: once public, history is permanent.
+The repo is **public**, and its visibility is the owner's call: don't
+change it. Keep any employer, client or account name out of every file,
+commit message and pull request, and check before the push: a pushed
+branch is readable at once, merged or not, and a later commit that
+removes a name leaves it in the history.
