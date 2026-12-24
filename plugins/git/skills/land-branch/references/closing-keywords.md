@@ -34,9 +34,155 @@ a peer's branch cut at the same tip passes a SHA check alone:
 [ "$(git branch --show-current)" = "<branch>" ] && [ "$(git rev-parse HEAD)" = "<sha>" ] && git commit --amend --only -F <message-file>   # --only: nothing staged goes in
 ```
 
-An earlier commit is the user's to reword in their own terminal, since
-`git rebase -i` needs one, and so is any reword while that check finds
-a peer in this tree, since a rewrite moves their HEAD too.
+**An earlier commit is the user's to reword in their own terminal**,
+as Claude Code's Bash tool says it does not support `git rebase -i`
+(its tool description, observed 2026-12-17, 2.1.352), and so is any
+reword while that check finds a peer in this tree, since a rewrite
+moves their HEAD too: **name each such peer in the hand-over**, and
+that the line rewrites `<branch>` under it, so the user can wait for
+it. **Hand them a line that opens no editor, one commit at a time**:
+`<toplevel>` is the tree holding `<branch>`, as `git rev-parse
+--show-toplevel` prints it, and `<sha>` is read since any earlier
+reword. First run this:
+
+```bash
+t="<toplevel>"; [ "$(git -C "$t" symbolic-ref --short -q HEAD)" = "<branch>" ] && [ ! -e "$(git -C "$t" rev-parse --path-format=absolute --git-path rebase-merge)" ] && [ ! -e "$(git -C "$t" rev-parse --path-format=absolute --git-path rebase-apply)" ] && git -C "$t" merge-base --is-ancestor <sha> <branch> && [ "$(git -C "$t" rev-list --count --merges <sha>~1..<branch>)" = 0 ] && [ -z "$(git -C "$t" status --porcelain --untracked-files=no)" ] && [ "$(git -C "$t" rev-parse --path-format=absolute --show-toplevel --git-path reword-msg --symbolic-full-name <branch> | grep -cx '[A-Za-z0-9/._:-]*')" = 3 ] && r=$(git -C "$t" rev-parse --path-format=absolute --git-path reword-msg <branch>) && echo "ready:" $r   # a pass is ready: <message-file> <old-tip>
+```
+
+**No `ready:` line, go on as declined.** It reads, in order: HEAD on
+`<branch>` in that tree, with no rebase or `git am` stopped there, which
+the line refuses, `already a rebase-merge directory` or `'git am' is in
+progress`, and which is no rebase of this line's to abort below;
+`<sha>` on `<branch>`, which a SHA read before an earlier reword is
+not, and a line built on one put that reword's old message back, exit
+0; no merge in the range, counted so a `fatal:` passes nothing, as a
+rebase drops merges by default (git-rebase docs, read 2026-12-17); no
+tracked
+change, staged or not, which the rebase refuses, `cannot rebase: You
+have unstaged changes`, where an untracked file passes; and only ASCII
+letters, digits and `/ . _ - :` in the tree's path, the message file's
+and the branch's. The message file's path reaches git's `sh` unquoted,
+where a space, `'`, `&`, `;`, `(`, `*`, `?`, `[` or `\` breaks it, and
+all three reach PowerShell, which reads `$` and a backtick inside
+double quotes, and Command Prompt, which reads `%`: a path written with
+`\` stopped a run mid-rebase, `cp: cannot stat` (each observed
+2026-12-17, Git 2.56.1).
+
+Write that commit's message to `<message-file>` by the Write tool,
+with LF line endings, as this prints it, changed only so no closing
+keyword stands before that issue's number, wherever it sits: `Closes
+#<n>` on a line of its own becomes `Refs #<n>`, and one inside a
+sentence is reworded around it. The check below compares it as `git
+stripspace` cleans it, as the reword does.
+
+```bash
+git -C "<toplevel>" cat-file commit <sha> | sed '1,/^$/d'   # the message as git holds it
+```
+
+The file sits in the repository's git directory, which the user's
+terminal sees, as it may not see a scratchpad under `AppData` the
+desktop app's package keeps (observed 2026-11-12), and `cp` would fail
+mid-rebase. Claude Code counts `.git` a protected directory, so the
+write may ask the user, and `dontAsk` refuses it (its permission-modes
+page, read 2026-12-17): refused, go on as declined. Then give the user
+three lines, **each run in turn in one terminal of their own, never at
+a `!` prompt**, whose shell is Claude Code's and sets `GIT_EDITOR=true`
+(observed 2026-12-17, 2.1.352): the check reads the terminal the line
+will run in, so a check passed in another says nothing of it. The check
+comes first, as two lines, since Windows PowerShell 5.1 refuses `&&`,
+`The token '&&' is not a valid statement separator in this version`:
+
+```powershell
+git -C "<toplevel>" -c core.editor=pinned var GIT_EDITOR
+git -C "<toplevel>" -c sequence.editor=pinned var GIT_SEQUENCE_EDITOR
+```
+
+**Anything but `pinned` from each and they run nothing more**: a
+`GIT_EDITOR` or `GIT_SEQUENCE_EDITOR` set in their terminal, as a shell
+profile or an editor's own terminal may set, outranks the line's `-c`
+(git-var docs, read 2026-12-17), and the check printed it in place of
+`pinned`, `true`, `code --wait` or `vim`, from PowerShell 7, Command
+Prompt and Git Bash (observed 2026-12-17, Git 2.56.1). They clear it,
+or open a terminal without it, and run the check again. **An error from
+the second, such as `usage: git var`, is a Git older than 2.40**, the
+first whose `git var` reads `GIT_SEQUENCE_EDITOR` (its release notes,
+read 2026-12-18): go on as declined. Past an unread check, a real
+editor opens, the hang this line exists to avoid;
+`GIT_SEQUENCE_EDITOR=true` left every commit as it was; and
+`GIT_EDITOR=true` left the message as it was with every SHA moved,
+under `whitespace` cleanup also keeping git's own hint lines in it,
+which `scissors` cuts (git-commit docs; observed 2026-12-17, Git
+2.56.1). Then the line, `<sha7>` the commit's first seven hex digits:
+
+```powershell
+git -C "<toplevel>" -c rebase.abbreviateCommands=false -c core.abbrev=7 -c commit.cleanup=scissors -c "sequence.editor=sed -i.bak -e /^pick.<sha7>/s/^pick/reword/" -c "core.editor=cp <message-file>" rebase -i --no-autosquash --no-autostash --no-update-refs "<sha>~1" <branch>
+```
+
+**Git hands each editor value to a shell** (git-var docs, read
+2026-12-17): the first turns that commit's `pick` into `reword` in
+git's own list, so no later commit drops, and the second copies the
+file over its message. No word of either holds a space, quote, `$` or
+`#`, so the line runs pasted into PowerShell, 5.1 or 7, Command Prompt
+or bash (observed 2026-12-18, Git 2.56.1).
+**The rest pins it against the user's own config**: a `p` command or a
+SHA under seven digits would match nothing, an autosquash would fold a
+`fixup!` commit into the one the file then overwrites,
+`rebase.updateRefs` would move other branches, an autostash would take
+a peer's edits, and `strip` cleanup would drop a message line opening
+`#`, which `scissors` keeps (git-commit docs, read 2026-12-17). With
+all six set, the line reworded that commit alone from each of those
+shells, kept such a line and left another branch where it was, and with
+a tracked change refused, stashing nothing (observed 2026-12-17, 5.1 on
+2026-12-18, Git 2.56.1). **The route needs Git 2.40 or later**, for the
+check above; `--no-update-refs` alone needs 2.38 (each its release
+notes, read 2026-12-17 and 2026-12-18). `<branch>` pins what it
+rewrites: git switches to it first (git-rebase docs), and refuses one
+another worktree holds, `is
+already used by worktree at` (observed 2026-12-17, Git 2.56.1).
+`-i.bak` is the form GNU `sed` and BSD `sed`, macOS's, both take, as
+BSD's `-i` requires an extension (FreeBSD's sed(1), read 2026-12-17;
+untried on macOS).
+
+Once they say it ran, read it, `<message-file>` and `<old-tip>` as the
+`ready:` line gave them:
+
+```bash
+t="<toplevel>"; new=$(git -C "$t" rev-list --reverse <sha>~1..<branch> | head -n 1) && [ "$(git -C "$t" symbolic-ref --short -q HEAD)" = "<branch>" ] && [ "$(git -C "$t" cat-file commit "$new" | sed '1,/^$/d')" = "$(git -C "$t" stripspace < "<message-file>")" ] && echo "reworded: $new"   # a pass is a reworded: line
+git -C "<toplevel>" range-diff <sha>~1..<old-tip> <sha>~1..<branch>   # that commit marked !, each later one =
+```
+
+**A pass is both**: HEAD back on `<branch>`, the commit after
+`<sha>~1` holding the file as `git stripspace` cleans it, and no other
+commit changed. A file with trailing spaces, CRLF, a doubled blank line
+and no final newline passed it where a byte comparison failed, and the
+first line gave nothing after an inherited `GIT_EDITOR=true` or
+`GIT_SEQUENCE_EDITOR`, or a rebase stopped partway (observed
+2026-12-17, Git 2.56.1). **Any other reading is no reword as handed**:
+tell the user what it shows, with what `git -C "<toplevel>" status`
+says. **A rebase in progress gets `git -C "<toplevel>" rebase --abort`
+first only where it is this line's**, its `orig-head` the `<old-tip>`
+the pre-check read when it found none in progress; the abort put the
+branch back where it stood (observed 2026-12-17, Git 2.56.1), and the
+route reads on below as with none in progress:
+
+```bash
+[ "$(cat "$(git -C "<toplevel>" rev-parse --path-format=absolute --git-path rebase-merge/orig-head)" 2>/dev/null)" = "<old-tip>" ] && echo "this line's rebase"   # nothing: no rebase, or not this line's
+```
+
+**Any other rebase or `git am` in progress stops the landing** until the
+user has finished or aborted it themselves: nothing here aborts it, and
+no later step pushes, switches or merges over a tree mid-rebase. Once
+`git -C "<toplevel>" status` shows none, the route resumes below.
+
+**With none in progress, the branch may have moved all the same**, as
+`GIT_EDITOR=true` moved every SHA: read step 3's keywords again on
+`<branch>`'s tip, and go on as declined by the SHAs that read names,
+never `<sha>`. Where it finds that commit's keyword gone and the
+range-diff shows only that commit changed, as a `commit-msg` hook that
+edits the message would leave it, the reword took. **After a pass, read
+step 3's keywords again on the new tip**: another commit still closing
+an issue the merge must not close takes this route again, by its new
+SHA.
 **Declined, go on as below.**
 
 ## On origin, or the reword declined: disclose and report

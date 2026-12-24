@@ -88,6 +88,27 @@ find which side moved — `git log <sha>..<branch>` for the local branch,
 commit authored by `noreply@anthropic.com` among them**, as PR Steward's
 are, is read by [pr-steward.md](pr-steward.md#at-step-7-a-moved-head).
 
+**Both halves of a local write name `<sha>`, never a branch**, which git
+resolves again when it writes: a peer's commit made after the check, on
+the branch or on `main`, would go to `main` with nobody having read it.
+So every local route is one command, the bundled `land-checked.sh`, by
+the path step 7 of `SKILL.md` names it by, and behind it the push of
+`<sha>`:
+
+| Route | For | Before the push, it |
+| --- | --- | --- |
+| `switch` | the default: `<branch>` is checked out here | moves HEAD to `main` and fast-forwards it |
+| `on-default` | `main` is checked out here, `<branch>` in a linked worktree | fast-forwards `main` |
+| `push-only` | a tree a peer shares, or a linked worktree | moves nothing |
+
+Its header says what each checks, all of it before anything moves.
+**Never fold the push into a script**: a hook that scans a `git push`
+reads the command the session sends, and would not see one made there.
+The pull request merge stays a command of its own for the same reason, an
+ask rule on it matching the command as written
+([`--admin`](#--admin-a-merge-past-an-unmet-rule)), and because a script's
+`gh` can miss a wrapper ([gh-wrapper-reach.md](gh-wrapper-reach.md)).
+
 **`gh`'s refusal is exercised.** On a private scratch repo, with gh
 2.103.3 and a push after the pin, `--match-head-commit <old>` answered
 `GraphQL: Head branch was modified. Review and try the merge again.
@@ -186,9 +207,10 @@ git diff <from> origin/<default> | grep '^+[^+]' | grep -F -f <scratchpad>/branc
 git diff --name-only <from> origin/<default>   # every file main gained
 ```
 
-**Each line is a command of its own, with no `$(...)`**: a linked
-worktree's guard refused a `names=$(git diff …)` form as too complex to
-verify, and ran each of these alone (observed 2026-11-20, 2.1.330).
+**Before Claude Code 2.1.345, keep each line a command of its own, with
+no `$(...)`**: a linked worktree's guard refused a `names=$(git diff …)`
+form and ran each of these alone (observed 2026-11-20, 2.1.330). On
+2.1.347 that form ran in a worktree (observed 2026-12-15).
 
 **The cue is a tell, not a proof.** It printed the one line that
 mattered in the case above, the doc's table row naming the workflow
@@ -345,12 +367,15 @@ reports success. Succeeding is the failure mode. In a small estate the
 account doing the work is routinely an admin, which makes this the
 common case rather than an edge.
 
-That account is a fourth identity beside the three step 2 probes: git
-pushes through its credential helper, and
-`git config --get credential.https://github.com.username` names the
-account where one is pinned. It decides whether a push is refused and
-says nothing about what the repo requires — the other reason a push
-must not pick the route.
+That account is a fourth identity beside the three step 2 probes: git's
+credential helper picks it, and no one setting names it. A username can
+be pinned under more than one key, and gh's helper, with no token in its
+environment, answers for gh's active account alone, giving nothing where
+another is pinned
+([what each helper does](new-repository.md#what-the-machines-own-helper-would-do)).
+The pushing account decides whether a push is refused and says nothing
+about what the repo requires — the other reason a push must not pick the
+route.
 
 The evidence is one client repo's ruleset, read 2026-09-22 and relayed
 rather than re-read here: `pull_request` and a required status check on
@@ -460,24 +485,26 @@ plain route silently.
 **`git switch` is not required to move `main`.** Two writes leave HEAD
 where it is, and step 7's table picks between them on what `main`
 requires. Where it requires no pull request and **another session holds
-the tree** (step 1), the write is the branch pushed *to* `main` — the
+the tree** (step 1), the write is the pinned head pushed *to* `main` — the
 default's fast-forward minus the checkout. Where it **requires a pull
 request**, the write is the PR's own merge, server-side, whoever holds
-the tree. Only the first line differs:
+the tree. Only the first command differs:
 
 ```bash
-[[ "$(git rev-parse <branch>)" == "<sha>" ]] && git push origin <branch>:<default>   # the write — ff-enforced
-# <default> requires a PR? line 1 is instead:
+bash <land-checked.sh> push-only <branch> <sha> <default> \
+  && git push origin <sha>:refs/heads/<default>   # the write — ff-enforced
+# <default> requires a PR? the first command is instead:
 #   gh pr merge <n> -R <owner>/<repo> --merge --match-head-commit <sha> --subject … --body …
 git fetch origin --quiet
 git fetch origin <default>:<default>   # moves the local <default> REF; HEAD untouched
-git merge-base --is-ancestor <branch> <default>
+git merge-base --is-ancestor <sha> <default>
 ```
 
-From a linked worktree the `EnterWorktree` guard refuses that first line
-as too complex to verify, so the pin moves into the refspec:
+The ancestor check names `<sha>`, as the push does, so a peer's commit
+made on the branch after it does not read as a failed landing. From a
+linked worktree,
 [linked-worktree.md](linked-worktree.md#step-7-main-is-checked-out-elsewhere)
-has the two commands.
+has what an older CLI's guard refused.
 
 **Read the requirement first; never push to find out.** Until
 2026-09-23 this said the reverse — push first, fall through to the PR

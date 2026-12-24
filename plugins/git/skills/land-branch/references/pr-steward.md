@@ -76,8 +76,7 @@ pull request apart"'s read beside its three reads,
 that label comes off**, so where it alone is pending, read it once
 more, and where it is still on, end the turn saying so, the listen left
 running: its exit, at the next event or its 25-minute bound, wakes the
-session (untested on desktop, `code-review.md`'s § "The desktop wait"),
-as the user's next message does, whichever comes first. **The
+session, as the user's next message does, whichever comes first. **The
 desktop wait's fallback has no Auto-fix
 wake here**: on a pull request Steward watches, an
 Auto-fix request fails, `PR Steward is already watching this PR.`
@@ -132,8 +131,11 @@ Then step 6 names, beside what it names on any pull request:
   not count, they comment `@claude approve`, the commit's full SHA
   naming what they read (`approvals-pull-requests` § "Comment commands
   for Approvals", read 2026-12-10). Offer it once the user has read
-  Steward's commits, posted as them on their yes; whether it passes the
-  check is unmeasured. A commit of the author's own refilled the seat
+  Steward's commits; the user posts it, never the session. Sent
+  with no SHA, it passed the check on two heads the author had pushed
+  (`code-review.md`'s § "The wait"); on one Steward pushed it is
+  unmeasured. A commit of the
+  author's own refilled the seat
   in the trial, but one made only for that is the user's call.
 - **Steward's merge of the base, as the branch's own merge.** It merges
   the base in on a conflict, and when the branch is only behind where

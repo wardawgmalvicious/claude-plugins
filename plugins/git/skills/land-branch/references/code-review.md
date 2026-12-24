@@ -53,6 +53,36 @@ for this head, in a repo that runs one: [§ "After fix commits: `@claude
 review`"](#after-fix-commits-claude-review). Anything else after 50 is
 no verdict.
 
+**On each `none`, before that offer, read whether the app said its budget
+is out**:
+
+```bash
+gh api --paginate repos/<owner>/<repo>/issues/<n>/comments --jq '.[] | select(.user.login == "claude[bot]") | select(.body | test("no extra usage available|monthly code review spending cap|too low to start another review")) | .created_at + " " + .body'
+```
+
+Those are the three wordings the docs give
+(`code-review-troubleshooting` § "Review didn't run and the PR shows a
+budget message", read 2026-12-23). **A hit is told to the user, never
+acted on**: the comment stays on the pull request once the budget is
+back, so give the newest hit's date and words beside the offer, and ask
+whether it is. An Owner of the Claude organization restores it, or a
+monthly cap's next billing period does. On "still out" offer none, and
+where `main` requires Claude Approvals and its check has not passed on
+this head, the merge waits for the budget, or takes `--admin` on the
+user's yes, as a held run does
+([below](#where-main-requires-claude-approvals)), or the user may post
+their own `@claude approve <full sha>`, never the session: with no SHA,
+it passed the check on two heads their opener wrote and pushed
+(observed 2026-12-23, 2.1.355, one client repo).
+
+Seen once: the first wording, in a line of PR Steward's 4 s after the
+pull request opened. The review never started, and Approvals read
+`Waiting for Code Review` until the pull request was merged
+(observed 2026-12-22, 2.1.354; the cause inferred, and reported by the
+user of earlier ones). The tells the docs give, a "⚠️ Code review
+skipped" comment and a `Code review declined` run
+(`code-review-troubleshooting`, read 2026-12-22), never came.
+
 **The loop stays, though gh's hints offer `gh event listen`**: the
 `claude` app's check suite sends one event as the review completes,
 about 1 s after the run's `completed_at` (observed 2026-12-04, gh
@@ -60,11 +90,12 @@ about 1 s after the run's `completed_at` (observed 2026-12-04, gh
 run again each time the stream attaches, since nothing is replayed
 (`gh event listen --help`, gh 2.106.0, read 2026-12-04), and that kills
 the listen as it stops, as `--follow` keeps it alive past the reader.
-In a worktree session, Bash refuses each inline form of that reader
-tried, a pipe, `<(…)`, `$(…)` or `(( ))` beside the letters `git` the
-event's name holds: "names git in a form too complex to verify"
-(observed 2026-12-04, 2.1.337); a listen by `--subscription <id>`,
-which leaves the name out, was not tried. The loop lags the review's
+Before Claude Code 2.1.345 a worktree session's Bash refused each inline
+form of that reader tried, a pipe, `<(…)`, `$(…)` or `(( ))` beside the
+letters `git` the event's name holds (observed 2026-12-04, 2.1.337);
+2.1.345 dropped that refusal (code.claude.com `errors` § "Command
+blocked by the worktree isolation checks", read 2026-12-15), and no
+reader has been tried since. The loop lags the review's
 end by 15 s on average, against runs of 2.5 to 10.5 minutes (observed
 2026-11-18 and 2026-12-04), and spends no tokens in the background (the
 user's call, 2026-12-04).
@@ -99,8 +130,10 @@ as `[Undermining Oversight]`, its denial saying a Bash permission rule
 can allow it (reported: a desktop session's inbox note, 2026-12-10):
 a refusal takes the fallback below, never another form of the command.
 
-**The session is the reader, never a pipe on the stream**, which a
-worktree's Bash guard refused (§ "The wait"). The listen writes
+**The session is the reader, never a pipe on the stream**: a pipe needs
+a reader that reads the run again on each attach, and that reader's
+stop kills the listen (§ "The wait"); none has been tried since 2.1.345.
+The listen writes
 `Listening for events.` to stderr, which the task's output file holds,
 and reports nothing from before it (docs.github.com
 `using-github-event-streams`, read 2026-12-10). Once the line is there,
@@ -133,8 +166,9 @@ of either kind reads pending until another event or the bound. A
 subscription lasts 24 hours, a token holds at most 100, and the listen
 leaves its own in place on exit (docs.github.com
 `using-github-event-streams`, read 2026-12-10). A terminal session
-woke on a background listen's exit (observed 2026-12-06, 2.1.337); a
-desktop session's wake on one is untested.
+woke on a background listen's exit (observed 2026-12-06, 2.1.337), and a
+desktop session did twice, its turn already ended and
+`Bash(gh event listen *)` allowed (observed 2026-12-23, 2.1.355).
 
 **Where the listen cannot run**, refused by the permission check or by
 GitHub, end the turn saying the merge waits for the review and the
@@ -203,7 +237,7 @@ threads stay open:
 | --- | --- | --- |
 | starts `Code review not repeated` | an earlier Important finding is still open | a stop: name it |
 | ends `no new changes` | an earlier result kept, no Important finding open | proceeds |
-| `Code review not run: no policy rule uses it` | no review ran: an Approvals policy names no `claude/code_review` for these files | a stop: offer `@claude review` as [below](#after-fix-commits-claude-review), on the user's yes, and wait by [the re-wait](#the-re-wait-from-a-run-already-read) |
+| `Code review not run: no policy rule uses it` | no review ran: no Approvals rule that has a `verdict` and matches these files names `claude/code_review` | a stop: offer `@claude review` as [below](#after-fix-commits-claude-review), on the user's yes, and wait by [the re-wait](#the-re-wait-from-a-run-already-read) |
 | a summary holding `queued automatically`, under any title, `Code review failed` or `Code review timed out` among them | an interrupted review, a new one queued | not a stop: wait again by [the re-wait](#the-re-wait-from-a-run-already-read), as the bullet below says, and offer no `@claude review` |
 | `Code review declined` | no review ran: read the summary, since a budget or spend limit is one cause | a stop: name the summary, and where it names a budget, the pull request's "⚠️ Code review skipped" comment, offering no `@claude review` until the budget is restored |
 | `Code review failed` or `Code review timed out`, no `queued automatically` | no verdict | a stop: offer `@claude review`, or **Re-run** on a pull request not from a fork, on the user's yes, and wait by [the re-wait](#the-re-wait-from-a-run-already-read) |
@@ -275,8 +309,9 @@ and posts no rerun (the user's call, 2026-12-10).
 **The wait stays Code Review's, then this run's.** The check waits for a
 review only where a rule's condition reads `claude/code_review`, and can
 finish early once the approvals meet every verdict the rule could still
-pick; under `advisory` the review decides nothing (`approvals-policy`
-§ "`override`" and § "`advisory`", read 2026-12-10). So a green can come
+pick; a review listed under `advisory` can run, deciding nothing, and
+can be billed at each push (`approvals-policy` § "`override`",
+§ "Rule keys" and § "`advisory`", read 2026-12-15). So a green can come
 before the review ends, or with none. After § "The wait", run its loop
 again with `check_name=Claude%20Approvals`, which ends at its first pass
 on a run already completed; where polling is forbidden, § "The desktop
@@ -305,33 +340,58 @@ whose `head=` is `<sha>`. Read the conclusion with the title:
 | `success`, `Passed; no approval from Claude` | the policy is met: GitHub merges | Code Review's row decides, since a pass can stand on a review under `advisory` or a finding a listed login resolved; `author_counted=true` in the marker: name that no second person looked |
 | `failure`, `Held by Code Review's findings`, `Held by a policy rule` or a rule's purpose | a rule blocks, as an Important finding did on 11 of the 44 heads above | a stop: fix and push, a resolve by a login the rule's `findings` names, or `--admin` ([integration-routes.md](integration-routes.md#--admin-a-merge-past-an-unmet-rule)) |
 | `action_required`, `Waiting on human review …` | a seat waits for a person with write access | a stop: leave it open for review, a push of the author's own, the opener's `@claude approve`, or `--admin` |
-| `action_required`, `Change merged or closed; nothing to evaluate` | the run was still going when the pull request merged or closed, and the app stopped there | no verdict and nothing to do, met after a merge at step 8: report it so, never as a red check (observed 2026-12-11; the Approvals pages name no such title, read 2026-12-11) |
+| `action_required`, `Change merged or closed; nothing to evaluate` | the run was still going when the pull request merged or closed, and the app stopped there | no verdict and nothing to do, met after a merge at step 8: report it so, never as a red check (observed 2026-12-11; the Approvals pages name no such title, read 2026-12-11). It can still read `in_progress` for 17 minutes after the merge (observed 2026-12-22, 2.1.354) |
 | `success` or `neutral`, `Observe mode ended: not evaluated yet` | enforcement began after this head's last evaluation | no gate GitHub sees: name it, as above |
 | `neutral` | the policy decided nothing here | no gate: say so, an `(observe mode)` title named as above |
-| not `completed` by the loop's bound, or no run | no verdict, and GitHub holds the merge | a stop: name the summary |
+| not `completed` by the loop's bound, or no run | no verdict, and GitHub holds the merge | a stop: name the summary, and the budget comment of § "The wait" where there is one |
 
 **The author's seat is the opener's on the opening head, and after a
-later push normally whoever both wrote and pushed the latest commit**:
-a commit one account wrote and another pushed leaves it empty, where
-the opener can comment `@claude approve`, and a bot fills it only in a
-set that admits it (`approvals-policy` § "Whether a pull request's
-author counts", read 2026-12-10). So the one `action_required` above
-came on a head PR Steward pushed, and the author's next push passed.
+later push normally whoever both wrote and pushed the latest commit**.
+A cloud session's push can differ: on their own pull request, the opener
+can keep the seat where it changes no protected file and the session made
+and signed the latest commit and pushed it with the opener's github.com
+account. Otherwise a commit one account wrote and another pushed leaves it
+empty, where the opener can comment `@claude approve`, and a bot fills it
+only in a set that admits it (`approvals-policy` § "Whether a pull
+request's author counts", read 2026-12-22). So the one `action_required`
+above came on a head PR Steward pushed, and the author's next push
+passed.
 
 **A pass on a head with no review of its own stands on an earlier
 review**: one head above, a push that changed only files whose rule
 takes the review as `advisory`, passed in under a second with no Code
 Review run (observed 2026-12-10). Code Review's loop reads `none`
 there: name both at step 6, where § "After fix commits" offers the
-review.
+review. A pass after the user's `@claude approve` is no such pass: name
+that approval instead.
 
 ## After fix commits: `@claude review`
 
-**A push is reviewed again only in a repo set to "After every push"**,
-the default, or on a pull request subscribed by `@claude review
-always`; "Once after PR creation" and "Manual" review no later push
-otherwise (`code-review-setup` § "Set when reviews run",
-`code-review-pull-requests` § "Request a review", read 2026-11-18). Fix
+**A push is reviewed again only where a Claude Approvals policy names
+the review for the pull request's files, or, where one of them sits
+under no policy file, in a repo set to "After every push"**, the
+default, or on a pull request subscribed by `@claude review always`;
+"Once after PR creation" and "Manual" review no later push otherwise.
+Where each changed file sits under a policy file, automatic reviews
+normally stop unless a rule matching those files names
+`claude/code_review`. The pages differ on whether that rule needs a
+`verdict`: `code-review-troubleshooting` asks for one, `approvals-policy`
+§ "`advisory`" only on a rule with an `if` or in observe mode, and
+`approvals` for none (`code-review-setup` § "Set when reviews run",
+`approvals` § "Keep automatic Code Reviews",
+`code-review-troubleshooting` § "Code review not run: no policy rule
+uses it", `code-review-pull-requests` § "Request a review", read
+2026-12-15). Whether an `@claude review always` subscription outlasts a
+policy file, none of those pages says. A rule on the changed files
+that reads `claude/code_review` in an `if`, or lists it under
+`advisory`, can start a billed review at each push, even where Code
+Review is off or set to review less often; where every rule matching
+those files carries `reuse`, and each one naming the review is enforced
+with a `reuse` condition for it, an earlier one can count, though some
+pushes still get a new one. Neither
+`approvals-policy` nor `approvals-setup` says every push gets one
+(`approvals-policy` § "`advisory`" and § "`reuse`", `approvals-setup`
+§ "What Approvals costs", read 2026-12-15). Fix
 pushes to one client repo's pull request got no run in 37 and 17
 minutes (observed 2026-11-18). So where the wait ends `none` and the
 repo runs Code Review, offer a review of the head:

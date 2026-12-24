@@ -113,9 +113,11 @@ done
 # <entrypoint>", where a field missing or of another type selects nothing;
 # for none, a clause naming each entry whose name, less a trailing start
 # time, is $n or ends in ": $n", shell-quoted, when any does; else nothing.
+# $n arrives with each "/" as $SLASH, which lookup() put there.
 # shellcheck disable=SC2016 # $n, $e and $d are jq variables
 FILTER='
-    [.[] | select(.name == $n)] as $e
+    ($n | gsub("\u0001"; "/")) as $n
+    | [.[] | select(.name == $n)] as $e
     | "\($e | length)\t" + (
         if ($e | length) == 1 then
             ($e[0]
@@ -137,6 +139,7 @@ FILTER='
         else "" end)
 '
 TAB=$'\t'
+SLASH=$'\x01'
 UUID='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 RC=0
 
@@ -154,13 +157,17 @@ live() {
 # the file of a session started since, which may carry the name, where
 # dropping the gone file alone missed it. One still there that does not
 # read stays a doubt.
+#
+# The name crosses to jq with no "/" in it, since Git Bash rewrites a native
+# program's argument that reads as a path: placed-elsewhere.sh's lookup() has
+# why.
 lookup() {
-    local file gone reads=1
+    local file gone reads=1 arg=${1//\//"$SLASH"}
     while :; do
         # No entry at all is a registry that did not read: with no file, jq
         # would read stdin instead.
         ((${#REGISTRY[@]} > 0)) || return 1
-        got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$1" "$FILTER" "${REGISTRY[@]}" 2> /dev/null) && return 0
+        got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$arg" "$FILTER" "${REGISTRY[@]}" 2> /dev/null) && return 0
         gone=0
         for file in "${REGISTRY[@]}"; do
             [[ -e $file ]] || gone=1
@@ -171,7 +178,7 @@ lookup() {
     done
     # Nothing vanished, or five reads did not settle: once more with stderr
     # shown, so a failure says why.
-    got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$1" "$FILTER" "${REGISTRY[@]}")
+    got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$arg" "$FILTER" "${REGISTRY[@]}")
 }
 
 REF_SUFFIX=' \[[0-9A-Za-z]+\]$'

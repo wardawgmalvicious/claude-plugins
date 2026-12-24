@@ -186,19 +186,23 @@ prompt that reaches a never-prompted session between an earlier check
 and the switch makes it a peer, a session placed elsewhere can enter
 this tree by `EnterWorktree` or `ExitWorktree`, and the chain then
 stops before the switch. Step 7's default route, each script given the
-rows it passed at step 1, by the path step 1 of `SKILL.md` names it by:
+rows it passed at step 1, by the path `SKILL.md`'s steps 1 and 7 name it
+by:
 
 ```bash
 bash <placed-elsewhere.sh> <name> \
   && bash <never-prompted.sh> <name> \
-  && [[ "$(git branch --show-current)" == "<branch>" && "$(git rev-parse <branch>)" == "<sha>" ]] \
-  && git switch <default> && git merge --ff-only <branch> && git push origin <default>
+  && bash <land-checked.sh> switch <branch> <sha> <default> \
+  && git push origin <sha>:refs/heads/<default>
 ```
 
 Leave out a script that passed no row: given no name, it prints its
-usage and exits 2, and the chain stops there. An exit 1 from either
-makes a row a peer: step 7 takes its table's second row, as for a peer
-who appeared after step 6, and step 9 keeps the local branch.
+usage and exits 2, and the chain stops there. An exit 1 with neither a
+`refused:` nor a `checked:` line, both `land-checked.sh`'s, stopped at
+one of the first two, which makes a row a peer: step 7 takes its table's
+second row, as for a peer who appeared after step 6, and step 9 keeps the
+local branch. After `checked:`, the push itself was refused, with HEAD
+and local `main` already moved: stop and report git's line.
 
 ## Not established
 
