@@ -9,12 +9,13 @@
 # ${CLAUDE_PLUGIN_DATA}/bin, at the version tools.lock pins, is used. Else
 # that version is downloaded for this platform, its SHA-256 checked against
 # tools.lock, run once with --version, and saved there. gh is checked, never
-# fetched: on PATH, and signed in by `gh auth token`, which reads gh's own
-# store and calls no API. pwsh is not checked: a skill that needs it says
-# so itself, and on Windows scripts/setup-windows.ps1 lists it. Nor is az:
-# plugins that never call it depend on this one too, git among them, so the
-# fabric plugin, whose skills do, checks it in its own SessionStart hook,
-# fabric-az-check.sh.
+# fetched: on PATH, and signed in by `gh auth token --no-refresh`, which
+# prints the stored token. Without the flag gh first refreshes an expiring
+# credential near its expiry, which rotates it (gh_signed_in says more).
+# pwsh is not checked: a skill that needs it says so itself, and on Windows
+# scripts/setup-windows.ps1 lists it. Nor is az: plugins that never call it
+# depend on this one too, git among them, so the fabric plugin, whose skills
+# do, checks it in its own SessionStart hook, fabric-az-check.sh.
 #
 # HOW THE TOOLS ARE FOUND. When it used the data folder, it appends the
 # folder to PATH through CLAUDE_ENV_FILE, which reaches the Bash tool's
@@ -129,8 +130,8 @@
 # session, and nothing fetched.
 #
 # Test seams: TOOLCHAIN_LOCK names another lock file; OSTYPE, which bash
-# takes from the environment where set, stands in for another platform; and
-# LOCALAPPDATA, for winget's folder.
+# takes from the environment where set, stands in for another platform;
+# LOCALAPPDATA, for winget's folder; and SYSTEMROOT, for Windows' tar.exe.
 
 if [ -z "${BASH_VERSION:-}" ]; then
     command -v bash >/dev/null 2>&1 && exec bash "$0" "$@"
@@ -276,6 +277,19 @@ sha256_of() {
     printf '%s' "${out%% *}"
 }
 
+# unpack_zip <dir> <zip>: unpacks <zip>, a file in <dir>, there. Windows' own
+# tar.exe, a BSD tar, reads a zip; Git Bash's tar, a GNU one, does not, so
+# it is called by its full path. unzip is the fallback alone: Git for
+# Windows v2.56.1(2) dropped it, and its maintainer says not to rely on it
+# (git-for-windows/git issue 6585, read 2026-12-22). It runs in <dir> on the
+# bare name, so no argument is a path Git Bash has to convert, which a
+# user's MSYS2_ARG_CONV_EXCL would stop.
+unpack_zip() {
+    posix_path "${SYSTEMROOT:-C:/Windows}"
+    (cd "$1" && "$POSIX_PATH/System32/tar.exe" -xf "$2") 2>/dev/null ||
+        unzip -q -o "$1/$2" -d "$1" 2>/dev/null
+}
+
 # unpacked <dir> <file>: the path of <file> at the top of <dir> or one
 # folder down, where a tarball unpacks (uv-<target>/uv).
 unpacked() {
@@ -324,7 +338,7 @@ fetch() {
     fi
     case "$file" in
         *.tar.gz) tar -xzf "$file" -C "$tmp" 2>/dev/null || WHY="tar could not unpack ${file##*/}" ;;
-        *.zip) unzip -q -o "$file" -d "$tmp" 2>/dev/null || WHY="unzip could not unpack ${file##*/}" ;;
+        *.zip) unpack_zip "$tmp" "${file##*/}" || WHY="neither Windows' tar.exe nor unzip could unpack ${file##*/}" ;;
         *) mv -f "$file" "$tmp/$tool$EXE" ;;
     esac
     # Every binary runs before any moves: uvx finds uv beside itself, so a
@@ -358,13 +372,30 @@ fetch() {
     return 0
 }
 
-# gh_signed_in: bounded, retried bare where timeout cannot run (126, 127) or
-# is Windows' TIMEOUT.EXE (1); `gh auth token` is safe to repeat.
+# gh_signed_in: whether gh holds a login, which needs no refresh. From 2.108.0
+# a browser sign-in gets an expiring credential by default, and `gh auth
+# token` refreshes a near-expiry one before printing it; a refresh rotates
+# the stored credential, so a kill in the middle of one can lose the login
+# (gh auth token --help, 2.108.0, read 2026-12-22). So gh is asked with
+# --no-refresh, bounded, then again unbounded where timeout cannot run (126,
+# 127) or is Windows' TIMEOUT.EXE (1), the flag still on, since the hook's own
+# timeout can cut a refresh off too. gh is asked bare only where it calls the
+# flag unknown: a gh older than 2.103.0, which holds no refresh to cut off
+# (its token.go, 2.102.0, read 2026-12-23), so that call keeps the bound
+# wherever timeout runs, as a locked keyring can hold gh for a minute.
+# WHAT A YES MEANS: a login is stored, not that GitHub still takes it. An
+# expired one whose refresh GitHub refuses prints its old token under
+# --no-refresh, exit 0 (token.go, 2.108.0), and only a refresh would tell.
 gh_signed_in() {
-    local rc=0
-    timeout 10 gh auth token >/dev/null 2>&1 || rc=$?
-    [[ $rc -eq 1 || $rc -eq 126 || $rc -eq 127 ]] || return "$rc"
-    gh auth token >/dev/null 2>&1
+    local rc=0 err bound=(timeout 10)
+    err=$("${bound[@]}" gh auth token --no-refresh 2>&1 >/dev/null) || rc=$?
+    if [[ $err != *'unknown flag'* && ($rc -eq 1 || $rc -eq 126 || $rc -eq 127) ]]; then
+        bound=(command)
+        rc=0
+        err=$(gh auth token --no-refresh 2>&1 >/dev/null) || rc=$?
+    fi
+    [[ $rc -ne 0 && $err == *'unknown flag'* ]] || return "$rc"
+    "${bound[@]}" gh auth token >/dev/null 2>&1
 }
 
 # gh_unlinked: winget's per-user gh is installed, but off this PATH.

@@ -157,7 +157,12 @@ model Model
 
 ## Direct Lake Configuration
 
-- ALL partitions must use `EntityPartitionSource` — no M/Power Query
+- A Direct Lake table's partition (`mode: directLake`) is an `entity`
+  partition (`EntityPartitionSource`), with no M/Power Query. A calculated
+  table, a calculation group or, on Direct Lake on OneLake, an Import or
+  DirectQuery table keeps its own source
+  ([Direct Lake overview](https://learn.microsoft.com/fabric/fundamentals/direct-lake-overview),
+  read 2026-12-22).
 - A named expression pointing to the Lakehouse/Warehouse must be defined before tables:
 
   ```tmdl
@@ -168,7 +173,8 @@ model Model
   			Source
   ```
 
-- Each table partition references the expression:
+- Each Direct Lake table partition references its own source's expression, as
+  a Direct Lake on OneLake model can use more than one source:
 
   ```tmdl
   partition Sales = entity
@@ -180,8 +186,25 @@ model Model
   ```
 
 - `dataType: binary` columns are NOT supported in Direct Lake
-- Columns map directly via `sourceColumn` — no transforms
-- **Calculated columns / tables (April 2026 preview)**: Direct Lake on **OneLake** now supports unmaterialized calculated columns (and calculated tables that reference them). Direct Lake on **SQL** still does not. User-context-aware DAX (`USERCULTURE`, `USERPRINCIPALNAME`, `CUSTOMDATA`, etc.) requires `expressionContext: userContext` on the column. Authorable in **Power BI Desktop and web modeling**, without changing storage mode. See [REFERENCE.md](REFERENCE.md) for the storage-mode × Expression-Context support matrix.
+- A Direct Lake table's columns, bar a calculated one, map directly via
+  `sourceColumn` — no transforms
+- **Calculated columns (generally available, User Context only)**: Direct
+  Lake on **OneLake** supports unmaterialized calculated columns; Direct
+  Lake on **SQL** does not. Every calculated column on a Direct Lake on
+  OneLake table needs `expressionContext: userContext`, whatever its DAX:
+  the property defaults to `standard`, which the storage-mode ×
+  Expression-Context matrix in [REFERENCE.md](REFERENCE.md) marks N/A
+  there. The property needs `compatibilityLevel` 1705 or above, so raise
+  `database.tmdl` from 1702
+  ([`CalculatedColumn.ExpressionContext`](https://learn.microsoft.com/dotnet/api/microsoft.analysisservices.tabular.calculatedcolumn.expressioncontext),
+  read 2026-12-22). Raising the level
+  [cannot be undone](https://learn.microsoft.com/analysis-services/tabular-models/compatibility-level-for-tabular-models-in-analysis-services).
+  Authorable in **Power BI Desktop and web modeling**, without changing
+  storage mode.
+- **Calculated tables that reference Direct Lake tables or columns
+  (preview)**: Direct Lake on **OneLake** only, not on **SQL**
+  ([Direct Lake overview](https://learn.microsoft.com/fabric/fundamentals/direct-lake-overview),
+  read 2026-12-22, for this status and the columns').
 
 ## Measured deltas, and where to look next
 
@@ -257,13 +280,13 @@ The 3 highest-leverage entry points (Item Definition overview, Semantic Model de
 ### Required parts in detail
 
 - [TMSL Database object reference](https://learn.microsoft.com/analysis-services/tmsl/database-object-tmsl) — the `database` object whose declaration `database.tmdl` MUST start with (the "InvalidLineType: Property!" rule above).
-- [`compatibilityLevel` property](https://learn.microsoft.com/analysis-services/tabular-models/compatibility-level-for-tabular-models-in-analysis-services) — 1604 minimum for Direct Lake, 1702+ for DAXLib, 1604+ for Calendar Column Groups. Required in `database.tmdl`.
+- [`compatibilityLevel` property](https://learn.microsoft.com/analysis-services/tabular-models/compatibility-level-for-tabular-models-in-analysis-services) — the levels up to 1700 by server version and how to set one; it names no feature's minimum, which [REFERENCE.md § `database`](REFERENCE.md#database) lists. Required in `database.tmdl`.
 - [Power BI Desktop project semantic model folder](https://learn.microsoft.com/power-bi/developer/projects/projects-dataset) — folder layout reference (`definition/`, `model.bim`, `definition.pbism`, `diagramLayout.json`, `.platform`). The same structure the REST API expects.
 - [`definition.pbism` schema](https://github.com/microsoft/json-schemas/tree/main/fabric/item/semanticModel/definitionProperties) — version → format mapping (1.0 = TMSL only, 4.0+ = TMSL or TMDL, current = 5.0).
 
 ### Direct Lake partition configuration
 
-- [Direct Lake overview](https://learn.microsoft.com/fabric/fundamentals/direct-lake-overview) — concept: framing, Direct Lake on SQL vs OneLake, comparison vs Import/DirectQuery (hybrid tables and model table partitions unsupported in **both** DL modes; calculated columns/tables unsupported on DL on **SQL** but supported on DL on **OneLake** — User Context only, preview, unmaterialized).
+- [Direct Lake overview](https://learn.microsoft.com/fabric/fundamentals/direct-lake-overview) — concept: framing, Direct Lake on SQL vs OneLake, comparison vs Import/DirectQuery (hybrid tables and model table partitions unsupported in **both** DL modes; calculated columns on Direct Lake tables unsupported on DL on **SQL**, supported on DL on **OneLake** with User Context only; calculated tables that reference Direct Lake tables or columns unsupported on DL on **SQL**, preview on DL on **OneLake**).
 - [Develop Direct Lake semantic models](https://learn.microsoft.com/fabric/fundamentals/direct-lake-develop) — TMDL-level details: `compatibilityLevel >= 1604`, `mode: directLake` partition property, the shared expression that points to the data source. Direct Lake on OneLake uses `AzureStorage.DataLake(...)`; Direct Lake on SQL uses `Sql.Database(...)` or `OneLake.SqlAnalytics()`.
 - [Direct Lake in Power BI Desktop — migrate Direct Lake on SQL → OneLake](https://learn.microsoft.com/fabric/fundamentals/direct-lake-power-bi-desktop#migrate-direct-lake-on-sql-semantic-models-to-direct-lake-on-onelake) — exact TMDL edits to swap the source expression: `Sql.Database(...)` → `AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/<wsId>/<lakehouseId>")`. Also documents the `schemaName` removal for non-schema lakehouses.
 - [How Direct Lake works (framing, automatic updates, fallback)](https://learn.microsoft.com/fabric/fundamentals/direct-lake-how-it-works) — what a "refresh" actually does for a Direct Lake model.

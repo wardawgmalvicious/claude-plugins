@@ -21,14 +21,18 @@ caller (gh 2.104.0's `--help`, 2026-11-16).
 ## The native probe
 
 A native caller acts as the account `gh.exe` reports with no token in
-its environment. Run it as two plain commands: a worktree session's
-guard refuses the one-line form, `"$(command -v gh.exe)"` where the
-program stands, as "too complex to verify" (2026-11-06, 2.1.319).
+its environment:
 
 ```bash
-command -v gh.exe                                              # <gh.exe>, its full path
-env -u GH_TOKEN -u GITHUB_TOKEN <gh.exe> api user -q .login    # the keyring's active account
+g=$(command -v gh.exe) || { echo "no gh.exe on PATH"; exit 1; }; env -u GH_TOKEN -u GITHUB_TOKEN "$g" api user -q .login    # the keyring's active account
 ```
+
+Before Claude Code 2.1.345 a worktree session's guard refused such a
+one-line form (observed 2026-11-06, 2.1.319): there, run
+`command -v gh.exe` first, then
+`env -u GH_TOKEN -u GITHUB_TOKEN '<that path>' api user -q .login`, the
+path quoted. The one-line form ran in a worktree on 2.1.347 (observed
+2026-12-15).
 
 Compare its answer with the repo's owner, as step 2 compares its own
 probe. On 2026-11-06, in a personal repo, the wrapper answered as the

@@ -67,18 +67,15 @@ below stops a shell where neither holds.
 
 **Warn, and file anyway, where the rule for briefs names no landing**:
 the `grep -c` line prints `0`, or `No such file or directory`. The first
-`work-issue` run on that board then stops at its preflight, as one did
-in an organization's repo whose board took an issue the day it went live
-(2026-10-28; reproduced 2026-11-02), while filing stays useful. Say so
-before step 2, naming the fix: `audit-repo`'s handoff-queue step 2,
-which copies the bullet from its template for the repo's route. **The
-grep reads that template's two bold openings** (`audit-repo`'s
-`references/scaffolds.md` § "The handoff queue"), so a landing written
-by hand, which `work-issue` would take, reads as none: the warning
-names that case too. Of 11 local repos with a queue, 3 named a landing,
-each in those words, and 8 none in their rule or root `CLAUDE.md`
-(2026-11-02). `provision-board`'s step 4 runs the same grep, so a
-change to either is made in both.
+`work-issue` run on that board then stops at its preflight (2026-10-28;
+reproduced 2026-11-02), while filing stays useful. Say so before step 2,
+naming the fix: `audit-repo`'s handoff-queue step 2, which copies the
+bullet from its template for the repo's route. **The grep reads that
+template's two bold openings** (`audit-repo`'s `references/scaffolds.md`
+§ "The handoff queue"), so a landing written by hand, which `work-issue`
+would take, reads as none: the warning names that case too.
+`provision-board`'s step 4 runs the same grep, so a change to either is
+made in both.
 
 **Past the stops, read the board's own fields**, each single-select
 field beyond the contract's with its options, as JSON, so a comma in a
@@ -132,6 +129,10 @@ work-effort: <from the table below>
 
 <What is true, first, then how it was established, with dates.>
 
+## Where it lands
+
+- `<each path the work edits>`: <its heading, and what changes there>
+
 ## Re-measure before acting
 
 <The commands a later session runs first, with today's answers.>
@@ -140,12 +141,8 @@ work-effort: <from the table below>
 - **The keys** are the repo's rule for briefs,
   `.claude/rules/handoff-briefs.md` where it exists, its `grep -c` line
   in step 1 printing a count, not `No such file or directory`: Read it with
-  the Read tool before the first draft, since nothing here loads it.
-  A file queue's glob is `docs/handoffs/**`, which a draft in the
-  scratchpad and an issue read through `gh` never match (2026-11-03),
-  and a board's rule scaffolded before 2026-11-13 carries it too;
-  one from `audit-repo`'s board template has no `paths:` and loads at
-  launch (2026-11-13). They are
+  the Read tool before the first draft, since its `paths:` glob, where it
+  has one, matches no draft in the scratchpad. They are
   `status` `open` or `deferred` with a `reopen-when`; `priority` 1, 2 or
   3; `needs`; `blocked-by` as issue numbers or brief filenames; `parent`
   for a sub-issue; `work-model` and `work-effort`, by the table below,
@@ -170,6 +167,12 @@ work-effort: <from the table below>
   `Handoff: `, filed as written: capitalize a sentence's first word, and
   leave a lowercase name opening it, `triage-inbox's`, as it is
   (2026-11-02).
+- **`## Where it lands` names every path the work edits, and no other**:
+  a file cited as evidence stays in the sections above. The shared-file
+  checks of `lead-sessions`, `order-issues` and `work-issue` read it
+  first, and without it take every repo path the body names, so a path
+  cited as evidence alone holds another issue back. Leave it out where
+  the files are not known yet, and on a tracking parent.
 - **`priority`, `needs` and the `work-` pair are drafts for the user**,
   shown in step 4's table. `needs` is `[]` only where a session can act
   alone; `user` marks every decision.
@@ -192,9 +195,8 @@ work-effort: <from the table below>
   **A tracking parent takes neither**, its draft carrying
   `tracking: true` instead and its Work cell `—`: no session works it
   whole, so a model and effort on it advise nothing, and its blank is
-  the convention (the user, 2026-11-17). Nothing here has measured
-  `max` beating `xhigh`, and a `fable` run costs more than `opus` on
-  every count, so its row is judgment the body cannot spell out.
+  the convention (the user, 2026-11-17). A `fable` run costs more than
+  `opus` on every count, so its row is judgment the body cannot spell out.
 - **A brief file under `docs/handoffs/` is filed as it stands**, its
   body opening ``Filed from [`<path>`]``, so the queue view reads its
   issue as a mirror while the file exists. File it only once the user's
@@ -209,8 +211,7 @@ work-effort: <from the table below>
   ```
 
   **A draft in the scratchpad files from either checkout**, and its
-  commands carry no such check: walkthroughs that copied it from among
-  step 1's stops sent a draft to the main checkout (2026-11-05).
+  commands carry no such check.
 - **Client evidence is cited by kind, never by name**, and nothing is
   pasted out of an inbox note: an issue is as public as its repo. **Under
   a client root, a personal repo is not cited even by kind**: a brief's

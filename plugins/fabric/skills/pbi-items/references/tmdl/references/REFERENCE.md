@@ -14,7 +14,7 @@ Complete property tables per object type. All property names are lowercase camel
 
 | Property | Type |
 |---|---|
-| `compatibilityLevel` | integer (use `1702` for UDFs, `1604+` for calendars) |
+| `compatibilityLevel` | integer; minimum `1604` Direct Lake, `1701` calendars, `1702` UDFs, `1705` `expressionContext`, `1707` string and `1708` full-text indexing (both preview) |
 | `compatibilityMode` | `analysisServices` \| `powerBI` \| `excel` |
 | `id` | string |
 | `language` | integer |
@@ -23,6 +23,15 @@ Complete property tables per object type. All property names are lowercase camel
 | `readWriteMode` | `readWrite` \| `readOnly` \| `readOnlyExclusive` |
 | `storageLocation` | string |
 | `unicodeCharacterBehavior` | `codeUnits` \| `codePoints` |
+
+The calendar, UDF and `expressionContext` minimums are the TOM pages' for
+[`Calendar`](https://learn.microsoft.com/dotnet/api/microsoft.analysisservices.tabular.calendar),
+[`Function`](https://learn.microsoft.com/dotnet/api/microsoft.analysisservices.tabular.function)
+and
+[`ExpressionContext`](https://learn.microsoft.com/dotnet/api/microsoft.analysisservices.tabular.calculatedcolumn.expressioncontext);
+Direct Lake's is
+[Develop Direct Lake semantic models](https://learn.microsoft.com/fabric/fundamentals/direct-lake-develop)'s
+(all read 2026-12-22). The indexing two are under `column` below.
 
 ### `model`
 
@@ -89,7 +98,7 @@ Complete property tables per object type. All property names are lowercase camel
 | `alignment` | `default` \| `left` \| `right` \| `center` |
 | `type` | `data` \| `calculated` \| `rowNumber` \| `calculatedTableColumn` |
 | `expression` | DAX (calculated columns only) |
-| `expressionContext` | `standard` (default) \| `userContext` — opts a calculated column into dynamic evaluation of `USERCULTURE` / `USERPRINCIPALNAME` / `USEROBJECTID` / `USERNAME` / `CUSTOMDATA`. Forces unmaterialized evaluation; check storage-mode support matrix. |
+| `expressionContext` | `standard` (default) \| `userContext` — opts a calculated column into dynamic evaluation of `USERCULTURE` / `USERPRINCIPALNAME` / `USEROBJECTID` / `USERNAME` / `CUSTOMDATA`. Forces unmaterialized evaluation; CL 1705+; check storage-mode support matrix. |
 | `alternateOf` | alternateOf block |
 | `relatedColumnDetails` | `groupByColumn` array |
 | `variation` | array |
@@ -101,13 +110,21 @@ Complete property tables per object type. All property names are lowercase camel
 |Storage mode|Standard (default)|User Context|
 |---|---|---|
 |Import|Materialized|Unmaterialized|
-|Direct Lake on OneLake|N/A|Unmaterialized (preview)|
+|Direct Lake on OneLake|N/A|Unmaterialized|
 |Direct Lake on SQL|N/A|N/A|
 |DirectQuery|Unmaterialized|Unmaterialized|
 |Dual|Materialized (Import) / Unmaterialized (DirectQuery)|Unmaterialized|
 |DirectQuery on Power BI semantic models|Unmaterialized|N/A|
 
-Direct Lake on OneLake gained calculated-column support in April 2026 (preview), User Context only (Learn, read 2026-10-23). What that closes, and Direct Lake on SQL's limits, are in [tmdl.md](../tmdl.md#direct-lake-configuration), § Direct Lake Configuration.
+Calculated columns on Direct Lake on OneLake, User Context only, have been
+generally available since the December 2026 Power BI feature summary, after
+a preview from April 2026. The page the matrix cites still labels them
+preview, where the
+[Direct Lake overview](https://learn.microsoft.com/fabric/fundamentals/direct-lake-overview)
+has dropped the label (both read 2026-12-22). What User Context only closes,
+and Direct Lake on SQL's limits, are in
+[tmdl.md](../tmdl.md#direct-lake-configuration), § Direct Lake
+Configuration.
 
 **String and full-text indexing** (both preview; Learn, read 2026-10-22):
 `stringIndexingBehavior` speeds `CONTAINSSTRING` and `SEARCH` without
@@ -412,7 +429,7 @@ Modern models rarely author `dataSource` directly; M expressions + credentials m
 
 Used with `RangeStart` / `RangeEnd` parameter expressions (see `expression` section).
 
-### `calendar` / `calendarColumnGroup` (CL 1604+)
+### `calendar` / `calendarColumnGroup` (CL 1701+)
 
 | `calendar` Property | Type |
 |---|---|
@@ -533,15 +550,15 @@ old; its assembly version,
 
 ## MS Learn link bundle
 
-Curated set of Microsoft Learn pages relevant to authoring TMDL — the language itself, the Power BI Desktop TMDL view, the PBIP project folder structure, the semantic model item definition format, and adjacent topics (calculation groups, Direct Lake, DAX, TMSL, TOM).
+Curated set of Microsoft Learn pages relevant to authoring TMDL — the language itself, the TMDL view, the PBIP project folder structure, the semantic model item definition format, and adjacent topics (calculation groups, Direct Lake, DAX, TMSL, TOM).
 
-The 3 highest-leverage entry points (TMDL overview, TMDL view in Desktop, PBIP semantic model folder) are also linked in [tmdl.md](../tmdl.md)'s `## Additional reference` section for in-context use; this section holds the comprehensive set.
+The 3 highest-leverage entry points (TMDL overview, TMDL view, PBIP semantic model folder) are also linked in [tmdl.md](../tmdl.md)'s `## Additional reference` section for in-context use; this section holds the comprehensive set.
 
 ### TMDL language and tooling
 
 - [Tabular Model Definition Language (TMDL)](https://learn.microsoft.com/analysis-services/tmdl/tmdl-overview) — authoritative TMDL spec: syntax (whitespace, indentation, casing, `ref` keyword, value delimiters), folder structure, full TOM compatibility. Read first when authoring or debugging TMDL.
-- [TMDL scripts (createOrReplace, etc.)](https://learn.microsoft.com/analysis-services/tmdl/tmdl-scripts) — TMDL command syntax used by tooling and the TMDL view to apply object changes (the same commands the Power BI Desktop TMDL view emits).
-- [Work with TMDL view in Power BI Desktop](https://learn.microsoft.com/power-bi/transform-model/desktop-tmdl-view) — Desktop's in-app TMDL editor: scripting objects, multi-tab workflow, object renaming and how `sourceColumn` interacts with Power Query queries.
+- [TMDL scripts (createOrReplace, etc.)](https://learn.microsoft.com/analysis-services/tmdl/tmdl-scripts) — TMDL command syntax used by tooling and the TMDL view to apply object changes (the same commands the TMDL view emits).
+- [Work with TMDL view](https://learn.microsoft.com/power-bi/transform-model/desktop-tmdl-view) — the TMDL editor in Desktop and in the Power BI service: scripting objects, multi-tab workflow, object renaming and how `sourceColumn` interacts with Power Query queries. The service's (preview by Learn's note, read 2026-12-22; generally available by the December 2026 Power BI feature summary of 2026-12-15) edits a published model, needs write permission on it, has a View mode to script and preview and an Edit mode to apply, and discards scripts when the model or browser closes.
 - [Configure string indexing in Power BI semantic models (preview)](https://learn.microsoft.com/analysis-services/azure-analysis-services/string-indexing?view=power-bi-premium-current) — the `stringIndexingBehavior` column property: its four values, CL 1707, supported storage modes, the XMLA-only `indexes` refresh.
 - [Configure full-text indexing in Power BI semantic models (preview)](https://learn.microsoft.com/analysis-services/azure-analysis-services/full-text-indexing?view=power-bi-premium-current) — the `fullTextIndexingBehavior` column property behind `TEXTCONTAINS` and `TEXTSIMILARITY`: CL 1708, no `auto`, what turning it off breaks.
 

@@ -154,11 +154,47 @@ Each is what the pages imply, to check against Graph's own `code` and
 | `403` on any call, `UnknownError` with an empty message (observed 2026-12-06, az 2.90.0) | the token lacks the `ConfigurationMonitoring` permission the table above names, or the service principal is not added: the answer does not say which, and it stayed once the principal was added (observed 2026-12-08, az 2.90.0) | check both by `SKILL.md` step 1; an admin grants and consents, to an app of the organization's own; report and stop |
 | `AADSTS65002` asking a token for a `ConfigurationMonitoring` scope (observed 2026-12-08, az 2.90.0) | the client is a Microsoft first-party app, as the Azure CLI's is, which no grant in the tenant reaches | an app of the organization's own (`setup.md` § "The caller's permission") |
 | `ERROR: Gateway Timeout(...)` mid-poll, a `504` whose body is `UnknownError` (observed 2026-12-17, a runner's `az`); `Too Many Requests` or `Service Unavailable` | a transient refusal, which `az rest` does not retry | a poll, a download or a job's delete again, never a create, and any other refusal reported: § "Retrying a refusal" |
-| a snapshot job `failed` or `partiallySuccessful` | the service principal cannot read a workload in the body | `errorDetails`, then `setup.md` |
-| a run `failed` with `driftsCount` 0 | the same, for a monitor | its `errorDetails`, then `setup.md` |
+| a snapshot job `failed`, or `partiallySuccessful` with any message but the next row's | the service principal cannot read a workload in the body | `errorDetails`, then `setup.md` |
+| a snapshot job `partiallySuccessful` whose every message opens `Couldn't find`, such as `Couldn't find IncludedUser '<id>', that is defined in policy '<name>'. Skipping user.` (observed 2026-12-21, one tenant) | the lookup of an object the policy names failed, and the file holds the policy without it | § "A skipped object", before the file is used |
+| a run `failed` with `driftsCount` 0 | the service principal cannot read a workload in the monitor's baseline | its `errorDetails`, then `setup.md` |
 | a create refused with jobs standing | the kept-jobs limit, which 20 did not reach in one tenant (`SKILL.md` step 2) | delete a job whose file is saved |
 | a create refused late in a month | the month's snapshot quota | wait, or cut the body's resources |
 | any call refused in a national cloud | the service is global only | no route |
+
+## A skipped object
+
+**`Couldn't find … Skipping user.` does not say the user is gone.** In the
+tenant it was seen in, the users had been deleted from the directory
+(observed 2026-12-21), but the words are
+[Microsoft365DSC](https://github.com/microsoft/Microsoft365DSC/blob/Dev/Modules/Microsoft365DSC/DscResources/MSFT_AADConditionalAccessPolicy/MSFT_AADConditionalAccessPolicy.psm1)'s,
+which prints them for any failed lookup, a missing `User.Read.All` or a
+throttle included. It prints the like for a group, a role, an
+application, terms of use and a named location, all unseen here (read
+2026-12-23; that the service runs the same code is inferred). A
+Microsoft-managed policy is a standing source of deleted users, since an
+admin can change only its state and exclusions
+([managed policies](https://learn.microsoft.com/entra/identity/conditional-access/managed-policies),
+read 2026-12-22).
+
+**So report each object, its kind, its ID and the policy that names it,
+and let the user say whether the file is used.** Look none up here: this
+skill's app holds `ConfigurationMonitoring` alone, where reading a user
+takes `User.Read.All` from an app
+([Get user](https://learn.microsoft.com/graph/api/user-get), read
+2026-12-23), so its refusal says nothing of the object. Tell the user what
+reads as gone and is not: a lookup in another tenant, one that was refused
+or failed, and one by the wrong kind of ID, since an application's is its
+application ID and a role's its role template's (the module's lookups,
+read 2026-12-23).
+
+**A run with no one to ask commits nothing**: it reports the objects and
+leaves the last committed file standing. A job that meets the same deleted user
+at every run stops at every run, and its snapshots are taken by hand.
+
+**Where one still exists, the file lost it, so never baseline from it.**
+Have an admin check that the TCM service principal holds what the policy
+type's section lists (`setup.md`), and take the snapshot again, once: the
+same object named again is reported, not retried.
 
 ## Retrying a refusal
 

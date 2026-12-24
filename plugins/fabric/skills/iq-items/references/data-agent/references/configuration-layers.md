@@ -95,6 +95,14 @@ round after its fix:
 - **On the preview runtime, no instruction removes the result-file
   line** that ends an answer:
   [data-agent-mcp.md § What an answer carries](data-agent-mcp.md#what-an-answer-carries).
+- **Naming a measure here did not keep the agent off its neighbour**, an
+  older measure with a year-to-date variant the named one lacked: four
+  right answers in a row read as a fix, and the next round held two
+  misses (observed 2026-12-21, one client estate). Learn's page above
+  lists model-specific measure guidance in agent instructions, and
+  overlapping measures, among its pitfalls. The model's side is
+  `pbi-items`' `references/tmdl/references/ai-instructions.md` § "Date
+  and time rules".
 
 So for a semantic model source, use this blob to shape the question the
 DAX tool receives: periods passed as the user wrote them, breakdowns

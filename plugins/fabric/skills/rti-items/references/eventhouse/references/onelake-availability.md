@@ -65,6 +65,18 @@ on 3 of 36 tables before the rebuild and 35 after (observed 2026-12-07,
 2.1.335; why the old copies lacked it is inferred). Whether a later add
 on a rebuilt copy reads cleanly is untested.
 
+**To know that given rows reached the copy, compare
+`LastExportedDataTime` with their `ingestion_time()`**, from
+`.show table T operations mirroring-status`
+([Learn](https://learn.microsoft.com/kusto/management/show-table-operations-mirroring-status-command?view=microsoft-fabric),
+read 2026-12-21). Equal or later, with `LastExportResult` `Completed`,
+means they are in it; `CompletionPercentage` 100 and `Latency`
+`00:00:00` say nothing of rows ingested since. It matched the newest
+exported row's to the tick while the SQL analytics endpoint still counted
+neither of two exported rows (observed 2026-12-21, one client estate).
+`TargetLatencyInMinutes` is a ceiling: those two exported in 100 s under
+180.
+
 **A rewritten copy can also fail on the endpoint for hours, and
 `refreshMetadata` does not cure it.** Of 23 copies rewritten together
 in a second environment, most failed a count through the endpoint with
@@ -73,7 +85,11 @@ category 'tablelog') while attempting to process physical metadata.`,
 while a DuckDB `delta_scan` of the same paths read each copy whole,
 matching Kusto. They read again within hours with nothing done; one
 table rewritten again later failed again and cleared later that day
-(observed 2026-12-08, 2.1.335). Learn lists 24549 at severity 18 with
+(observed 2026-12-08, 2.1.335). An ordinary append can bring it on too:
+one table read through the endpoint, a two-row `.append` exported, and
+the next read, about two minutes later, failed 24549, availability never
+toggled, while Spark read the copy whole (observed 2026-12-21, one client estate;
+that the append caused it is inferred). Learn lists 24549 at severity 18 with
 no cause or fix
 ([errors 23000 to 25999](https://learn.microsoft.com/sql/relational-databases/errors-events/database-engine-events-and-errors-23000-to-25999),
 read 2026-12-08). So a readback failing 24549 is not the copy failing:

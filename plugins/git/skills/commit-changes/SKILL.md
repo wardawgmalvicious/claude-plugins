@@ -134,13 +134,13 @@ question.
   short of the uncertain findings `xhigh` and `max` add, and `default`
   is the usual limit; a Skill-tool call saves neither, so the user's
   own choice stands (observed 2026-12-06, 2.1.337, read from its code).
-  **Without the two include flags, Opus 5.5 and Fable models below
-  `max` effort hide every nit and pre-existing bug** not marked a
+  **Without the two include flags, Fable models and Opus 5.5 or later
+  below `max` effort hide every nit and pre-existing bug** not marked a
   security problem or a `REVIEW.md` violation, so the report would lack
-  them with nothing to say so: in the terminal and cloud from Claude
-  Code v2.1.348 (Claude Code changelog, 2.1.348, read 2026-12-16), and
-  with `claude -p` and the Agent SDK from v2.1.347 (code-review-local §
-  "Show nits and pre-existing bugs", read 2026-12-16). The two flags
+  them with nothing to say so: in the terminal; with `claude -p` and the
+  Agent SDK from v2.1.347; and in VS Code, the desktop app and cloud
+  sessions from v2.1.348 (code-review-local § "Show nits and
+  pre-existing bugs", read 2026-12-22). The two flags
   need v2.1.339 or later (code-review-local § "Tune effort and
   arguments", read 2026-12-16). **Open with them on any CLI, and report
   what the review's own output shows**: 2.1.337, the last release before

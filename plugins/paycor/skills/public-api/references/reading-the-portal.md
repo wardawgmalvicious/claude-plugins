@@ -85,3 +85,30 @@ hides, and their server URLs are internal names the page replaces with
 `https://apis.paycor.com`: trust the page's host, and do not call an
 operation the page does not show. Nothing here needs, or should be
 sent, a credential.
+
+**Check a route against the page's hide list before writing it down**,
+since nothing in the document marks a hidden one. The explore page's own
+chunk, one of the two holding the documents, lists what it hides as
+`{path:"…",verb:"…",tagName:"…"}`. With the lazy chunks downloaded, find
+that chunk, then print the list:
+
+```bash
+grep -l 'verb:"get",tagName' *.chunk.js
+grep -oE '\{path:"[^"]+",verb:"[a-z]+"' <chunk>
+```
+
+It printed 32 entries: 31 of v1's 236 operations, both `timeCard` GETs
+and `GET /v1/employees/{employeeId}` among them, and `searchBySsn` again
+in lower case; none of v2's 23 (observed 2026-12-22, curl, GNU grep). No
+entry printed means the list moved, not that nothing is hidden.
+
+**On Windows, Edge cross-checks it** by saving the page as rendered,
+`?version=2` for v2, its profile and its output in the scratch folder:
+
+```bash
+"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --user-data-dir="<scratch>/edge" --virtual-time-budget=30000 --dump-dom "https://developers.paycor.com/explore" > "<scratch>/explore.html"
+```
+
+Each operation shown is a `data-section-id` ending `operation/` and the
+document's `operationId`, HTML-escaped. The operations it left out were
+those same 31, and none of v2's (observed 2026-12-22, Edge headless).

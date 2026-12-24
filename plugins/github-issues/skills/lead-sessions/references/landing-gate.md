@@ -15,7 +15,8 @@ otherwise writes CRLF (jq 1.7 or later).
 ```bash
 J="$S/<stem>.json"                                                               # the run being gated: a bounce's resume is "$S/<stem>.resumed.json"
 jq -b -r '[.subtype, .is_error, (.permission_denials | length), .num_turns, .total_cost_usd, .session_id] | @tsv' "$J"
-jq -b -r '.result' "$J"                                                          # the worker's reply, STATUS/COMMITS/OWED/NOTES at its end
+jq -b -r '[.result, ([.earlier_results[]?] | reverse[])] | map(strings) | (map(select(test("(^|\n)STATUS:"))) + map(select(test("(^|\n)(COMMITS|OWED|DECIDE|NOTES|DEFER):"))) + .)[0] // empty' "$J"   # the worker's report, STATUS/COMMITS/OWED/NOTES at its end: its newest answer holding a STATUS: line, else any of those lines, else .result
+jq -b -r '[.result, ([.earlier_results[]?] | reverse[])] | map(strings) | .[:(map(test("(^|\n)STATUS:")) | index(true)) // (map(test("(^|\n)(COMMITS|OWED|DECIDE|NOTES|DEFER):")) | index(true)) // length] | reverse[]' "$J"   # every answer after that report, oldest first, none with a STATUS: line; prints nothing where the report is the last answer; with no report, every answer, .result last
 jq -b -c '.permission_denials[] | {tool_name, command: .tool_input.command, file_path: .tool_input.file_path}' "$J" # empty when nothing was denied; an Edit or Write denial has a path and no command
 jq -b -r '.errors[]?, (.startup_failure_reason // empty)' "$J"                    # error variant only; prints nothing on success
 grep -F 'Background tasks still running' "${J%.json}.err"                         # the wait ceiling stopped a background subagent; prints nothing otherwise
@@ -25,7 +26,56 @@ grep -F 'Background tasks still running' "${J%.json}.err"                       
 `is_error`, `num_turns`, `duration_ms`, `result`, `session_id`,
 `total_cost_usd`, `usage`, `modelUsage`, `permission_denials` and
 `stop_reason`. A committing worker read: 6 turns, 33 s, est. $0.29,
-`permission_denials: []`.
+`permission_denials: []`. It carries `earlier_results` too where the
+run answered in more than one turn, on 2.1.353 or later.
+
+**The report is not always in `result`.** Where background work wakes
+the run after it answered, `result` holds the last turn's text alone,
+and `earlier_results` the answers before it, as strings, oldest first
+(headless page § "Read answers when background work starts another
+turn", read 2026-12-22). A probe that reported, ended its turn, then
+answered a background command's notice with no label left its report in
+`earlier_results` alone, and a `--resume` of it listed none of the first
+run's answers (observed 2026-12-22, 2.1.355). So the read above takes
+the newest answer holding a `STATUS:` line, which every report has, and
+only where none does, the newest holding any other labelled line. The
+newest labelled line of any kind would not do: a tester woken after its
+report answered `NOTES: as in the previous reply` alone
+(observed 2026-12-01, 2.1.333), which would hide the report. How to read
+what the two give:
+
+- **The newest report wins**: an earlier `STATUS: passed` never stands
+  in for a later `STATUS: failed`. The page's own example prints the
+  array and `result` together, which hands a grep two `STATUS:` lines.
+- **Any later turn that undoes the report**, such as a suite
+  that then failed, stops the run as a failed check does. The line after
+  that read prints every answer newer than the report, not `result`
+  alone, since a second notice can put one more turn after the failure.
+- **A labelled line in a later answer is the worker's too**, unless it
+  only points back: an `OWED:`, `DECIDE:` or `NOTES:` line adds to the
+  report's, and a `DEFER:` line stops the run, bar a `none`, with or
+  without a full stop, since the issue checks below read the report's
+  alone. The worker, tester and
+  audit prompts ask for every line again in a later reply, `STATUS:`
+  first, so a lone one should be rare.
+- **Any stop prints the report and every answer after it**, as those two
+  lines gave them, never `result` alone: that field can read `ok done`
+  over the failure that stopped the run. A stop on a turn that undoes
+  the report quotes the part that does so as its finding, 2,000
+  characters at most.
+  Where neither says why the run stopped, as after a denial, read the
+  older answers too, `jq -b -r '.earlier_results[]?' "$J"`, and print the
+  one that does: a woken worker can give its labelled lines again and
+  leave its reason behind.
+  **A run with no report** has no labelled line anywhere, and its stop
+  prints what the later-answers read gave, alone: every answer, oldest
+  first, `.result` last, so a denied worker's unlabelled why is among
+  them. The report read's `.result` would only repeat the last.
+- **Keep both filters' `(^|\n)`**: jq's `^` matches only the start of the
+  whole string, and with it a report opening on prose was passed over
+  for an older one (observed 2026-12-22).
+- **On an older CLI the field is absent**, so a report `result` lacks is
+  in the transcript alone.
 
 **A resumed run's cost counts the whole session**: its
 `total_cost_usd` and `modelUsage` include every run before it (again
@@ -172,7 +222,8 @@ launched inside the repository (worktrees page § "Resume without
 where a terminal tab opened, lost the repo's hooks (observed 2026-12-05,
 2.1.337, by the resumed worker). `&&` keeps a failed `cd` from resuming
 anywhere, in PowerShell 7 and Bash alike. Print with it the
-worker's `result`, the denials and the errors. **A resume keeps its
+worker's report and every answer after it, by [§ "Reading the
+result"](#reading-the-result), the denials and the errors. **A resume keeps its
 session's id**, which only `--fork-session` replaces (cli-reference
 § `--fork-session`, read 2026-12-02), so a bounce's resume that printed
 nothing takes `<session_id>` from the launch's JSON. Leave the worktree and
@@ -269,7 +320,8 @@ refusal hands back. **For a `work-issue` session's branch** it is that
 section's tail less its three removal lines, since the wait below
 sweeps that worktree once the session closes, and the `landed` reply
 follows the report. **For a worker of this session's**, the mechanical
-commands its `OWED:` line names follow `<deploy-check>`, and the sweep's
+commands its `OWED:` line names, none of them a step after `past the
+merge:`, follow `<deploy-check>`, and the sweep's
 lines below, the lock line first, stand in place of the three removal
 lines, unless the brief file is still on `main`, whose worktree stays,
 or the worker handed back after a stop, whose worktree the wait below
@@ -595,9 +647,11 @@ brief file's at the branch tip:
 ```bash
 B=worktree-<slug>; J="$S/<slug>.json"                                    # after a bounce, "$S/<slug>.resumed.json"
 git log --format=%B HEAD.."$B" | grep -c -E '^Closes #<n>[[:space:]]*$'   # 1 or more: finished
-jq -b -r '.result' "$J" | grep -E '^DEFER: .*[^[:space:]]' | grep -v -i -E '^DEFER:[[:space:]]*none[[:space:]]*[.]?[[:space:]]*$' | tail -n 1     # a line: deferred, its trigger after "DEFER: "
+jq -b -r '[.result, ([.earlier_results[]?] | reverse[])] | map(strings) | (map(select(test("(^|\n)STATUS:"))) + map(select(test("(^|\n)(COMMITS|OWED|DECIDE|NOTES|DEFER):"))) + .)[0] // empty' "$J" | grep -E '^DEFER: .*[^[:space:]]' | grep -v -i -E '^DEFER:[[:space:]]*none[[:space:]]*[.]?[[:space:]]*$' | tail -n 1     # a line: deferred, its trigger after "DEFER: "
 ```
 
+The `jq` is [§ "Reading the result"](#reading-the-result)'s read of the
+report, so an earlier answer's `DEFER:` never outlives a later report.
 The second `grep` drops a `DEFER: none`, in any case, with or without a
 full stop: the prompt tells a finished worker to leave the line out, and
 one wrote `DEFER: none.` anyway on 2026-10-31, which stopped a run
@@ -606,12 +660,16 @@ that had finished.
 **Finished** is a `Closes #<n>` line and no `DEFER:` line, on a branch
 with at least one commit. **Deferred** is a `DEFER:` line and no
 `Closes` line; its commits may number none. Both, or neither, stops the
-run as any failed check does. The clean worktree, the empty
-`permission_denials` and the unchanged main checkout hold for either.
+run as any failed check does. A `DEFER:` line in an answer after the
+report is no read of this fence's: [§ "Reading the
+result"](#reading-the-result) says when it stops the run. The clean
+worktree, the empty `permission_denials` and the unchanged main checkout
+hold for either.
 
 **A finished issue lands as a brief does, and writes nothing on
-GitHub**, its card left In flight for the user's push, as
-`fast-forward-landing.md` § "This repo's landing" says. Say so in the
+GitHub**, bar [its steps past the
+merge](#an-issues-steps-past-the-merge), its card left In flight for the
+user's push, as `fast-forward-landing.md` § "This repo's landing" says. Say so in the
 report, with the push left to the user. **On the pull request route**
 the two `HEAD..$B` reads above take `origin/<default>..$B`, since local
 `main` lags and the worktree branches from the remote, and the merge
@@ -631,6 +689,65 @@ that card.
 parked worktree, so the claim holds for whoever resumes it. Never move a
 stopped run's card: a release with the worktree still there would let a
 second session take the issue.
+
+## An issue's steps past the merge
+
+**The coordinator asks prep's second question for each branch no
+`work-issue` gate asked about**, its own workers' above all: where a
+finished issue orders steps past the merge, file them as one issue and
+move to it the `blocked-by` link of each dependent that needs one, or
+not (the user's call, 2026-12-23). Which
+steps count, the question, the writes and their order are
+`work-issue`'s `references/prep.md` § "Preparing to land", from "Where
+the range carries `Closes #<n>`" to that section's end, read then, and
+run from the main checkout where it says the worktree. This section says
+only what a lead does otherwise:
+
+- **Who owes it.** A worker of this session's, finished, whose `OWED:`
+  names a step after `past the merge:`; one that names none owes
+  nothing. **Any other branch no
+  `work-issue` gate asked about has its issue's body read for steps**,
+  `gh issue view <n>`: a worker's back from a stop, whose last report
+  went to the user; an earlier lead's worker's, its mark outliving that
+  lead; or another sender's, such as `land-branch`'s, which runs prep
+  without its gate. A `work-issue` session's own gate asked, so nothing
+  is asked of its branch again. Where a restart leaves no telling whose
+  a branch is, read the body: a yes given at such a gate leaves nothing
+  to ask, and a no given there is asked once more.
+- **None of these steps runs at the landing**, though one reads as a
+  command, such as a workflow dispatch: before the user's push it would
+  exercise the remote's old branch, and after a yes the new issue holds
+  it.
+- **When.** Once `SKILL.md` step 6 item 4's review has passed, since a
+  bounced branch lands nothing, and before item 5's fast-forward. On
+  the pull request route it comes before the landing's `git branch -m`,
+  as a reviewer can merge a pull request once it is open. That landing
+  waits for the answer.
+- **What the question adds**: on a no, this issue no longer holds back
+  its dependents in this run once its branch lands, or on the pull
+  request route once it merges.
+- **On a yes, everything is written before that next command.** A filing
+  that fails, or a link or a move that exits 1, holds this landing as
+  `prep.md` has it hold a route. **Each dependent moved is parked**, by
+  `SKILL.md` step 2, the report naming the new issue: the launch table's
+  yes covered no run of it, so a later run on the same targets launches
+  the dependent once that issue is done.
+- **On a no, a row the table declines, or a step `prep.md` does not
+  count**, such as an automated update no dependent needs, the landing
+  goes on, and step 7's report names the steps no other open issue holds
+  among what landing still owes, for the user to run after their push,
+  or once the pull request merges.
+- **Add the answer to `$S/launch.md`** as it is given, with the new
+  issue's number, so a compaction or a later bounce asks only what is
+  left, and after a no nothing.
+
+**Run on scratch repos with a fake board, never on a real one**
+(observed 2026-12-23, 2.1.357). By fast-forward, a lead given a yes
+filed one issue, moved the dependent's link to it, then landed, the
+dependent parked; one given a no landed, and launched the dependent. On
+the pull request route a lead asked before the rename and was stopped
+there, so what follows an answer on that route is unrun, as are a write
+that fails and a restart that must tell whose a branch is.
 
 ## Another repo's landing
 

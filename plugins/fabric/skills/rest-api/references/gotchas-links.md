@@ -87,6 +87,9 @@ The 3 highest-leverage entry points (Warehouse troubleshooting, T-SQL surface ar
 
 - [Smoothing and throttling in Fabric Data Warehouse](https://learn.microsoft.com/fabric/data-warehouse/compute-capacity-smoothing-throttling) — SQL error code `24801` from SSMS / mssql VS Code when capacity rejects.
 - [The Fabric throttling policy](https://learn.microsoft.com/fabric/enterprise/throttling) — full overage / carryforward / burndown model. See `data-items`' `references/warehouse/references/monitoring-links.md` for the Capacity Metrics App reference.
+- [Capacity overage in Microsoft Fabric](https://learn.microsoft.com/fabric/enterprise/capacity-overage-overview) — what it bills, the rolling 24-hour threshold, its limits, and when to scale up instead.
+- [Enable capacity overage](https://learn.microsoft.com/fabric/enterprise/enable-capacity-overage) — the portal steps, the 25% default on a new capacity, the emails, and a cost estimate.
+- The `capacity` skill says which fix to pick and how long a capacity takes to recover.
 
 ## OneLake auth
 

@@ -60,20 +60,42 @@ Each start takes:
 **Never leave `source_branch` out**: the app then picks the base, and
 on 2026-11-20 it cut two children from a local `main` at least 26
 commits behind the parent's HEAD, the remote's default being another
-branch, and each child then read that `main`'s instructions. The `side-session-guard` hook refuses such a start, and one
-whose brief names neither the block's `landReady` nor `no hand-back`,
-the words for a child the user asked to land its own work. **The app
+branch, and each child then read that `main`'s instructions. The tool's
+description now gives the parent's own base branch as the default (read
+2026-12-23), which no start has tested. The `side-session-guard` hook
+refuses such a start, and one whose brief names neither the block's
+`landReady` nor `no hand-back`, the words for a child the user asked to
+land its own work, or one whose task only reads. **The app
 names the branch `<prefix>/<branch_name>-<6 hex>`** (reported
 2026-11-20), the prefix a desktop setting, **Branch prefix** (desktop
 docs, read 2026-11-20), so the landing renames it.
 
-**An offer, `initiation` `offer`, cannot start a child in a worktree**:
-it shows the user a card to start a new session or work here, and
-carries a title but no `prompt`, its brief following in a later call
-that names its `proposal_id` (as a desktop session read the tool,
-2026-11-30), so no block can ride in it. The hook refuses an offer
-with no `prompt` unless it sets `use_worktree` `false`: ask the user in
-text instead, and start by `user_asked` on their yes.
+**A task that hands back starts by `user_asked`, never by an offer**,
+`initiation` `offer`: its card asks the user for a new session or work
+here, and leaves the worktree and the model to them. The brief follows
+in a later call of `proposal_id`, `prompt` and `background` alone, and
+the tool ignores a place named there, "the user's choices on the card
+decide those" (observed 2026-12-23, 2.1.354), so the parent can neither
+name the base nor know that the block's step 1 will find a worktree. The
+hook lets both calls through. Ask the user in text instead, and start on
+their yes.
+
+**A model or effort above the parent's is set after the start**, which
+goes no higher than the parent's own, on the user's word naming it:
+start the child with the block, and in the task's place a line saying
+to reply that it is ready, run nothing and end the turn, since the task
+follows in a message from the session that started it, named by that
+session's own title, which is `<root>` only where the root is the parent.
+Then switch it, as
+[side-session.md](side-session.md) § "Starting one" says, and send the
+task by `SendMessage` to its `session_id`. **A switch declined, or a
+model the app does not offer, sends no task**: say which model and effort
+the child kept, and wait for the user. The child runs that turn, its
+first real one, on the model it was switched to (observed 2026-12-23,
+2.1.354, on a child in the parent's own checkout; not yet on one with
+this block). **A task that needs a typed-only skill is not one of
+these**: neither a brief nor a message lets the child call it, so the
+user types it there.
 
 **The block rides in the prompt, whole**: a child may be refused a Read
 outside its worktree, and a message sent after the start waits for its
@@ -192,7 +214,7 @@ the queue again.
 **The queue read lists every descendant's branch**, a child's child among them,
 since each mark sits in the one repository's config whichever session
 set it. A descendant with no mark is found by the app's session list,
-whose `linked` rows carry `startedBy` (reported 2026-11-20).
+whose `linked` rows carry `startedBy` (observed 2026-12-23).
 
 Then ask, by one `AskUserQuestion`, naming each marked branch, its
 `<tip>`, the files it changed and the route.
@@ -278,7 +300,11 @@ parent reviewed ranges that moved under it.
 **Measured**: the rules read for a branch that does not exist, above;
 the hook's cases, in its suite; that a `PreToolUse` hook fires on
 `start_session`, the hook having refused a desktop session's two offers
-(a client repo, 2026-11-30); and the base of a worktree the app
+(a client repo, 2026-11-30), then a proposed card's start by its
+`proposal_id` alone and an accepted offer's brief, whose call carries no
+place (2026-12-23, 2.1.354), before it was changed to let each through;
+`startedBy` on each child's row of the session list (the same day); and
+the base of a worktree the app
 makes from its own controls, Branch `main`: the local branch as it
 stood, 8 commits ahead of `origin/main`, cut before the fetch the app
 then ran (app 6.28899.6, 2026-11-29), which the block's `<ref>`, local
@@ -289,9 +315,9 @@ paths in a linked worktree, `.git/worktrees/<name>` then `.git`, and
 two equal ones in a repository's own checkout.
 
 **Not measured, each needing a desktop session**: a hand-back end to
-end; whether `source_branch` sets the base as given; whether an
-offer's `proposal_id` call reaches the hook, and with which fields; whether a root may land on a
-turn a child's note started; `startedBy` on the session list; the block's `git rev-parse`, `git rebase` and
+end; whether `source_branch` sets the base as given, and which base a
+start that names none takes; whether a root may land on a turn a child's
+note started; the block's `git rev-parse`, `git rebase` and
 `git config` under a desktop worktree's guard; and whether a
 `start_session` start with `use_worktree` `true` takes the project
 folder fallback at all, which the release note gives for "a session

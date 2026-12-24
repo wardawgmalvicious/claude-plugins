@@ -54,7 +54,9 @@ gh api repos/<owner>/<repo>/issues/<n>/dependencies/blocked_by
    .default_branch`, as `preflight.md` says why; `main` below names it.
 4. **Work and commit** by `commit-changes`, as `work-issue`'s steps 5 and
    6 say: `Closes #<n>` on its own line of the finishing commit, and
-   never `Closes #<parent>`.
+   never `Closes #<parent>`. The comment of the user's answers, then
+   `needs:user` coming off, go through the session's GitHub tools, since
+   `set-card.py` does not run here.
 5. **Prepare**: `pre-commit run --from-ref origin/<default> --to-ref
    HEAD`, then the same line with `--hook-stage pre-push`, whose
    scanners read the commits where the first run's read an index equal

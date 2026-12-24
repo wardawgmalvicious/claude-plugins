@@ -206,7 +206,12 @@ model Model
   `references/semantic-views.md` (Learn's
   [semantic views overview](https://learn.microsoft.com/fabric/fundamentals/semantic-views-overview)
   and consume page, read 2026-12-10).
-- ALL partitions must use `EntityPartitionSource` — no M/Power Query
+- A Direct Lake table's partition (`mode: directLake`) is an `entity`
+  partition (`EntityPartitionSource`), with no M/Power Query. A calculated
+  table, a calculation group or, on Direct Lake on OneLake, an Import or
+  DirectQuery table keeps its own source
+  ([Direct Lake overview](https://learn.microsoft.com/fabric/fundamentals/direct-lake-overview),
+  read 2026-12-22).
 - A named expression pointing to the Lakehouse/Warehouse must be defined before tables:
 
   ```tmdl
@@ -217,7 +222,8 @@ model Model
   			Source
   ```
 
-- Each table partition references the expression:
+- Each Direct Lake table partition references its own source's expression, as
+  a Direct Lake on OneLake model can use more than one source:
 
   ```tmdl
   partition Sales = entity
@@ -229,24 +235,39 @@ model Model
   ```
 
 - `dataType: binary` columns are NOT supported in Direct Lake
-- Columns map directly via `sourceColumn` — no transforms
+- A Direct Lake table's columns, bar a calculated one, map directly via
+  `sourceColumn` — no transforms
 - **A model new to a workspace answers no table until its first
-  refresh.** Learn says Direct Lake tables an XMLA tool creates start
-  unprocessed, and queries on them fail on OneLake; one that arrived by
-  Git sync did the same (observed 2026-10-07). Refresh it once; the
-  error text is in `rest-api`'s `references/gotchas.md`.
+  refresh, nor does a table new to a model in use.** Learn says Direct
+  Lake tables an XMLA tool creates start unprocessed, and queries on them
+  fail on OneLake; one that arrived by Git sync did the same (observed
+  2026-10-07), as did three tables Git sync added to a model that had
+  answered for days (observed 2026-12-21, one client estate). Refresh it
+  once; both error texts are in `rest-api`'s `references/gotchas.md`.
+- **A refresh just after a shortcut change can fail, and pass minutes
+  later.** Learn counts a shortcut change as a change to OneLake security
+  that needs a refresh
+  ([Integrate Direct Lake security](https://learn.microsoft.com/fabric/fundamentals/direct-lake-security-integration#considerations-and-limitations),
+  read 2026-12-21). One started 10 s after an update from Git added three
+  shortcuts failed `ModelRefresh_ShortMessage_ProcessingError`, and the
+  next, 3.5 minutes later with nothing changed, passed (observed 2026-12-21, one client estate).
+  So a deploy that publishes shortcuts and then refreshes retries on that
+  error.
 - **Adding the same source table twice is not supported** in Power BI
   Desktop or web modeling — XMLA tools can, but **Edit tables** and
   **refresh** then error. So the role-playing fix above usually has to
   happen upstream: add the role table to the lakehouse and bind it.
-  Calculated tables are preview on Direct Lake on OneLake and unsupported
-  on Direct Lake on SQL, bar the calculation groups, what-if and field
-  parameters that create one implicitly. Calculated columns are preview
-  on Direct Lake on OneLake, **User Context only**, and unsupported on
-  Direct Lake on SQL; unmaterialized, they
+  Calculated tables that reference Direct Lake tables or columns are
+  preview on Direct Lake on OneLake and unsupported on Direct Lake on SQL;
+  all others, including those that calculation groups, what-if and field
+  parameters create, are supported on both. Calculated columns are
+  generally available on Direct Lake on OneLake, **User Context only**, and
+  unsupported on Direct Lake on SQL
+  ([Direct Lake overview](https://learn.microsoft.com/fabric/fundamentals/direct-lake-overview));
+  unmaterialized, they
   [can't be used in relationships](https://learn.microsoft.com/power-bi/transform-model/desktop-calculated-columns),
   so no calculated column can stand in for a surrogate key there either
-  (Learn, read 2026-10-23).
+  (Learn, read 2026-12-22).
 - **A composite with Direct Lake depends on the tool**: an Import table
   joins a Direct Lake model only through web modeling, a DirectQuery
   table only through XMLA. Learn's table of which tool builds which
@@ -319,6 +340,6 @@ model Model
 ## Additional reference
 
 - Microsoft Learn: [TMDL language overview](https://learn.microsoft.com/analysis-services/tmdl/tmdl-overview)
-- Microsoft Learn: [TMDL view in Power BI Desktop](https://learn.microsoft.com/power-bi/transform-model/desktop-tmdl-view)
+- Microsoft Learn: [Work with TMDL view](https://learn.microsoft.com/power-bi/transform-model/desktop-tmdl-view)
 - Microsoft Learn: [Power BI Desktop project semantic model folder (PBIP)](https://learn.microsoft.com/power-bi/developer/projects/projects-dataset)
 - Companion [references/REFERENCE.md](references/REFERENCE.md): per-object property tables (`database`, `model`, `table`, `column`, `measure`, `relationship`, `hierarchy`, `partition`, `calculationGroup`, `role`, `perspective`, `cultureInfo`, `expression`, `function`, `dataSource`, `refreshPolicy`, `calendar`, `queryGroup`), BIM ↔ TMDL conversion procedure, enum value lists, and a comprehensive MS Learn link bundle (TMDL syntax / TMDL view / PBIP folder / calculation groups / Direct Lake / DAX / TMSL / TOM).

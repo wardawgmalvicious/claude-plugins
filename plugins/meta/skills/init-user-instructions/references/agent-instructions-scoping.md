@@ -102,10 +102,11 @@ a rule or a nested file, and the README keeps the rest.
 - **`AGENTS.md` is either/or.** Claude reads it only when no `CLAUDE.md`,
   `.claude/CLAUDE.md` or `CLAUDE.local.md` sits in the working directory
   or above it; `~/.claude/CLAUDE.md`, managed files, rules, and a
-  `CLAUDE.md` that `claudeMdExcludes` skips do not count. So a root
-  `CLAUDE.md` silences every `AGENTS.md` in the repo, nested ones
-  included. `AGENTS.local.md`,
-  `AGENTS.override.md` and `.agents/` are never read.
+  `CLAUDE.md` that `claudeMdExcludes` skips do not count. So in a
+  session a root `CLAUDE.md` silences every `AGENTS.md` in the repo,
+  nested ones included; the managed Code Review reads `AGENTS.md` anyway
+  (§ "Sharing one file with other tools", its last paragraph).
+  `AGENTS.local.md`, `AGENTS.override.md` and `.agents/` are never read.
 - **A repo cannot change that for the people who clone it.**
   `pluginConfigs["agents-md@builtin"].options.instructionFiles` is read
   from user, managed and `--settings` files, and ignored in project and
@@ -198,4 +199,9 @@ generated form once, and keep repo guidance outside the markers, or in
 the `CLAUDE.md` that imports the file.
 
 **Other tools read their own files.** Codex reads `AGENTS.md`, nested
-ones too.
+ones too. Claude's managed Code Review on GitHub reads `CLAUDE.md` and
+`AGENTS.md` both: the root `CLAUDE.md`, those in the parent directories
+of each changed file, and an `AGENTS.md` in any of the same directories,
+with or without a `CLAUDE.md` beside it (code.claude.com
+`code-review-customize`, read 2026-12-22). So an `AGENTS.md` no session
+loads still steers a pull request's review.

@@ -83,6 +83,24 @@ deployments, which act as the signed-in admin: a snapshot or a
   permissions, where the authorization policy's lists that one alone
   ([Entra resources](https://learn.microsoft.com/graph/utcm-entra-resources)).
   Grant by the sections of the types in the body, least first.
+- **Learn also names an Entra role per Entra type** that "can be granted
+  to the TCM (Tenant Configuration Management) service principal", on the
+  **Entra roles** tab: for Read, Security Reader on 21 types, the
+  conditional access policy among them, Global Reader on three and `None`
+  on twelve, such as `authorizationPolicy` (the same page, read
+  2026-12-22). One role against several broad Graph permissions, but
+  untried here, and the page does not say whether it is enough alone.
+- **TCM has no type for Intune Endpoint Privilege Management**: none of
+  the 68 on its Intune page is an elevation rule or the reusable settings
+  a rule points to (read 2026-12-21). The generic
+  `settingCatalogCustomPolicyWindows10` lists EPM's template family among
+  its values; whether it captures EPM, Learn does not say. Export it by
+  Graph beta instead: `deviceManagement/configurationPolicies` where
+  `templateReference.templateFamily` is
+  `endpointSecurityEndpointPrivilegeManagement`, each one's `/settings`
+  and `/assignments`, and the `reusablePolicySettings/{id}` its rules
+  name, with `DeviceManagementConfiguration.Read.All`. That family held
+  the rules and the settings policies alike (observed 2026-12-21, one tenant).
 - **The portal cannot finish Exchange, Defender or Purview.** Their
   roles are assigned to the service principal in Exchange Online
   PowerShell or Security & Compliance PowerShell, and the permissions

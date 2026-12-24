@@ -175,7 +175,7 @@ Recipients are set per item at **Home > Settings > Notifications**.
 
 | Code | Cause | Fix |
 | --- | --- | --- |
-| `CapacityLimitExceeded` | Capacity limit exceeded for **more than 24 hours**; throttling pauses rule evaluation, background operations and activations | Fix capacity, then **reactivate the rules** — they do not resume on their own |
+| `CapacityLimitExceeded` | Capacity limit exceeded for **more than 24 hours**; throttling pauses rule evaluation, background operations and activations | Fix capacity, then check the rules and **reactivate any still paused**: Learn's [troubleshooting page](https://learn.microsoft.com/fabric/real-time-intelligence/data-activator/activator-troubleshooting) says to reactivate them, its [throttling page](https://learn.microsoft.com/fabric/real-time-intelligence/data-activator/activator-throttling-effects) that you can wait for Activator to recover on its own (both read 2026-12-22) |
 
 ### Alerts and actions
 

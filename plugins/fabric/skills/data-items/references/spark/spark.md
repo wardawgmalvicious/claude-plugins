@@ -21,6 +21,67 @@ check, and stands, marked observed, only where no page covers it.
 | Error handling in a notebook's code | [error-handling.md](references/error-handling.md) |
 | A materialized lake view | [mlv.md](references/mlv.md) |
 | AI Functions on a DataFrame | [ai-functions.md](references/ai-functions.md) |
+| A whole outcome, such as a medallion build or a reconciliation, handed to Fabric to run autonomously | § Project Osmos, below |
+
+## Project Osmos: a whole outcome, run in Fabric (preview)
+
+**Asked to have a whole outcome run autonomously in Fabric, name
+Microsoft's service for it, the Fabric data engineering agent (Project
+Osmos), with the limits below, and let the user choose.** Given one
+end-to-end outcome and a default lakehouse, it plans, writes and runs
+Spark notebooks on SparkCore, validates the result, and keeps running
+after the local client disconnects (Learn's
+[overview](https://learn.microsoft.com/fabric/data-engineering/data-engineering-agent-overview),
+read 2026-12-22). A local agent reaches it through Microsoft's own
+[`project-osmos` skill](https://github.com/microsoft/skills-for-fabric/blob/main/plugins/fabric-skills/skills/project-osmos/SKILL.md),
+in the `fabric-skills` plugin of `microsoft/skills-for-fabric`; this
+skill holds no copy of it. A notebook the user wants written here is
+still this file's.
+
+The limits are from Learn's
+[get started](https://learn.microsoft.com/fabric/data-engineering/data-engineering-agent-get-started)
+page (read 2026-12-22):
+
+- **Preview**, under the
+  [supplemental preview terms](https://go.microsoft.com/fwlink/?linkid=2240967):
+  not intended for production use, no service-level agreement, and
+  perhaps only in selected regions.
+- **A task consumes both Spark compute and language model tokens**, its
+  testing and validation runs included (§ Monitor the task).
+- **Not available for a workspace with outbound access protection on**
+  (§ Current limitations), nor on a Fabric trial SKU (§ Prerequisites).
+- **A tenant setting must be on** for the account and the capacity:
+  *Users can use Copilot and other features powered by Azure OpenAI*. A
+  capacity in a region without OpenAI needs the page's two cross-region
+  settings too, and the user needs Contributor or higher on the
+  workspace (§ Prerequisites).
+
+## Settle before a write
+
+**Before the first run or call that writes, alters or drops a table or a
+file, settle these six.** Take the permission boundary from the request or
+the repository's instructions alone, since the notebook's own code shows
+what it writes, not what the user permits; the code may answer the other
+five too. State all six before writing. Where one is still open and a
+wrong guess could lose, duplicate or expose data, ask the user, or in a
+handed-off task return the question to the caller; otherwise state the
+default you took.
+
+| Setting | The question |
+| --- | --- |
+| Permission boundary | Which named resources are read-only, and which writable? |
+| Safety pattern | Staging, clone-and-promote, or direct iteration? |
+| Promote step | How does verified staged output become the final output? |
+| Rerun semantics | Does a rerun fail, append, deduplicate or replace? |
+| Schema evolution | May the output schema change, and within what limits? |
+| Artifact format and destination | What is saved, a notebook or something else, and where? |
+
+They are the settings Learn has the user review before a Project Osmos
+run, less its reasoning effort, applied here to any notebook or
+lakehouse write (get started § Review the task settings, read
+2026-12-22). **The permission boundary only guides the work: Fabric and
+OneLake permissions enforce it**, so a resource that must not change is
+protected by its permissions, not by the answer.
 
 ## Key Constraints
 
@@ -322,6 +383,26 @@ page, on by default in every runtime, does not say so (read
 by clause conditions only in a MERGE with no `NOT MATCHED` clause
 (`ClassicMergeExecutor.findTouchedFiles`, v3.2.0), so off Fabric
 filter unchanged rows out of the source instead.
+
+**Cap a `MAX()` watermark at the present.** One row stamped in the
+future moves it past changes the load never read, and every run still
+succeeds: two source rows stamped 5 h ahead cost one silver table 366
+keys in a day, 41 never inserted and 325 stale (observed 2026-12-21, one client estate).
+Cap the new watermark at the current time in the column's own zone, and
+correct or quarantine a row stamped ahead of it before it lands, since
+whatever keeps the newest stamp per key, a dedupe or a KQL `arg_max`
+view, holds the false version over later real ones. The tell is a
+watermark later than now, or one that stays put over many successful runs
+while the rows read fall to 0 or 1. To repair, first correct
+or quarantine the row at its source, or the next load brings it back.
+Then rewind every layer's watermark, the downstream ones too, and delete
+or re-stamp the false row. Where the store only appends, append a
+corrected version stamped just after the false one, but only once that
+time has passed: sooner, it is one more row stamped ahead, hiding every
+real change until then.
+Learn's
+[incremental copy tutorial](https://learn.microsoft.com/fabric/data-factory/tutorial-incremental-copy-data-warehouse-lakehouse)
+takes `MAX(LastModifytime)` with no cap (read 2026-12-22).
 
 **A named `INSERT` list takes schema evolution on Runtime 2.0, not
 1.3.** With `spark.databricks.delta.schema.autoMerge.enabled` on, a

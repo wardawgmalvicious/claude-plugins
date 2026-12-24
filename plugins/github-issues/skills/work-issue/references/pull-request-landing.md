@@ -14,8 +14,9 @@ review: the user is the reviewer there, and `work-issue` merges on its
 gate's yes ([§ "Merging where no approval is
 required"](#merging-where-no-approval-is-required)), or a live lead on
 the user's yes per merge ([§ "A lead's
-landing"](#a-leads-landing)). Every other repo, this one among them,
-lands by a fast-forward.
+landing"](#a-leads-landing)). Where `main` requires one, either merges
+past it only by [past-approval.md](past-approval.md). Every other repo,
+this one among them, lands by a fast-forward.
 
 **Written 2026-10-30 from reading. `work-issue` ran it end to end in
 client repos on 2026-11-04 and 2026-11-11**, the second by open
@@ -155,8 +156,13 @@ what `review-code` would have, weighing its findings as that section says.
   (`land-branch`'s `references/integration-routes.md`), and the body
   survives it. A deferral's body and commits omit the line, and nothing
   else does: **open items never keep the issue open**, since
-  `work-issue`'s step 9 files each as an issue of its own. A pull
-  request saying `Refs #<n>` for them left a client repo's issue open
+  `work-issue`'s step 9 files each as an issue of its own, **nor do the
+  issue's own steps past the merge**, which `work-issue`'s gate at prep
+  offers to file as one before the merge, moving to it the `blocked-by`
+  link of each dependent that needs one
+  ([prep.md](prep.md#preparing-to-land)), and a lead for any branch no
+  such gate asked about, before the push. A pull
+  request saying `Refs #<n>` for open items left a client repo's issue open
   (2026-11-11), and `work-issue`'s resume sweeps only on the
   issue closed. **A deferral's text puts no closing keyword before the
   number, anywhere**: GitHub reads the pair inside a sentence too, so a
@@ -291,7 +297,9 @@ a line for each, and none for no rule. The
 classic read's exit 1, its JSON error body unfiltered on stdout and
 `gh: Branch not protected (HTTP 404)` on stderr, is no classic rule
 (measured here, 2026-11-05); any other error leaves the requirement
-unread, and no merge is offered.
+unread, and no merge is offered. **Where they read an approval
+required**, [past-approval.md](past-approval.md) says whether a merge is
+offered after all.
 
 **The gate's one yes covers opening and merging**, which
 `land-branch`'s Absolute rule, "Opening a PR and pushing `main` are
@@ -320,9 +328,11 @@ the pull request open:
    a failed check below. Then `<sha>`, which must be the `headRefOid`
    the landing's last line printed, or a push this session did not
    make has moved it: stop. The merge takes the bullet's method,
-   `--merge` where it names none. **Never `--admin`**: a rule left
-   unmet, a review, a check, an unresolved thread or a barred merge
-   method, is the user's to name, not this session's to bypass.
+   `--merge` where it names none. **Never `--admin`, bar a required
+   approval by [past-approval.md](past-approval.md)**, whose reads come
+   right before the merge: any other rule left unmet, a check, an
+   unresolved thread or a barred merge method, is the user's to name,
+   not this session's to bypass.
 2. Its step 8, to verify.
 3. The sweep above, at once, as the next session to read the merge:
    the worktree's removal, the remote half of `land-branch`'s step 9
@@ -354,9 +364,14 @@ any other (2026-11-16).
    rebase onto `origin/<default>`, the range lint and `review-code`, the
    rename, the push and the pull request. A conflict, a failed hook or a
    critical finding bounces by `lead-sessions`' step 6, unpushed.
+   Before the rename, the user is asked about the issue's steps past
+   the merge, where no `work-issue` gate asked, by `lead-sessions`'
+   landing gate, § "An issue's steps past the merge".
 2. **The requirement, read live** by [§ "Merging where no approval is
    required"](#merging-where-no-approval-is-required)'s two reads, and
-   held to its `0 false 0` test. An approval required, or a read that
+   held to its `0 false 0` test. An approval required goes on only where
+   [past-approval.md](past-approval.md), read then, finds the acting
+   account's bypass covers it; one it does not cover, or a read that
    fails, takes the fallback below.
 3. **The required checks**, waited out as that section's step 1 waits
    them. A failing one takes the fallback. Then Claude Code Review,
@@ -365,14 +380,19 @@ any other (2026-11-16).
    request's URL, the issue, `<first>..<last>`, the checks' result,
    Claude Code Review's, any stop of its table named as one, the
    merge method and the branch's deletion on `origin`, and asking
-   whether anything outside git is bound to the branch. **A permission
+   whether anything outside git is bound to the branch. **Past a
+   required approval, `past-approval.md`'s § "Before the merge" runs
+   first**, and the question names `--admin` and what it skips, or, where
+   that section finds more in the way, the fallback comes unasked.
+   **A permission
    prompt is no such yes**, since none shows in auto mode without an
    `ask` rule on `gh pr merge`, nor under an allow rule; nor is the lead's
    invocation or a worker's message (the user's call, 2026-11-16). A no
    takes the fallback.
 5. **The merge and its check**, by that section's steps 1 and 2, the
    yes above as `land-branch`'s step 6: the head held to `headRefOid`,
-   the bullet's method, `--merge` where it names none, never `--admin`.
+   the bullet's method, `--merge` where it names none, and `--admin`
+   only where that yes named it.
 6. **The sweep above**, at once: the remote half of `land-branch`'s
    step 9 and the fast-forward of local `main` behind the placement
    line, with the lead's own id. A worker of the lead's has its
@@ -452,9 +472,9 @@ makes them in its worktree, pushes on the user's word and marks the
 branch again, which the paragraph above on a marked branch not named
 `worktree-<slug>` takes (the user's call, 2026-12-11).
 **A `work-issue` session hands off here only
-where its gate read no approval required** (`prep.md`'s gate), so the
-requirement's arm serves a lead's own workers and a rule changed since
-that read.
+where its gate read no approval required, or one the bypass covers**
+(`prep.md`'s gate), so the arm of one it does not cover serves a lead's
+own workers and a rule changed since that read.
 
 **Against `lead-sessions`' step 6 items**: item 1, the lock and the
 bounce stand, each before the push; item 2 drops, since `main` moves

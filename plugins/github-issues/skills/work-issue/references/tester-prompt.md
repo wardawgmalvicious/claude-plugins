@@ -328,6 +328,10 @@ claude -p -n "test-skill: <name>" --permission-mode auto --permission-prompts no
   reply, by a background task's notice, answered `NOTES: as in the
   previous reply`, and `.result` holds only the last reply, so its stamp
   command came back from the transcript instead (observed 2026-12-01, 2.1.333).
+  Since 2.1.353 the JSON's `earlier_results` holds the replies before
+  the last, and `retest.md`'s read takes the newest of them all holding a
+  `STATUS:` line, so a lone line that points back, as that one did, no
+  longer hides the report. On an older CLI look it up in the transcript.
 - **The four labelled lines**: the parent reads `STATUS:` for passed,
   failed or stopped, `COMMITS:` beside `git log`, and asks `DECIDE:` and
   reports `NOTES:`.

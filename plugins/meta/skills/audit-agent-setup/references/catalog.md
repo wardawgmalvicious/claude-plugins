@@ -1,9 +1,10 @@
 # Signals and what they lead to
 
-Step 4 of `audit-agent-setup` reads this after reuse has been checked.
-Each row is a signal found in step 1, what it may justify, and what is
-already deployed that makes a new item unnecessary. Keep one or two per
-category in the report; a signal is a reason to look, not a verdict.
+Step 4 of `audit-agent-setup` reads this after reuse has been checked,
+and check 3.5 reads § "The other shell" before that. Each row is a
+signal found in step 1, what it may justify, and what is already deployed
+that makes a new item unnecessary. Keep one or two per category in the
+report; a signal is a reason to look, not a verdict.
 
 Built on 2026-10-21 from the categories and signal tables of Anthropic's
 `claude-code-setup` plugin (1.0.0, Apache-2.0), rewritten for this
@@ -25,7 +26,7 @@ armed or not, and this skill never runs one: SKILL.md § 3.5.
 | `.pre-commit-config.yaml` present | the payload's `identity-guard.sh` as a git hook, its `--git-hook` modes, so a commit from any harness is scanned for denied names | the user's `identity-guard.sh` hook, where their config holds one, already gates Claude's own commits |
 | `.husky/`, or a `lint-staged` key in `package.json` | nothing new: the gate run in check mode first | armed only with a `pre-commit` in the folder `git rev-parse --git-path hooks` prints; never `npm install` to arm it |
 | no `.pre-commit-config.yaml` or `.husky/`, and a "run X before committing" line | adding one (check 3.5) | |
-| a command that must never run | a `PreToolUse` hook exiting 2, with `"onFailure": "block"` | a `permissions.deny` Bash rule first, where matching the command text is enough |
+| a command that must never run | a `PreToolUse` hook on `Bash\|PowerShell\|mcp__terminal__run_in_terminal` exiting 2, with `"onFailure": "block"` | a `permissions.deny` Bash rule first, where matching the command text is enough, paired as § "The other shell" says |
 
 ## Permissions
 
@@ -33,12 +34,101 @@ armed or not, and this skill never runs one: SKILL.md § 3.5.
 | --- | --- | --- |
 | `.env*`, `secrets/`, a credentials file, a credential-shaped `.gitignore` pattern | `permissions.deny` with `Read(./.env)` and the like: repo-relative in `.claude/settings.json`, a per-person absolute path in `.claude/settings.local.json` | deny also hides the files from search; it does not reach `grep -r` or a script |
 | a lock file | `permissions.deny` with `Edit(./<lockfile>)` | the package manager changes it, not an edit |
-| a deploy, release or push script | `permissions.ask` naming it | |
-| a Salesforce DX project (`sfdx-project.json`) | `permissions.ask` with `Bash(sf project deploy *)`, and the same for the PowerShell tool: a write to an org | `salesforce-development`'s `prod-check` hook blocks a production target only, and lets an unknown org through (Plugins, below); `sf` is not installed here, so its behaviour is unverified |
-| a plugin in a Git-hosted marketplace with no `version` in its `plugin.json` | `permissions.ask` with `Bash(git push *)` | unversioned, each commit is the version, so a push to the default branch is the next update for every user who added the repo directly (plugins loading docs § "Versions and updates"), taken at their `/plugin marketplace update` or `claude plugin update`, since background auto-update is off by default for a marketplace added by source (`host-marketplace`, both 2026-10-22); `land-branch` asks before its write to main, a bare push does not |
+| a deploy, release or push script | `permissions.ask` naming it, a rule per shell, paired as below | |
+| a Salesforce DX project (`sfdx-project.json`) | `permissions.ask` with `Bash(sf project deploy *)`, and the same for the PowerShell tool, paired as below: a write to an org | `salesforce-development`'s `prod-check` hook blocks a production target only, and lets an unknown org through (Plugins, below); `sf` is not installed here, so its behaviour is unverified |
+| a plugin in a Git-hosted marketplace with no `version` in its `plugin.json` | `permissions.ask` with `Bash(git push *)` and `PowerShell(git push *)`, paired as below | unversioned, each commit is the version, so a push to the default branch is the next update for every user who added the repo directly (plugins loading docs § "Versions and updates"), taken at their `/plugin marketplace update` or `claude plugin update`, since background auto-update is off by default for a marketplace added by source (`host-marketplace`, both 2026-10-22); `land-branch` asks before its write to main, a bare push does not |
 | a `.mcp.json` server with read-only tools | `permissions.allow` with `mcp__<server>__<tool>` in `.claude/settings.json` | project allow rules apply only once the folder is trusted |
 | commands the repo's docs run often | `permissions.allow` for them | `/fewer-permission-prompts` derives this list from past sessions: name it instead |
 | `defaultMode` `auto` or `bypassPermissions` in a project file | a finding: ignored there | user settings, or `--permission-mode` for one session |
+
+### The other shell
+
+**No `Bash` rule reaches the PowerShell tool**, so what a lone one costs
+turns on whether that tool is on. Three terms:
+
+- **The switch** is `CLAUDE_CODE_USE_POWERSHELL_TOOL=1` in the
+  environment, which step 0 prints, or in a settings file's `env`. At `0`
+  the tool stays off, a PowerShell rule or not
+  (observed 2026-12-23, 2.1.357).
+- **A PowerShell rule** is a scoped `PowerShell(...)` under
+  `permissions.allow`, `ask` or `deny`, in any settings file, the user's
+  included. A hook's `if` is spelled the same and turns nothing on
+  (observed 2026-12-23, 2.1.357).
+- **A bare deny** is `Bash` or `Bash(*)`, one rule in two spellings: each
+  removes the Bash tool
+  (permissions docs § "Match all uses of a tool", read 2026-12-23).
+
+| The setup | PowerShell tool | Report |
+| --- | --- | --- |
+| Windows with Git Bash: a scoped `Bash` deny, no switch, no PowerShell rule | off | the deny holds, and costs the tool: propose the twins |
+| the same, once any PowerShell rule is added | on | each `Bash` deny and `ask` still unpaired is bypassed: pair them all in that edit |
+| Windows with Git Bash: a scoped `Bash` deny, with the switch | on | each unpaired deny and `ask` is bypassed today: pair them all |
+| Windows with Git Bash: a `Bash` `ask`, and no `Bash` deny | on by default | the command runs in PowerShell with no prompt from that rule: a rule per shell |
+| Windows with Git Bash: a bare deny, no switch, no PowerShell rule | off, so no shell at all | a fault: scoped denies where particular commands were meant, the switch where PowerShell alone was |
+| the same bare deny, with the switch or a PowerShell rule in its own file | on, and alone | none: a PowerShell-only setup, on purpose |
+| the same bare deny, with either only in another settings file or the environment | on, and alone | the deny no longer removes the shell: say so, and name the file, or the environment, that turned the tool on |
+| Windows without Git Bash: a scoped `Bash` deny, or a `Bash` `ask` | on, and no Bash tool | each unpaired one is bypassed: pair them all |
+| Windows without Git Bash: a bare deny | on, and alone | none where its own file holds the switch or a PowerShell rule, as above; else the deny removes no shell: say so |
+| Linux, macOS or WSL: a scoped `Bash` deny, or a `Bash` `ask`, no switch | off | nothing: a lone one costs nothing |
+| the same, with the switch | on | each unpaired one is bypassed: pair them all |
+| Linux, macOS or WSL: a bare deny, no switch | off, so no shell at all | a fault: scoped denies where particular commands were meant, the switch where PowerShell alone was |
+| the same bare deny, with the switch | on, and alone | none where its own file holds the switch; else the deny no longer removes the shell: say so, and name the file, or the environment, that turned the tool on |
+
+The rows are the tools reference's § "PowerShell tool" and the errors
+page's § "Denying Bash also turns off the PowerShell tool" (both read
+2026-12-23). "On by default" is a claude.ai or Console login's: on Amazon
+Bedrock, Google Cloud's Agent Platform or Microsoft Foundry the tool waits
+for the switch. On Linux, macOS or WSL the switch also needs PowerShell 7 or
+later, `pwsh` on `PATH`
+(tools reference § "Enable the PowerShell tool", read 2026-12-23): say so
+with each row there that has or proposes the switch, and that a bare deny
+leaves no shell on a clone without it. All said here of any platform but
+Windows with Git Bash is read, not measured.
+
+**Pair every rule in one edit, and report it as one action.** A user who
+applies one twin of several leaves the repo worse off than before, by the
+table's second row. So a PowerShell rule proposed for anything else, a
+deploy script's `ask` or an `allow`, joins that action and never takes a
+number of its own. Files count together: a PowerShell rule in one opens the
+denies in another. **So where the edit turns the tool on, the action's own
+line says what it opens**, since a brief may carry the line alone: each
+unpaired `Bash` deny and `ask` step 2 read in the user's settings, which the
+user pairs first, and, where the file is committed, any in a teammate's own
+settings, which the audit cannot read.
+
+**The audit proposes no shell rule for the user's own settings, new or twin**,
+in the config source too, where the edit could reach them: a first PowerShell
+rule there can open the unpaired denies of every repo, so adding one is the
+user's. It reports, with no Recommended action and no `capture-learning` note:
+
+- **An unpaired scoped `Bash` deny, or an unpaired `Bash` `ask`**: name the
+  file step 2 read and the rule, and say by the table whether it holds today,
+  and whether it still does once this edit is applied, even where the table
+  reports nothing.
+- **A bare deny**: say by its own rows of the table which shells it leaves,
+  today and once this edit is applied; any remedy is the user's. It never
+  takes a twin, since a bare `PowerShell` deny beside it leaves no shell.
+- **A new rule every repo needs**: name the need, and the rule for each shell.
+
+**This session's own tool list says whether the tool is on here**:
+`PowerShell` listed or not. Another clone may differ by platform, login or user
+settings, so a repo's finding is worded from the table, for every platform
+the repo is used on, and names what this session has beside it.
+
+**A twin is not always the same text.** A name PowerShell 7 on Windows
+aliases, as `rm` or `cat`, takes the cmdlet: `PowerShell(Remove-Item *)`
+for `Bash(rm *)`, which matches the cmdlet's aliases too
+(permissions docs § "PowerShell", read 2026-12-23). **Its flags do not carry
+over**: `PowerShell(Remove-Item -rf *)` misses `Remove-Item -Recurse -Force x`,
+whose parameters also come in any order and shortened, so the twin of
+`Bash(rm -rf *)` is `PowerShell(Remove-Item *)`, which is wider: say so in the
+action (inferred from the rules' text matching). Any other program keeps
+its text, `PowerShell(git push *)` or `PowerShell(sed -i*)`: `sed`, `perl`,
+`find` and `unlink` have no alias
+(observed 2026-12-23, PowerShell 7.7.1 on Windows, by `Get-Alias`).
+Nor need its case match: a PowerShell rule covers every letter case, so
+`PowerShell(*contents/*PUT*)` is already the twin of `Bash(*contents/*put*)`
+(permissions docs § "PowerShell", read 2026-12-23).
 
 ## Subagents
 

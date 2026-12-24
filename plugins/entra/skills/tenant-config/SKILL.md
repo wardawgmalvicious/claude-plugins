@@ -174,6 +174,9 @@ access policy is one, fifty are fifty. The limits, each from Learn's
   the Entra policies first, and monitor only what has an owner who
   will settle a drift: a monitor nobody reads spends quota every six
   hours.
+- **A workload is not covered whole**: TCM has no type for Intune's
+  Endpoint Privilege Management, which Graph beta exports
+  (`references/setup.md` § "Granting it each workload").
 
 ## 3. Snapshot into git
 
@@ -232,7 +235,7 @@ az rest --method get --url "https://graph.microsoft.com/v1.0/admin/configuration
 | --- | --- | --- |
 | `notStarted`, `running` | still extracting; the time "is roughly proportional to the number of resources" (create snapshots) | wait and ask again, a minute apart |
 | `succeeded` | the file is at `resourceLocation` | download it |
-| `partiallySuccessful` | some resources are missing; returned only with the `Prefer` header above | read `errorDetails`, and never baseline from it unread |
+| `partiallySuccessful` | some resources are missing, or only users or other objects a policy names that the service could not look up; returned only with the `Prefer` header above | read `errorDetails`, and never baseline from it unread, nor commit it in an unattended run, which reports every message instead: where every message opens `Couldn't find`, report each object named and let the user say whether the file is used (`references/graph.md` § "A skipped object") |
 | `failed` | no file | read `errorDetails`: a workload the service principal cannot read is step 1's second item |
 
 **A poll, a download or a job's delete refused `429`, `503` or `504` is
@@ -273,8 +276,9 @@ jq -S . "<folder>/snapshot-raw.json" > "<repo>/tenant-config/snapshots/entra-pol
   conditional access policy lists "the users excluded from the scope of
   the policy"
   ([Entra resources](https://learn.microsoft.com/graph/utcm-entra-resources),
-  read 2026-12-06). It goes in a private repo of the organization's
-  own, and its rows in no issue, message or other repo.
+  read 2026-12-06), each as a UPN, so a renamed user reads as a policy
+  change (observed 2026-12-21, one tenant). It goes in a private repo of
+  the organization's own, and its rows in no issue, message or other repo.
 - **Read the diff before committing it**, and say what changed by
   resource and property: an unexplained change is the finding.
 

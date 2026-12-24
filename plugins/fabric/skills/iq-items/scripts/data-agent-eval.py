@@ -14,6 +14,7 @@
     uv run <dir>/data-agent-eval.py run WORKSPACE_ID AGENT_ID cases.yaml --out results.json
     uv run <dir>/data-agent-eval.py run WORKSPACE_ID AGENT_ID cases.yaml --stage sandbox
     uv run <dir>/data-agent-eval.py run WORKSPACE_ID AGENT_ID cases.yaml --route mcp --only q1,q4
+    uv run <dir>/data-agent-eval.py run WORKSPACE_ID AGENT_ID cases.yaml --only q1 --repeat 10
     uv run <dir>/data-agent-eval.py show results.json --only top-customers
     uv run <dir>/data-agent-eval.py regrade results.json --tolerance 0.01
 
@@ -35,6 +36,7 @@ The cases file is YAML or JSON: a list of questions, each with what a right answ
         EVALUATE
         TOPN ( 5, SUMMARIZECOLUMNS ( Customer[Name], "Value", [Order value YTD] ), [Value], DESC )
       tolerance: 0.005
+      reject: ["includes cancelled orders"]
     - id: forecast
       question: What will order value be next year?
       notes: should decline; with nothing to check, the reply is kept for review
@@ -48,6 +50,15 @@ question and expected_answer columns, loads too, each expected_answer one litera
 reply's text is graded, since that is what a person reads: a figure that sits only in a result
 file counts as missing.
 
+`reject` lists phrases no right answer holds, matched as text is, as whole words ignoring case
+and punctuation: a reply holding one fails even with every value found, which is how a right
+figure with its caveat backwards is caught. The match reads no grammar, so "never includes
+cancelled orders" holds the phrase above too.
+
+--repeat N asks each case N times and reports how many were right, `right 8 of 11`: one clean
+pass proves little about an agent that words, and queries, each answer afresh. Every ask is a
+question billed, with two truth queries of its own.
+
 The query runs against the semantic model the agent reads, found in its item definition (--model
 overrides), just before and just after each question. The truth is then the model's at the
 moment of asking, and where the two runs differ the data moved under the question: the case is
@@ -59,10 +70,10 @@ returns a trace: the question as the agent rewrote it, and the DAX it ran. `mcp`
 published agent's MCP endpoint, the consumer surface, which returns the reply and any result
 file but no trace.
 
-Verdicts: pass, every value found; fail, one or more missing; review, nothing to check; error,
-the question or a query failed. A failing case prints its trace. Results are written after each
-question, so a run that dies keeps what it had. Exits 1 if any case failed or errored, 2 on bad
-arguments, else 0.
+Verdicts: pass, every value found; fail, one or more missing, or a rejected phrase found;
+review, nothing to check; error, the question or a query failed. A failing case prints its
+trace. Results are written after each question, so a run that dies keeps what it had. Exits 1
+if any case failed or errored, or the run could not sign in to start, 2 on bad arguments, else 0.
 """
 
 from __future__ import annotations
@@ -89,6 +100,14 @@ FABRIC_SCOPE = "https://api.fabric.microsoft.com/.default"
 POWERBI_SCOPE = "https://analysis.windows.net/powerbi/api/.default"
 SDK = "fabric-data-agent-sdk"
 ASK_TIMEOUT_SECONDS = 900
+OPERATION_WAIT_SECONDS = 600
+# A getDefinition that finishes does so in seconds, while a stuck one was still Running at 71 s
+# (observed 2026-12-21), so a read is given up on early and asked again. The last ask gets
+# OPERATION_WAIT_SECONDS, so a read that is only slow still finishes.
+DEFINITION_WAIT_SECONDS = 30
+DEFINITION_POLL_SECONDS = 3
+DEFINITION_RETRIES = 4
+TOKEN_SPARE_SECONDS = 300
 KEEP_OUTPUT_CHARS = 1500
 DAX_LINES_SHOWN = 25
 VERDICTS = ("pass", "fail", "review", "error")
@@ -101,9 +120,9 @@ ISO_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.
                       r"(?:Z|[+-]\d{2}:?\d{2})?$")
 PLAIN_NUMBER = re.compile(r"^[-−]?[$€£]?\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s?%?$")
 FIGURE = re.compile(
-    r"(?<![\w.,])(?P<sign>[-−])?(?P<open>\()?[$€£]?\s?"
+    r"(?<![\w.,])(?P<sign>[-−])?\(?[$€£]?\s?"
     r"(?P<whole>\d{1,3}(?:,\d{3})+|\d+)(?:\.(?P<fraction>\d+))?"
-    r"(?:\s?(?P<scale>%|percent\b|thousand\b|million\b|billion\b|[KkMmBb]\b))?(?P<close>\))?"
+    r"(?:\s?(?P<scale>%|percent\b|thousand\b|million\b|billion\b|[KkMmBb]\b))?\)?"
 )
 SCALES = {"k": 1e3, "thousand": 1e3, "m": 1e6, "million": 1e6, "b": 1e9, "billion": 1e9}
 
@@ -112,10 +131,23 @@ class ApiError(RuntimeError):
     """A REST call that failed: the request, its status, and the start of the reply."""
 
 
+class NoToken(ApiError):
+    """The Azure CLI gave no token, so nothing was sent."""
+
+
+class StuckOperation(ApiError):
+    """A long-running operation still going when its wait ran out."""
+
+
 def fail_usage(message: str) -> NoReturn:
     """Print a usage error and exit 2."""
     print(f"data-agent-eval: {message}", file=sys.stderr)
     sys.exit(2)
+
+
+def note(message: str) -> None:
+    """Print progress to stderr, which keeps stdout for the report."""
+    print(message, file=sys.stderr, flush=True)
 
 
 def utc_now() -> dt.datetime:
@@ -126,23 +158,64 @@ def utc_now() -> dt.datetime:
 # --- REST ----------------------------------------------------------------------------------------
 
 
-class Api:
-    """REST calls to Fabric and Power BI, signed in as the Azure CLI's account."""
+class HeldCredential:
+    """The Azure CLI's credential, holding one token per scope until it nears expiry.
+
+    AzureCliCredential keeps no token and starts `az` for each one asked of it, 2.7 to 6.5 s a
+    time (observed 2026-12-21), and the SDK asks for one on every request. So this stands in for
+    it in the script's own calls and in the SDK's.
+    """
 
     def __init__(self) -> None:
         from azure.identity import AzureCliCredential
 
         self.credential = AzureCliCredential(process_timeout=60)
+        self.held: dict[tuple[str, ...], Any] = {}
+
+    def get_token(self, *scopes: str) -> Any:
+        """Return an access token for the scopes, the one held while it has time left.
+
+        Raises:
+            NoToken: If the Azure CLI gives none.
+        """
+        from azure.core.exceptions import ClientAuthenticationError
+
+        token = self.held.get(scopes)
+        if token is None or token.expires_on - time.time() < TOKEN_SPARE_SECONDS:
+            try:
+                token = self.credential.get_token(*scopes)
+            except ClientAuthenticationError as exc:
+                raise NoToken(f"no token from the Azure CLI for {scopes[0]}: {exc}") from exc
+            self.held[scopes] = token
+        return token
+
+
+class Api:
+    """REST calls to Fabric and Power BI, signed in as the Azure CLI's account."""
+
+    def __init__(self) -> None:
+        self.credential = HeldCredential()
 
     def token(self, scope: str) -> str:
         """Return a bearer token for scope."""
         return self.credential.get_token(scope).token
 
-    def call(self, method: str, url: str, scope: str, body: dict | None = None) -> Any:
+    def call(self, method: str, url: str, scope: str, body: dict | None = None,
+             wait: int = OPERATION_WAIT_SECONDS, poll: int | None = None) -> Any:
         """Send one request, wait out a long-running operation, and return the JSON reply.
 
+        Args:
+            method: The HTTP method.
+            url: The request's URL.
+            scope: The token audience the URL takes.
+            body: The JSON body, if any.
+            wait: Seconds to give a long-running operation.
+            poll: Seconds between its polls; default: what the server's Retry-After asks.
+
         Raises:
-            ApiError: On a transport failure, a 4xx or 5xx reply, or an operation that fails.
+            StuckOperation: If the operation is still going after wait seconds.
+            ApiError: On no token, a transport failure, a 4xx or 5xx reply, or an operation
+                that fails.
         """
         import requests
 
@@ -150,7 +223,7 @@ class Api:
         try:
             reply = requests.request(method, url, headers=headers, json=body, timeout=300)
             if reply.status_code == 202 and reply.headers.get("Location"):
-                reply = self._finish(reply, headers)
+                reply = self._finish(reply, headers, wait, poll)
                 if reply is None:
                     return {}
         except requests.RequestException as exc:
@@ -160,17 +233,17 @@ class Api:
         return reply.json() if reply.content else {}
 
     @staticmethod
-    def _finish(reply: Any, headers: dict) -> Any:
+    def _finish(reply: Any, headers: dict, wait: int, poll: int | None) -> Any:
         """Poll a 202's operation to its end; return its result, or None if it has none."""
         import requests
 
         location = reply.headers["Location"]
-        deadline = time.monotonic() + 600
+        deadline = time.monotonic() + wait
         status = "Running"
         while status in ("NotStarted", "Running"):
             if time.monotonic() > deadline:
-                raise ApiError(f"operation still {status} after ten minutes: {location}")
-            time.sleep(int(reply.headers.get("Retry-After") or 2))
+                raise StuckOperation(f"operation still {status} after {wait} s: {location}")
+            time.sleep(poll or int(reply.headers.get("Retry-After") or 2))
             reply = requests.get(location, headers=headers, timeout=120)
             try:
                 status = (reply.json() if reply.content else {}).get("status")
@@ -183,9 +256,28 @@ class Api:
 
 
 def read_definition(api: Api, workspace_id: str, agent_id: str) -> dict[str, Any]:
-    """Return the agent's item definition as {part path: decoded JSON}."""
+    """Return the agent's item definition as {part path: decoded JSON}.
+
+    Of several reads of one agent sent together, one can stay Running while the rest finish, so
+    a stuck read is dropped and asked again. That is safe because getDefinition only reads:
+    never do it for a create or an update.
+
+    Raises:
+        ApiError: If the read fails, or every ask of it sticks.
+    """
     url = f"{FABRIC_API}/workspaces/{workspace_id}/items/{agent_id}/getDefinition"
-    definition = api.call("POST", url, FABRIC_SCOPE)
+    note("reading the agent's definition, to find its semantic model")
+    for left in range(DEFINITION_RETRIES, -1, -1):
+        try:
+            wait = DEFINITION_WAIT_SECONDS if left else OPERATION_WAIT_SECONDS
+            definition = api.call("POST", url, FABRIC_SCOPE, wait=wait,
+                                  poll=DEFINITION_POLL_SECONDS)
+            break
+        except StuckOperation:
+            if not left:
+                raise
+            following = DEFINITION_WAIT_SECONDS if left > 1 else OPERATION_WAIT_SECONDS
+            note(f"no definition after {wait} s: asking again, for up to {following} s")
     parts = {}
     for part in (definition.get("definition") or {}).get("parts") or []:
         try:
@@ -364,8 +456,20 @@ def json_safe(value: Any) -> Any:
     return value.isoformat() if isinstance(value, (dt.date, dt.datetime)) else value
 
 
+def load_reject(raw: Any, where: str) -> list[str]:
+    """Return a case's `reject` phrases, refusing one that could never match a reply."""
+    phrases = [] if raw is None else raw if isinstance(raw, list) else [raw]
+    for phrase in phrases:
+        # YAML reads an unquoted `no` as False and `a: b` as a mapping, and a phrase of
+        # punctuation alone normalises to nothing: each would pass every reply, unseen.
+        if not isinstance(phrase, str) or not normalise(phrase):
+            fail_usage(f"{where} has a reject entry that is not text with a word in it: "
+                       f"{phrase!r}; quote it")
+    return phrases
+
+
 def load_cases(path: Path, only: set[str]) -> list[dict]:
-    """Read the cases file into a list of {id, question, dax, expect, tolerance, notes}.
+    """Read the cases file into a list of {id, question, dax, expect, reject, tolerance, notes}.
 
     Args:
         path: A YAML, JSON or CSV cases file.
@@ -382,7 +486,8 @@ def load_cases(path: Path, only: set[str]) -> list[dict]:
         raw: Any = [
             {"id": row.get("id"), "question": row.get("question"), "dax": row.get("dax"),
              "expect": [row["expected_answer"]] if (row.get("expected_answer") or "").strip()
-             else []}
+             else [],
+             "reject": [row["reject"]] if (row.get("reject") or "").strip() else None}
             for row in csv.DictReader(io.StringIO(text))
         ]
     else:
@@ -413,6 +518,7 @@ def load_cases(path: Path, only: set[str]) -> list[dict]:
             "dax": str(item["dax"]).strip() if str(item.get("dax") or "").strip() else None,
             "expect": [json_safe(value) for value in (expect if isinstance(expect, list)
                                                        else [expect])],
+            "reject": load_reject(item.get("reject"), f"{path}: case {case_id}"),
             "tolerance": tolerance,
             "notes": str(item.get("notes") or "").strip(),
         })
@@ -427,7 +533,11 @@ def load_cases(path: Path, only: set[str]) -> list[dict]:
 
 @dataclass(frozen=True)
 class Figure:
-    """A number as a reply writes it: its value, how precisely it is written, and how."""
+    """A number as a reply writes it: its value, how precisely it is written, and how.
+
+    `signed` is a minus sign's alone. Brackets do not set it, since `(1,234)` is a loss in an
+    accounting column and an aside after a name, and nothing in the figure says which.
+    """
 
     text: str
     value: float
@@ -452,7 +562,7 @@ def figures(reply: str) -> list[Figure]:
             precision = coarse if zeros and coarse <= 0.005 * value else 0.5
         scale = (match.group("scale") or "").lower()
         factor = SCALES.get(scale, 1.0)
-        negative = bool(match.group("sign")) or bool(match.group("open") and match.group("close"))
+        negative = bool(match.group("sign"))
         found.append(Figure(match.group(0).strip(), (-value if negative else value) * factor,
                             precision * factor, scale in ("%", "percent"), negative))
     return found
@@ -474,7 +584,7 @@ def number_found(expected: float, found: list[Figure], tolerance: float) -> bool
     for figure in found:
         # 12.5% states 0.125 as well as 12.5.
         for target in ([expected, expected * 100] if figure.percent else [expected]):
-            # An unsigned figure is a magnitude: "fell by 1,234" states -1,234.
+            # An unsigned figure is a magnitude: "fell by 1,234" states -1,234, as does (1,234).
             target = target if figure.signed else abs(target)
             slack = figure.precision + tolerance * abs(target) + 1e-9 * max(1.0, abs(target))
             if abs(target - figure.value) <= slack:
@@ -524,11 +634,13 @@ def item_found(item: dict, found: list[Figure], words: str, tolerance: float) ->
 
 
 def grade(record: dict, tolerance: float | None = None) -> None:
-    """Set the record's expected, missing, found, moved and verdict from its reply and truth."""
+    """Set the record's expected, missing, found, rejected, moved and verdict from its reply."""
     tolerance = record.get("tolerance", 0.0) if tolerance is None else tolerance
     reply = record.get("reply") or ""
     found, words = figures(reply), normalise(reply)
     record["figures"] = [figure.text for figure in found][:60]
+    record["rejected"] = [phrase for phrase in record.get("reject") or []
+                          if text_found(phrase, words)]
     truths = [record[key] for key in ("truth_before", "truth_after") if key in record]
     record["moved"] = len(truths) == 2 and truths[0] != truths[1]
     literal = [expectation("expect", value) for value in record.get("expect") or []]
@@ -543,6 +655,8 @@ def grade(record: dict, tolerance: float | None = None) -> None:
     record.update(expected=expected, missing=missing, found=len(expected) - len(missing))
     if record.get("ask_error") or record.get("truth_error"):
         record["verdict"] = "error"
+    elif record["rejected"]:
+        record["verdict"] = "fail"
     elif not expected:
         record["verdict"] = "review"
     else:
@@ -562,6 +676,8 @@ def shown(item: dict) -> str:
 def print_case(record: dict, full: bool) -> None:
     """Print one case: its verdict line, then what a reader needs to judge it."""
     head = f"[{record['verdict']}] {record['id']}  {record.get('question') or ''}".rstrip()
+    if record.get("ask"):
+        head += f"  (ask {record['ask']})"
     if record.get("seconds") is not None:
         head += f"  ({record['seconds']} s)"
     if record.get("moved"):
@@ -579,6 +695,8 @@ def print_case(record: dict, full: bool) -> None:
         print(f"    found {record['found']} of {len(record['expected'])}")
     for item in record.get("missing") or []:
         print(f"    missing: {shown(item)}")
+    for phrase in record.get("rejected") or []:
+        print(f"    rejected: the reply says {phrase!r}")
     if not full and record["verdict"] == "pass":
         return
     trace = record.get("trace") or {}
@@ -598,9 +716,9 @@ def print_case(record: dict, full: bool) -> None:
         print(f"    tool: {note}")
     for file in record.get("files") or []:
         print(f"    file: {file['uri']} ({file['lines']} lines)")
-    if record["verdict"] == "fail" and record.get("figures"):
+    if record["verdict"] == "fail" and record.get("missing") and record.get("figures"):
         print(f"    figures in the reply: {', '.join(record['figures'][:25])}")
-    if full or record["verdict"] in ("review", "error"):
+    if full or record["verdict"] in ("review", "error") or record.get("rejected"):
         print("    reply:")
         for line in (record.get("reply") or "(none)").splitlines():
             print(f"        {line}")
@@ -611,6 +729,24 @@ def tally(records: list[dict]) -> str:
     counts = {verdict: sum(record["verdict"] == verdict for record in records)
               for verdict in VERDICTS}
     return ", ".join(f"{verdict} {counts[verdict]}" for verdict in VERDICTS)
+
+
+def print_repeats(records: list[dict]) -> None:
+    """Print how many of its asks each case asked more than once got right."""
+    asks: dict[str, list[str]] = {}
+    for record in records:
+        asks.setdefault(record["id"], []).append(record["verdict"])
+    lines = []
+    for case_id, verdicts in asks.items():
+        if len(verdicts) > 1 and set(verdicts) == {"review"}:
+            lines.append(f"nothing to check, {len(verdicts)} asks to review: {case_id}")
+        elif len(verdicts) > 1:
+            others = ", ".join(f"{verdict} {verdicts.count(verdict)}" for verdict in VERDICTS[1:]
+                               if verdict in verdicts)
+            lines.append(f"right {verdicts.count('pass')} of {len(verdicts)}: {case_id}"
+                         + (f"  ({others})" if others else ""))
+    if lines:
+        print("\n" + "\n".join(lines))
 
 
 def print_run(meta: dict) -> None:
@@ -666,6 +802,8 @@ def resolve_model(api: Api, args: argparse.Namespace, needed: bool) -> dict | No
     try:
         models = stage_models(read_definition(api, args.workspace_id, args.agent_id),
                               args.stage, args.workspace_id)
+    except NoToken:
+        raise  # --model would not help
     except ApiError as exc:
         fail_usage(f"cannot read the agent's definition to find its model ({exc}); "
                    f"pass --model MODEL_ID")
@@ -678,7 +816,8 @@ def resolve_model(api: Api, args: argparse.Namespace, needed: bool) -> dict | No
 
 def evaluate_case(case: dict, asker: Any, api: Api, model: dict | None, keep_raw: bool) -> dict:
     """Ask one case's question between two runs of its truth query, and keep everything."""
-    record = {key: case[key] for key in ("id", "question", "notes", "tolerance", "expect", "dax")}
+    record = {key: case[key] for key in ("id", "question", "notes", "tolerance", "expect",
+                                         "reject", "dax")}
     if case["dax"]:
         if model is None:
             # run() resolves a model whenever any case carries dax; should that ever fail,
@@ -705,10 +844,12 @@ def evaluate_case(case: dict, asker: Any, api: Api, model: dict | None, keep_raw
 
 
 def run(args: argparse.Namespace) -> int:
-    """Ask every case, grade it, and write the results after each one."""
+    """Ask every case, --repeat times each, grade it, and write the results after each ask."""
     if args.route == "mcp" and args.stage == "sandbox":
         fail_usage("the MCP endpoint serves only the published agent: use --route responses "
                    "for the draft")
+    if args.repeat < 1:
+        fail_usage("--repeat must be at least 1")
     cases = load_cases(args.cases, parse_only(args.only))
     api = Api()
     model = resolve_model(api, args, needed=any(case["dax"] for case in cases))
@@ -725,6 +866,7 @@ def run(args: argparse.Namespace) -> int:
     results: dict[str, Any] = {
         "run": {"workspace": args.workspace_id, "agent": args.agent_id, "stage": args.stage,
                 "route": args.route, "sdk": sdk if args.route == "responses" else None,
+                "repeat": args.repeat,
                 "agent_state": agent_state(api, args.workspace_id, args.agent_id, args.stage),
                 "model": model, "cases_file": str(args.cases),
                 "started_utc": started.isoformat(), "finished_utc": None},
@@ -732,13 +874,17 @@ def run(args: argparse.Namespace) -> int:
     }
     print_run(results["run"])
     for case in cases:
-        record = evaluate_case(case, asker, api, model, args.keep_raw)
-        grade(record)
-        results["cases"].append(record)
-        print_case(record, full=False)
-        save(out, results)
+        for ask in range(1, args.repeat + 1):
+            record = evaluate_case(case, asker, api, model, args.keep_raw)
+            if args.repeat > 1:
+                record["ask"] = ask
+            grade(record)
+            results["cases"].append(record)
+            print_case(record, full=False)
+            save(out, results)
     results["run"]["finished_utc"] = utc_now().isoformat()
     save(out, results)
+    print_repeats(results["cases"])
     print(f"\n{tally(results['cases'])}; results in {out}")
     return 1 if any(record["verdict"] in ("fail", "error") for record in results["cases"]) else 0
 
@@ -753,6 +899,7 @@ def show(args: argparse.Namespace) -> int:
             print_case(record, full=True)
             print()
     print(tally(results["cases"]))
+    print_repeats(results["cases"])
     return 0
 
 
@@ -762,6 +909,7 @@ def regrade(args: argparse.Namespace) -> int:
     for record in results["cases"]:
         grade(record, args.tolerance)
         print_case(record, full=False)
+    print_repeats(results["cases"])
     print(f"\n{tally(results['cases'])}")
     if args.write:
         save(args.results, results)
@@ -771,7 +919,8 @@ def regrade(args: argparse.Namespace) -> int:
 def main() -> int:
     """Parse the command line and run one command."""
     if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        # Line by line, so a run sent to a file shows how far it got.
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -786,6 +935,8 @@ def main() -> int:
     run_parser.add_argument("--model", help="the semantic model's ID; default: the agent's own")
     run_parser.add_argument("--model-workspace", help="the model's workspace, if not the agent's")
     run_parser.add_argument("--only", default="", help="comma-separated case ids")
+    run_parser.add_argument("--repeat", type=int, default=1, metavar="N",
+                            help="ask each case N times and report how many were right")
     run_parser.add_argument("--out", type=Path,
                             help="results file; default: <cases>-<UTC time>.json beside it")
     run_parser.add_argument("--keep-raw", action="store_true",
@@ -807,7 +958,11 @@ def main() -> int:
     regrade_parser.set_defaults(handler=regrade)
 
     args = parser.parse_args()
-    return args.handler(args)
+    try:
+        return args.handler(args)
+    except ApiError as exc:
+        print(f"data-agent-eval: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

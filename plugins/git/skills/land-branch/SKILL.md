@@ -4,7 +4,7 @@ model: inherit
 effort: xhigh
 disable-model-invocation: false
 description: "Takes a committed branch from local to merged — pushes it, confirms which GitHub account gh actually acts as in this repo, opens the PR through gh once that login matches the repo's owner, then integrates it into the default branch, reports CI, and deletes the merged branch locally and on origin. Guards two silent failures: gh can act as an account other than the owner, so a PR lands under the wrong identity with no error, and integration preserves every SHA — a local --ff-only merge by default, a no-checkout refspec push where another session holds the tree, or a server-side merge commit where main requires a pull request — because a squash would collapse the logical split commit-changes just made. Stops for confirmation before the write to main. To make the commits first use commit-changes; to review before landing, review-code, or the bundled /code-review where review-code is absent."
-when_to_use: "Use when asked to land, ship or publish a branch, open a pull request, merge to main, or get a branch in — the step after commit-changes. Use it even when the request already names the mechanism — 'squash these and merge', 'just merge it into main', 'force push it' — a named mechanism is the case these guards exist for, not a reason to skip them."
+when_to_use: "Use when asked to land, ship or publish a branch, open a pull request, merge to main, or get a branch in — the step after commit-changes — or to hand a branch to the lead, the session landing for the others: 'hand it to the lead', 'mark it ready for the lead'. Use it even when the request already names the mechanism — 'squash these and merge', 'just merge it into main', 'force push it' — a named mechanism is the case these guards exist for, not a reason to skip them."
 ---
 
 # Landing a branch
@@ -53,10 +53,9 @@ Nothing to land means there is nothing to do — say so rather than
 opening an empty PR.
 
 **Where the repo's instructions land this branch without a push, follow
-them instead**, unless a push or a PR was asked for: step 3 publishes
-every unpushed commit beneath the branch. A bare run of this skill there
-asks for neither: ask which was meant, the repo's own landing first (a
-brief's worktree, 2026-10-28).
+them instead**, unless a lead is live (below) or a push or a PR was asked
+for: step 3 publishes every unpushed commit beneath the branch. A bare run
+there asks for neither: ask which was meant, the repo's own landing first.
 
 **Two different paths from the last command mean a linked worktree**:
 steps 6 to 9 change there, and a generated branch name is renamed first.
@@ -69,8 +68,7 @@ HEAD, so the switch is not scoped to you — it moves the branch under
 anyone else working here. **`ListAgents` answers this; the two git
 commands above cannot.** They report worktrees and refs, and print the
 same thing whether one session shares this HEAD or five — measured
-2026-09-22, when both came back clean while `ListAgents` named two live
-sessions in the tree. Read every row, and place none by its name, which
+2026-09-22. Read every row, and place none by its name, which
 names a directory at best, and not which one: the script below places
 each. What the git commands do show is a branch tip equal to your own —
 the tell that someone cut their branch from yours, which is what makes
@@ -95,6 +93,10 @@ step 6 what each passed; a failed read keeps a row in this tree, or live.
 Someone being live is **not** a reason to abandon the landing — step 7
 has a no-checkout route for this case. Disclose it at step 6 and take it.
 
+**A lead is the exception, and comes before the repo's own landing.**
+With a row whose name begins `lead-sessions`, or asked for a hand-off to
+one, read [references/live-lead.md](references/live-lead.md) before step 2.
+
 ## 2. Establish the identity before anything outward
 
 **This gates every outward action, and it is the step most likely to
@@ -109,9 +111,8 @@ git remote -v                   # who owns the repo; beside an upstream remote a
 Then compare that login against the repo owner.
 
 `gh` may be **folder-scoped**, wrapped to act as the account the repo's
-`user.name` names, as on the machine this skill was written for (since
-2026-09-04), and whether it is changes what the probe means. Four
-consequences.
+`user.name` names, as on the machine this skill was written for, and
+whether it is changes what the probe means. Four consequences.
 
 - `gh auth status` reports the keyring's *active* account, not the one
   the wrapper will use. **`gh api user -q .login` is the honest probe**
@@ -135,9 +136,8 @@ consequences.
   read the absence of folder-scoping as safety.
 
 **Every GitHub call goes through a `gh` whose *confirmed* login matches
-the repo owner**, the one route on every repo (2026-09-04: `gh`
-confirmed as a client account, PR opened cleanly). A GitHub MCP server
-a repo declares is no route: a second account to confirm, for nothing
+the repo owner**, the one route on every repo. A GitHub MCP server a
+repo declares is no route: a second account to confirm, for nothing
 `gh` lacks. A cloud session, `CLAUDE_CODE_REMOTE=true`, runs no `gh`
 (observed 2026-11-15): its own GitHub tools open the PR. A `CLAUDE.md`
 can state the rule, not run the comparison.
@@ -152,16 +152,17 @@ description names, Markdown among them, invoke it on that range, its paths
 and an `intent: #<n>` per issue a closing keyword (any casing) names in its
 commits or an open PR's body (docs.github.com, read 2026-11-16):
 `commit-changes` reviews only the default branch, never Markdown. **A
-critical finding stops here**: list them and ask whether to fix them first.
-**Lower ones go to its `references/choosing-fixes.md` before the push**,
-which fixes the set it recommends unasked, then push; each as fixed or left,
-and an `unchecked` count, go in step 6's report. **Without it, run the
-bundled `/code-review`** on the range, its arguments opening
-`high --max-findings default` as in `commit-changes`, which says why:
-push once its findings are in and
-the user rules on fixes, ending the turn for a background run, not for
-findings in it (observed 2026-11-21, 2.1.328). **Unreviewed code is not
-clean**: step 6 names it.
+critical finding stops here**: list them and ask whether to fix them first,
+by its `references/choosing-fixes.md` § 4 where a fix's review raised one.
+**Lower ones go to that file before the push**, which fixes the set it
+recommends unasked; each, fixed or left, and an `unchecked` count go in step
+6's report. **Without it, run the bundled `/code-review`** on the range, with
+`high --max-findings default --include-nits --include-pre-existing` first, as
+`commit-changes` does and says why, with what an old CLI reports, and once
+more without the two include flags where it read nothing: push once its
+findings are in and the user rules on fixes, ending the turn for a background
+run, not for findings in it (observed 2026-11-21, 2.1.328).
+**Unreviewed code is not clean**: step 6 names it.
 
 **A closing keyword in a commit message closes its issue too**, on the
 merge into the default branch: where one names an issue the merge must
@@ -193,7 +194,7 @@ A gained line the branch makes false is the branch's to correct: merge
 ## 5. Open the PR — through the identity step 2 confirmed
 
 `gh pr create -R <owner>/<repo> --title … --body-file …` from the probed
-shell.
+shell; [publish the review to its Artifacts tab](references/pr-artifact.md).
 
 **The body is the deliverable, and it is the only judgement step in
 this skill.** The diff is already visible; do not restate it. What it
@@ -277,35 +278,37 @@ and call it `<sha>`:
 gh pr view <n> -R <owner>/<repo> --json headRefOid,labels -q '.headRefOid, ([.labels[].name | select(startswith("claude-pr-steward-"))] | join(" "))'   # a label on the second line: references/pr-steward.md
 ```
 
-Every route then refuses any other head — the local ones by comparing
-in the same command as the write, the PR merge by
-`--match-head-commit <sha>` — and step 9 keys the deletion on it. A mismatch
-is the answer, not an error to retry; the reference below says why
-heads move and how to find which side did.
+Every route then refuses any other head, the local ones by
+`land-checked.sh` and the PR merge by `--match-head-commit <sha>`, and step
+9 keys the deletion on it. A mismatch is the answer, not an error to retry;
+the reference below says why heads move and how to find which side did.
 
 **Fetch before the pin**: where `origin/<default>` moved past `<seen>`,
 step 4's read runs again from `<seen>`. A correction is a new head:
-push it, and step 6 again.
+push it, [republish](references/pr-artifact.md), and step 6 again.
 
 ```bash
-[[ "$(git branch --show-current)" == "<branch>" && "$(git rev-parse <branch>)" == "<sha>" ]] \
-  && git switch <default> && git merge --ff-only <branch> && git push origin <default>
+bash "${CLAUDE_SKILL_DIR}/scripts/land-checked.sh" switch <branch> <sha> <default> \
+  && git push origin <sha>:refs/heads/<default>
 ```
 
-Re-run `ListAgents` just before (step 1); HEAD off `<branch>` catches a
-mover it cannot see. A peer who appeared after step 6 moves you to the
-table's second row — the same write, without the checkout. These guards
-are Bash: PowerShell's `&&` runs its right side whenever the left side
-*ran*, true or false, so a literal port never refuses — use
-`if (…) { … }` (measured 2026-09-23, pwsh 7.6).
+**The script checks, then `switch` moves HEAD to `main` and fast-forwards
+it to `<sha>`; the push stays in the command**, where hooks read it, and
+names `<sha>`, never a branch, which git resolves again. **Exit 1 with a
+`refused:` line** moved nothing: HEAD is off `<branch>`, by a mover
+`ListAgents` cannot see, `<branch>` is not at `<sha>`, or `main` moved.
+Stop, reconcile deliberately, and never reach for `--force`. **Exit 2**
+moved nothing either: it could not read an argument or a ref. **Exit 3**
+stopped partway, by git's refusal or a peer's switch: report its whole line.
+**A failure after the script's `checked:` line is the push itself refused**,
+with HEAD and local `main` already moved by `switch`, and unpushed: stop and
+report git's line, since a retry answers `refused:`, HEAD being on `main`.
 
-This preserves the exact SHAs, keeps `main` linear, and adds no merge
-commit. GitHub marks the PR merged once its commits are reachable, so
-the merge button is never needed.
+Re-run `ListAgents` just before (step 1). A peer who appeared after step 6
+moves you to the table's second row: the same push, without the checkout.
 
-**`--ff-only` fails loudly rather than inventing a merge commit.** If it
-fails, `main` has moved: stop, reconcile deliberately, and never reach
-for `--force`.
+This keeps every SHA and a linear `main`. GitHub marks the PR merged once
+its commits are reachable, so the merge button is never needed.
 
 Any other state routes elsewhere. Read what `main` requires — from both
 of GitHub's systems, since neither read covers the other — and the
@@ -320,8 +323,8 @@ gh api repos/<owner>/<repo>/branches/<default>/protection --jq '.required_pull_r
 | State | Route |
 | --- | --- |
 | `main` requires no pull request, and you hold the tree | the default above |
-| `main` requires no pull request, and another session holds the tree (step 1) | `git push origin <branch>:<default>`, behind the same `<sha>` check |
-| `main` requires no pull request, and the branch is in a linked worktree (step 1) | that push, or the main checkout's route: [references/linked-worktree.md](references/linked-worktree.md) |
+| `main` requires no pull request, and another session holds the tree (step 1) | the default's command with `push-only` for `switch` |
+| `main` requires no pull request, and the branch is in a linked worktree (step 1) | that, or `on-default` in the main checkout: [references/linked-worktree.md](references/linked-worktree.md) |
 | `main` requires a pull request — **whether or not you could bypass it** | `gh pr merge <n> -R <owner>/<repo> --merge --match-head-commit <sha> --subject … --body …`, with `--admin` only where a rule stays unmet, on the user's yes for that PR, step 6 naming what it skips ([`--admin`](references/integration-routes.md#--admin-a-merge-past-an-unmet-rule)) |
 | `main` also requires linear history | stop — every route inside the gate rewrites SHAs; name which, then wait |
 | The repo's documents name a mechanism — `CONTRIBUTING.md`, agent instructions, read before step 6 | treat it as asked for (the rows below), naming the document |
@@ -330,17 +333,14 @@ gh api repos/<owner>/<repo>/branches/<default>/protection --jq '.required_pull_r
 
 **Route on the requirement, never on a refused push**: an account that
 can bypass is never refused, so its push lands outside every required
-check and reports success. A `pull_request` type from the first read
-is the third row; `true` from the second needs the reference.
+check and reports success. A `pull_request` type from the first read is
+the pull request row; `true` from the second needs the reference.
 
 **Anything but the first row — read
 [references/integration-routes.md](references/integration-routes.md)
-before the step 6 disclosure**, not after it. Step 6 states which route
-step 7 will take, so the mechanics have to be in hand while that
-disclosure is being written.
-
-Whichever line writes `main` — the local merge, the refspec push, or the
-PR merge — is the write step 6 gates, whoever performs it.
+before the step 6 disclosure**, not after it, since step 6 states which
+route step 7 will take. Whichever line writes `main` — the local merge, the
+refspec push, or the PR merge — is the write step 6 gates, whoever runs it.
 
 ## 8. Verify
 
@@ -395,7 +395,7 @@ call, disclosed at step 6 instead of gated here, in a shared repo too
 
 ```bash
 # Local — move off <branch> first if HEAD is on it; alone by a ListAgents run now
-[[ "$(git branch --show-current)" == "<branch>" ]] && git switch <default>
+[[ "$(git branch --show-current)" == "<branch>" ]] && git switch <default>   # Bash alone: a PowerShell port's && runs whatever its left side answered, so if (…) { … } there (measured 2026-09-23, pwsh 7.6)
 git merge-base --is-ancestor <branch> <sha> && git branch -D <branch>   # keyed on <sha>, step 7's pin
 
 # Remote — probe, don't infer. GitHub may have done it already.

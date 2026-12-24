@@ -1,6 +1,6 @@
 ---
 name: measure-session-cost
-model: inherit  # a haiku pin would rewrite a long session at $1/MTok past a 100k prompt, against Opus 5.5's $0.20 read
+model: inherit  # a haiku pin would rewrite a long session at $1/MTok past a 100k prompt, against Opus 5.6's $0.20 read
 effort: high  # runs a bundled script and reads its report; tiers in editing-skills.md
 disable-model-invocation: true  # typed only: the user's call of 2026-11-05
 argument-hint: "[session id | --repo <folder> --last <n>]"

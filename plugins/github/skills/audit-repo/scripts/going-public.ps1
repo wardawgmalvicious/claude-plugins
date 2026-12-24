@@ -32,9 +32,18 @@
       threads   issues and pull requests, closed ones too, with their
                 comments, review comments and reviews, the titles each was
                 renamed from and a body's edit history, through gh.
+      tabs      the artifacts on each pull request's Artifacts tab, the
+                Markdown or HTML documents attached to it: each one's name
+                and body, in every version GitHub retains. GitHub lists
+                them per pull request alone, so this costs a call for each
+                pull request, closed ones too, and one or more for each
+                artifact, against the account's hourly REST limit. Read
+                last, so a spent limit leaves no other source unread. None
+                is skipped to save calls: past a rate limit, each pull
+                request not yet read is counted unread.
       and       discussions, the wiki, cloned into a temp folder, and
                 releases, where the repo has them; the Actions runs and
-                unexpired artifacts, counted; the push rulesets; each
+                their unexpired artifacts, counted; the push rulesets; each
                 linked project's own visibility, which the switch leaves.
 
     THE DENYLIST is ~/.config/identity-denylist.txt, or IDENTITY_DENYLIST,
@@ -51,9 +60,10 @@
     its own name; point IDENTITY_DENYLIST at a copy without it.
 
     WHAT IT DOES NOT READ: an edited comment's earlier versions, which any
-    reader can open; labels, milestones and commit comments; a binary
-    file's content, though its name is read;
-    Actions logs and artifacts, and release assets; GitHub Pages and
+    reader can open; labels, milestones and commit comments; a file
+    attached to a thread or to a pull request's artifact; a binary
+    file's content, though its name is read; Actions logs, the artifacts
+    a workflow run uploads, and release assets; GitHub Pages and
     packages; and a commit no ref lists that GitHub still serves by its
     SHA, such as the head a force push replaced, which a pull request's
     timeline links.
@@ -685,7 +695,7 @@ if ($issueRead.Error) {
     Write-TextFinding -Kind 'issues, title and body' -Read $issues.Count -Threads $threads -Fix $editFix
 }
 $pullRead = Read-ItemList "repos/$Repo/pulls?state=all&per_page=100"
-if ($pullRead.Error) { Warn "pull requests unread: $($pullRead.Error)" } else {
+if ($pullRead.Error) { Warn "pull requests unread, and the artifacts on their Artifacts tabs: $($pullRead.Error)" } else {
     $threads = @($pullRead.Items | Where-Object {
             Test-Term ("$(Get-Key $_ 'title')`n$(Get-Key $_ 'body')`n" +
                 "$(Get-Key (Get-Key $_ 'head') 'ref')`n$(Get-Key (Get-Key $_ 'base') 'ref')") } |
@@ -760,7 +770,7 @@ foreach ($kind in $historyQueries.Keys) {
         Warn "$kind`: $partial thread part(s) hold more than 50 edits, renames or reviews, and the rest went unread"
     }
 }
-Info "not read: an edited comment's earlier versions, which any reader can open under its 'edited' menu, nor labels, milestones and commit comments"
+Info "not read: an edited comment's earlier versions, which any reader can open under its 'edited' menu, nor labels, milestones and commit comments, nor a file attached to a thread or a pull request artifact"
 #endregion
 
 #region Discussions, wiki and releases
@@ -848,12 +858,12 @@ if ($runRead.ExitCode -ne 0) { Warn "workflow runs unread: $($runRead.Failure)" 
     } else { Ok 'no workflow run' }
 }
 $artifactRead = Read-ItemList "repos/$Repo/actions/artifacts?per_page=100"
-if ($artifactRead.Error) { Warn "artifacts unread: $($artifactRead.Error)" } else {
+if ($artifactRead.Error) { Warn "workflow artifacts unread: $($artifactRead.Error)" } else {
     $live = @($artifactRead.Items | ForEach-Object { Get-List $_ 'artifacts' } | Where-Object { -not (Get-Key $_ 'expired') })
     if ($live.Count -gt 0) {
-        Warn "$($live.Count) unexpired artifact(s): each turns downloadable, and none was read here" `
+        Warn "$($live.Count) unexpired workflow artifact(s): each turns downloadable, and none was read here" `
             -Fix "gh api -X DELETE repos/$Repo/actions/artifacts/<id>, for each to keep private"
-    } else { Ok 'no unexpired artifact' }
+    } else { Ok 'no unexpired workflow artifact' }
 }
 #endregion
 
@@ -895,6 +905,88 @@ if ($null -eq $projects) {
 Info ("the switch erases $([int](Get-Key $repoJson 'stargazers_count')) star(s) and " +
     "$([int](Get-Key $repoJson 'subscribers_count')) watcher(s), and detaches " +
     "$([int](Get-Key $repoJson 'forks_count')) private fork(s) as repos of their own")
+#endregion
+
+#region Pull request artifacts
+# Last of all the reads: no list covers a whole repo, so this is a call per
+# pull request, and one or more per artifact for its earlier versions, and
+# a rate limit it spends then costs no other read.
+Step 'Pull request artifacts'
+# Every retained version of one pull request artifact, newest first. This
+# endpoint sends no Link header, only has_next_page in its body
+# (2026-12-22), so gh's --paginate would stop at the first page.
+function Read-ArtifactVersion {
+    param([Parameter(Mandatory)][string]$Endpoint)
+    $versions = [System.Collections.Generic.List[object]]::new()
+    $failure = $null
+    $page = 0
+    do {
+        $page++
+        $read = Invoke-GhApi -Endpoint "${Endpoint}?per_page=100&page=$page"
+        if ($read.ExitCode -ne 0) { $failure = $read.Failure; break }
+        $answer = $read.Text | ConvertFrom-Json -AsHashtable
+        $found = @(Get-List $answer 'versions')
+        foreach ($version in $found) { $versions.Add($version) }
+        $more = [bool](Get-Key $answer 'has_next_page')
+        # A page that promises more and holds none would loop for ever.
+        if ($more -and $found.Count -eq 0) { $failure = "page $page of an artifact's versions came back empty"; break }
+    } while ($more)
+    [pscustomobject]@{ Items = $versions.ToArray(); Error = $failure }
+}
+if ($pullRead.Error) { Info 'unread with the pull requests, as warned above' } else {
+    # The documents on each Artifacts tab, not the files a workflow run
+    # uploads, which the Actions region counts. commit_oid=all, since the
+    # default leaves out an artifact pinned to a commit that is not the head.
+    if ($pullRead.Items.Count -gt 0) {
+        Info "reading the Artifacts tab of $($pullRead.Items.Count) pull request(s), at least one call each"
+    }
+    $tabCount = 0
+    $tabHits = [System.Collections.Generic.List[string]]::new()
+    $tabUnread = [System.Collections.Generic.List[string]]::new()
+    $tabError = ''
+    # Past a rate limit every call is refused, so nothing more is asked: a
+    # listed artifact's current text is still matched, and the rest is
+    # counted unread.
+    $limited = $false
+    $limitPattern = 'rate limit|HTTP 429'
+    foreach ($pull in $pullRead.Items) {
+        $pullNumber = Get-Key $pull 'number'
+        if ($limited) { $tabUnread.Add("#$pullNumber"); continue }
+        $tabPath = "repos/$Repo/pulls/$pullNumber/artifacts"
+        $tabRead = Read-ItemList "${tabPath}?commit_oid=all&per_page=100"
+        $failure = $tabRead.Error
+        $limited = $failure -match $limitPattern
+        $held = $false
+        foreach ($document in $tabRead.Items) {
+            $tabCount++
+            if (Test-Term "$(Get-Key $document 'name')`n$(Get-Key $document 'body')") { $held = $true }
+            if ($limited) { continue }
+            $versionRead = Read-ArtifactVersion "$tabPath/$(Get-Key $document 'number')"
+            if ($versionRead.Error) {
+                $failure = $versionRead.Error
+                $limited = $failure -match $limitPattern
+            }
+            foreach ($version in $versionRead.Items) {
+                if (Test-Term "$(Get-Key $version 'name')`n$(Get-Key $version 'body')") { $held = $true }
+            }
+        }
+        if ($held) { $tabHits.Add("#$pullNumber") }
+        if ($failure) {
+            $tabUnread.Add("#$pullNumber")
+            if (-not $tabError -or $limited) { $tabError = $failure }
+        }
+    }
+    # No all-clear over a list or a version that went unread.
+    if ($tabHits.Count -gt 0 -or $tabUnread.Count -eq 0) {
+        Write-TextFinding -Kind 'pull request artifacts, every version' -Read $tabCount -Threads $tabHits `
+            -Fix ("delete each artifact, as an update keeps its earlier versions: gh api --paginate 'repos/$Repo/pulls/<n>/artifacts?commit_oid=all' " +
+                "-q '.[] | [.number, .name] | @tsv' lists a pull request's, then " +
+                "gh api -X DELETE repos/$Repo/pulls/<n>/artifacts/<artifact number>")
+    }
+    if ($tabUnread.Count -gt 0) {
+        Warn "pull request artifacts: a list or an earlier version unread on $($tabUnread.Count) pull request(s): $(Format-IdList $tabUnread): $tabError"
+    }
+}
 #endregion
 
 Step "Summary: $script:Hits HIT, $script:Warnings WARN"

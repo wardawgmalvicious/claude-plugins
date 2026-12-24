@@ -65,7 +65,10 @@ running lead session only where one is found; without one, it lands
 the branch itself. It pushes only the branch, and only where the
 repository's landing names a pull request; there the pull request's
 merge closes the issue: a reviewer's, or `work-issue`'s own on your yes
-where `main` requires no approving review. On a fast-forward landing it
+where `main` requires no approving review, or requires one that your
+account can bypass by the repository's ruleset, a merge it makes with
+`gh pr merge --admin` once every required check has passed, its question
+naming the flag and the review it skips. On a fast-forward landing it
 never pushes: the push that carries `Closes #<n>` to the default branch
 is yours, and closes the issue.
 
@@ -149,13 +152,15 @@ offers. It refuses a start that names neither a `source_branch` nor
 `use_worktree` `false`, since the app then picks the worktree's base,
 and a worktree start whose brief says nothing of how its branch lands:
 no `landReady`, the mark `work-issue`'s hand-back block sets, and no
-`no hand-back`. Each refusal names
+`no hand-back`, the words for a child that lands its own work or only
+reads. Each refusal names
 `work-issue`'s `references/hand-back.md` in the plugin's folder, for
 Claude to Read and start again with its block in the prompt. A start
-with `use_worktree` `false` passes in silence. It needs only `bash`,
-starting nothing else, and fails open: on empty input the start goes
-ahead under a `hook error` notice. Whether Claude Code runs a hook on
-that tool is not yet seen in a desktop session. As with the session
+with `use_worktree` `false` passes in silence, and so does one whose
+place the call cannot name: an offer's card, the start of a card the user
+took, by its `proposal_id`, a fork and a cloud session. It needs only
+`bash`, starting nothing else, and fails open: on empty input the start
+goes ahead under a `hook error` notice. As with the session
 hooks, a copy under your config folder's `hooks/` leaves the work to
 that one.
 

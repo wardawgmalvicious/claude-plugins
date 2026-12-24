@@ -43,13 +43,29 @@ request Claude opened in the session merges. In any other case with
 uncommitted changes the worktree stays on disk with them, and for a
 local session Desktop removes both about 30 days after the session is
 archived or last opened, whichever is later. The release notes
-(claude.com/docs/cowork/changelog.md, read 2026-12-09) record fixes for
+(claude.com/docs/cowork/changelog.md, read 2026-12-22) record fixes for
 some cases of a worktree's work being lost on archive, delete or cleanup,
 in v18.19841.1 (2026-12-01), v18.35363.2 (2026-12-04) and
 v18.57950.1 (2026-12-08), the last for a separate repository inside the
 worktree deleted on archive or delete, and for new files deleted by the
-automatic cleanup of unused worktrees. Neither the page nor those three
-entries say whether archiving detaches a worktree it keeps.
+automatic cleanup of unused worktrees. v19.9903.0 (2026-12-10) records
+a fix for Auto-archive deleting files saved in a session's worktree
+after its pull request merged, and for SSH and WSL sessions losing
+ignored files when unarchived right after being archived. It also widens
+the loss: after that merge, archiving by Auto-archive or by Claude
+deletes the worktree's untracked files in more cases, so commit them or
+move them out first. v19.28495.1 (2026-12-15) records a fix for archiving
+or deleting an SSH or WSL session also deleting the files of a disk or
+network folder mounted in its worktree, or unsaved files in another
+worktree inside it. On installs without the Admin Console, it also makes
+deleting an SSH session run the host's `WorktreeRemove` hook on folders
+its `WorktreeCreate` hook made, which can delete uncommitted work.
+v19.39161.1 (2026-12-17) records a fix for a session's worktree being
+removed, or given to a new session, when the session was archived or
+deleted while Claude Code still ran there in a terminal, and one for
+archiving an SSH or WSL session deleting a repository in a Git-ignored
+folder of its worktree. Neither the page nor those six releases' notes
+say whether archiving detaches a worktree it keeps.
 
 ## Before step 3: a generated branch name
 
@@ -85,17 +101,20 @@ default route stops at its switch (git 2.55.0, 2026-09-27, again
 
 **From the worktree, take the write that needs no checkout**: the
 refspec push where `main` requires no pull request, the PR merge where
-it requires one. **Pin the push by its SHA, as two plain commands**: the
-`EnterWorktree` guard refuses the route's `[[ … ]] && git push` as too
-complex to verify that it stays inside the worktree, as it does
-`commit-changes`'s chain (2.1.294, 2026-10-08).
+it requires one. The push is step 7's command on its `push-only` route,
+the script by the path `SKILL.md` names it by:
 
 ```bash
-git rev-parse <branch>                         # must print <sha>; stop if not
-git push origin <sha>:refs/heads/<default>     # pushes exactly <sha>
+bash <land-checked.sh> push-only <branch> <sha> <default> \
+  && git push origin <sha>:refs/heads/<default>   # pushes exactly <sha>
 ```
 
-What was checked is what goes, even if the branch moves after the read;
+Before Claude Code 2.1.345 the `EnterWorktree` guard refused a
+`[[ … ]] && git push` here (observed 2026-10-08, 2.1.294), which ran in a
+worktree on 2.1.347 (observed 2026-12-15). Where an older CLI refuses this
+one, run its two lines as two calls, the push only on the script's exit 0.
+
+What was checked is what goes, even if the branch moves after the check;
 a push to a branch still takes only a fast-forward (git-push § "PUSH
 RULES"), and the pre-push hooks still run. Spell the destination in
 full: git expands a short one only when it "unambiguously refers to a
@@ -126,13 +145,17 @@ with `keep` returns the session there, leaving the worktree and branch
 on disk. Its description scopes it to worktrees `EnterWorktree` made,
 and to when the user asks; it worked on a `claude --worktree` launch too
 (2.1.282, 2026-09-29). Run `ListAgents` first, since that tree may be
-shared. HEAD there is already `main`, so the default route drops its
-switch, and its guard checks for `main`:
+shared. HEAD there is already `main`, so the script's `on-default` route
+checks for that, and fast-forwards with no switch:
 
 ```bash
-[[ "$(git branch --show-current)" == "<default>" && "$(git rev-parse <branch>)" == "<sha>" ]] \
-  && git merge --ff-only <branch> && git push origin <default>
+bash <land-checked.sh> on-default <branch> <sha> <default> \
+  && git push origin <sha>:refs/heads/<default>
 ```
+
+A failure after the script's `checked:` line is the push itself refused,
+with local `main` there already fast-forwarded and unpushed: stop and
+report git's line. On `push-only`, above, nothing here has moved by then.
 
 Without that ask, take the worktree's route above, or hand the user this
 command to run there.
@@ -197,11 +220,14 @@ used by worktree at '<path>'` (2026-09-29).
   `claude.exe` into the worktree and `ExitWorktree` moves it back,
   measured after a `remove`, where a `claude --worktree` session's own
   process worked in its worktree (2.1.327, 2026-11-18). Reads of a
-  `.py` and a `.ps1` file there started no holder, so 2026-11-05's
-  language server, inferred from ancestry and start time, is still a
-  guess. One hold ended within the session, `rmdir` passing 2 h 41 min
-  after the failure, past another worktree's entry and exit and six
-  compactions (observed 2026-11-18, 2.1.325). **Name the holder by its
+  `.py` and a `.ps1` file there started no holder; **the first Edit of a
+  `.py` file did**, `pyright-langserver`, a child of the session's
+  `claude.exe` that `ExitWorktree` leaves working in the worktree
+  (observed 2026-12-22, 2.1.354). **It lives as long as that process, not
+  the session**: the desktop app had started a new one by `--resume` for a
+  later message, and the same session's `rmdir` then passed, 35 min after
+  it was first refused. An earlier hold ended the same way after 2 h 41
+  min (observed 2026-11-18, 2.1.325). **Name the holder by its
   working directory**, from the main checkout, since the scan lists its
   own shell too. Unelevated, `handle` printed
   `No matching handles found.` for the `ping`, which the scan listed

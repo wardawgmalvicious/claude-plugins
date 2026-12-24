@@ -5,7 +5,7 @@
 # ///
 """Audit Microsoft Entra user profiles and reporting lines through Microsoft Graph.
 
-    uv run --no-project <skill>/scripts/org-data.py fetch <folder>
+    uv run --no-project <skill>/scripts/org-data.py fetch <folder> [--sign-ins]
     uv run --no-project <skill>/scripts/org-data.py report <folder> [--names] [--include-guests]
     uv run --no-project <skill>/scripts/org-data.py rename <folder> <attribute> \
         --from <old> [--from <old>...] --to <new>
@@ -26,12 +26,23 @@ identity's is, else the Azure CLI's: `az account get-access-token
 `az rest`, because from PowerShell az.cmd cuts a URL at its first `&`, so the
 call goes out with one query parameter (observed 2026-12-06, az 2.90.0).
 
+fetch --sign-ins first reads /users for id and signInActivity alone, the form
+List users documents: whether it combines with $expand=manager was not checked.
+It goes first so that a tenant refusing it costs one call. It keeps only the
+last successful date, since the other two dates count failed attempts, so a
+password spray reads as a sign-in. Entra ID P1 or P2 and AuditLog.Read.All are
+needed for it, so it is off unless asked for.
+
 report counts, over enabled, licensed members: how many hold each attribute;
 values spelled several ways; accounts with a licence and neither title nor
 department; enabled members with no licence; managers disabled, unlicensed or
 not among the users read; reporting cycles; and how many separate trees the
-manager links make. It prints counts only, unless --names; the spellings go to
-spellings.csv, the people behind each finding to findings.csv, every value of
+manager links make. Where the audited span several user principal name domains it
+prints each domain's shares too, as a company taken in moves the totals with
+nothing changed in the old one. It prints counts and those domains only, unless
+--names; the spellings go to spellings.csv, the people behind each finding to
+findings.csv, with the date each account was created, and its last successful
+sign-in where fetch read it, every value of
 each attribute people share to values.csv, with its count and the values it may
 be the same as, and the sheet to fill to fix-list.csv, which a second run keeps
 unless --new-list.
@@ -98,6 +109,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from datetime import datetime, timezone
 from decimal import Decimal
 from itertools import combinations
@@ -112,8 +124,11 @@ ATTRIBUTES = (
 )
 SELECT = (
     "id", "userPrincipalName", "displayName", "userType", "accountEnabled",
-    "assignedLicenses", "onPremisesSyncEnabled", *ATTRIBUTES,
+    "createdDateTime", "assignedLicenses", "onPremisesSyncEnabled", *ATTRIBUTES,
 )
+# The one date of signInActivity that no failed attempt moves; fetch --sign-ins keeps
+# it on each user under this name.
+LAST_SUCCESS = "lastSuccessfulSignInDateTime"
 VARIANT_ATTRIBUTES = ("department", "companyName", "officeLocation", "employeeType")
 # What values.csv lists and rename rewrites: values many people share, where an
 # employee ID is one person's.
@@ -294,15 +309,15 @@ def write_csv(path: Path, header: tuple[str, ...], rows: list[tuple]) -> None:
         writer.writerows(rows)
 
 
-def fetch(args: argparse.Namespace) -> int:
-    folder = Path(args.folder).resolve()
-    refuse_tracked(folder)
-    token = get_token()
+def read_users(query: dict[str, str], token: str, what: str, keep: Callable[[dict], dict],
+               hint: str = "") -> tuple[list[dict], int]:
+    """What keep takes of every user GET /users returns, and the count of pages they came in.
+
+    Each page is cut down before the next is asked for, as an expanded manager is a whole user.
+    """
     base = graph_base()
     origin = urllib.parse.urlsplit(base)[:2]
-    query = urllib.parse.urlencode(
-        {"$select": ",".join(SELECT), "$expand": "manager", "$top": "999"}, safe="$,")
-    url: str | None = f"{base}/users?{query}"
+    url: str | None = f"{base}/users?{urllib.parse.urlencode(query, safe='$,')}"
     users: list[dict] = []
     pages = 0
     while url:
@@ -312,20 +327,65 @@ def fetch(args: argparse.Namespace) -> int:
         try:
             page = call("GET", url, token) or {}
         except GraphError as exc:
-            fail(1, f"reading users failed on page {pages + 1}, so nothing was written: {exc}")
-        for user in page.get("value", []):
-            manager = user.get("manager") or {}
-            kept = {name: user.get(name) for name in SELECT}
-            kept["managerId"] = manager.get("id")
-            kept["managerType"] = manager.get("@odata.type")
-            users.append(kept)
+            # A refusal alone earns the hint: a bad token (401), a timeout or a 429 says
+            # nothing of a licence. Learn gives no status for the missing licence.
+            refused = 400 <= exc.status < 500 and exc.status not in (401, 408, 429)
+            fail(1, f"reading {what} failed on page {pages + 1}, so nothing was written: "
+                    f"{exc}{hint if refused else ''}")
+        users.extend(keep(user) for user in page.get("value", []))
         pages += 1
         url = page.get("@odata.nextLink")
+    return users, pages
+
+
+def keep_profile(user: dict) -> dict:
+    """What the audit reads of a user, and only the id and type of the manager."""
+    manager = user.get("manager") or {}
+    return {**{name: user.get(name) for name in SELECT},
+            "managerId": manager.get("id"), "managerType": manager.get("@odata.type")}
+
+
+def keep_last_success(user: dict) -> dict:
+    """A user's id and last successful sign-in, None where Graph holds none."""
+    return {"id": user["id"],
+            LAST_SUCCESS: (user.get("signInActivity") or {}).get(LAST_SUCCESS)}
+
+
+def fetch(args: argparse.Namespace) -> int:
+    folder = Path(args.folder).resolve()
+    refuse_tracked(folder)
+    token = get_token()
+    success: dict[str, str | None] = {}
+    sign_in_pages = 0
+    if args.sign_ins:
+        # First, so a tenant that refuses it costs one call, not the whole read below.
+        # 500 is the largest page Graph gives where signInActivity is selected.
+        activity, sign_in_pages = read_users(
+            {"$select": "id,signInActivity", "$top": "500"}, token, "sign-ins",
+            keep_last_success,
+            "; if fetch without --sign-ins works, only the sign-ins were refused: they need "
+            "Entra ID P1 or P2 and AuditLog.Read.All")
+        # Graph leaves signInActivity out for a user who never signed in, so a user this
+        # read returned with no date has none, and one it did not return is left unread.
+        success = {user["id"]: user[LAST_SUCCESS] for user in activity}
+    users, pages = read_users(
+        {"$select": ",".join(SELECT), "$expand": "manager", "$top": "999"}, token, "users",
+        keep_profile)
+    for user in users:
+        if user["id"] in success:
+            user[LAST_SUCCESS] = success[user["id"]]
     folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     payload = json.dumps({"fetched": stamp, "users": users}, indent=1, ensure_ascii=False)
     (folder / "users.json").write_text(payload + "\n", encoding="utf-8", newline="\n")
-    print(f"read {len(users)} users in {pages} page{'s' if pages != 1 else ''}")
+    print(f"read {len(users)} users in {plural(pages, 'page')}")
+    if args.sign_ins:
+        signed_in = sum(1 for user in users if user.get(LAST_SUCCESS))
+        print(f"read sign-ins in {plural(sign_in_pages, 'page')}: {signed_in} of {len(users)} "
+              "users have a successful one on record")
+        if users and not signed_in:
+            print("note: no user at all has one, so check the licence and AuditLog.Read.All "
+                  "before calling any account unused")
     print(f"wrote {folder / 'users.json'}")
     return 0
 
@@ -523,6 +583,23 @@ def label(user: dict) -> str:
     return user.get("userPrincipalName") or user["id"]
 
 
+def upn_domain(user: dict) -> str:
+    """The domain of a user's principal name, case folded."""
+    return (user.get("userPrincipalName") or "").rpartition("@")[2].casefold() or "no domain"
+
+
+def recorded_date(user: dict, name: str) -> str:
+    """A date as Graph gave it, told apart from one it holds none for and one fetch never read."""
+    return (user[name] or "none recorded") if name in user else "not read"
+
+
+def attribute_counts(population: list[dict]) -> dict[str, int]:
+    """How many of the population hold a manager and each attribute."""
+    counts = {"manager": sum(1 for user in population if user.get("managerId"))}
+    counts.update({name: sum(1 for user in population if user.get(name)) for name in ATTRIBUTES})
+    return counts
+
+
 def report(args: argparse.Namespace) -> int:
     folder = Path(args.folder).resolve()
     refuse_tracked(folder)
@@ -539,8 +616,7 @@ def report(args: argparse.Namespace) -> int:
         print("nothing to audit: no enabled, licensed account was read")
         return 0
 
-    filled = {"manager": sum(1 for user in population if user.get("managerId"))}
-    filled.update({name: sum(1 for user in population if user.get(name)) for name in ATTRIBUTES})
+    filled = attribute_counts(population)
     print()
     print(f"{'attribute':<16}{'set':>6}{'of':>6}{'':>3}share")
     for name, count in filled.items():
@@ -548,6 +624,18 @@ def report(args: argparse.Namespace) -> int:
     unused = {name for name in ATTRIBUTES if not filled[name]}
     if unused:
         print(f"set on nobody, so left off the gap check: {', '.join(sorted(unused))}")
+
+    domains: dict[str, list[dict]] = defaultdict(list)
+    for user in population:
+        domains[upn_domain(user)].append(user)
+    if len(domains) > 1:
+        print()
+        print("by user principal name domain:")
+        for domain, held_by in sorted(domains.items(), key=lambda item: (-len(item[1]), item[0])):
+            shares = ", ".join(f"{name} {count} ({round(100 * count / len(held_by))}%)"
+                               for name, count in attribute_counts(held_by).items()
+                               if name not in unused)
+            print(f"  {domain}, {len(held_by)} audited: {shares}")
 
     spelled: dict[str, list[Counter]] = {name: variants(population, name) for name in VARIANT_ATTRIBUTES}
     if any(spelled.values()):
@@ -573,7 +661,8 @@ def report(args: argparse.Namespace) -> int:
     findings: list[tuple[str, dict, str]] = []
     for user in population:
         if not user.get("jobTitle") and not user.get("department"):
-            findings.append(("licensed-no-title-no-department", user, "shared or service account?"))
+            findings.append(("licensed-no-title-no-department", user,
+                             "shared or service account, or a new starter?"))
     for user in members:
         if user.get("accountEnabled") and not licensed(user):
             findings.append(("enabled-no-licence", user, ""))
@@ -612,9 +701,14 @@ def report(args: argparse.Namespace) -> int:
         for finding, user, detail in findings:
             print(f"  {finding}: {user.get('displayName') or ''} <{label(user)}> {detail}".rstrip())
 
-    write_csv(folder / "findings.csv", ("finding", "id", "userPrincipalName", "displayName", "detail"),
+    # The sign-in column is there only where fetch read sign-ins.
+    dates = ("createdDateTime",
+             *((LAST_SUCCESS,) if any(LAST_SUCCESS in user for user in users) else ()))
+    write_csv(folder / "findings.csv",
+              ("finding", "id", "userPrincipalName", "displayName", *dates, "detail"),
               [(finding, user["id"], user.get("userPrincipalName") or "", user.get("displayName") or "",
-                detail) for finding, user, detail in findings])
+                *(recorded_date(user, name) for name in dates), detail)
+               for finding, user, detail in findings])
     spelling_rows = [(name, value, count) for name, groups in spelled.items()
                      for spellings in groups for value, count in spellings.most_common()]
     write_csv(folder / "spellings.csv", ("attribute", "spelling", "users"), spelling_rows)
@@ -1164,6 +1258,9 @@ def main() -> int:
         description="Audit Entra user profiles and reporting lines through Microsoft Graph.")
     commands = parser.add_subparsers(dest="command", required=True)
     fetch_parser = commands.add_parser("fetch", help="read every user into <folder>/users.json")
+    fetch_parser.add_argument("--sign-ins", action="store_true",
+                              help="read each user's last successful sign-in too: needs Entra ID "
+                                   "P1 or P2 and AuditLog.Read.All")
     report_parser = commands.add_parser("report", help="count the gaps and write the fix list")
     report_parser.add_argument("--names", action="store_true", help="print the people behind each finding")
     report_parser.add_argument("--all-rows", action="store_true",

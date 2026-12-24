@@ -65,10 +65,21 @@ as it is on disk. Each exit arrives as a new turn. Read it, with
 
 ```bash
 jq -b -r '"\(.subtype) is_error=\(.is_error) \(.total_cost_usd) denials=\(.permission_denials | length) \(.session_id)"' "<S>/<name>.json"
-jq -b -r '.result' "<S>/<name>.json" | grep -E '^(STATUS|COMMITS|DECIDE|NOTES):'
+jq -b -r '[.result, ([.earlier_results[]?] | reverse[])] | map(strings) | (map(select(test("(^|\n)STATUS:"))) + map(select(test("(^|\n)(COMMITS|OWED|DECIDE|NOTES|DEFER):"))) + .)[0] // empty' "<S>/<name>.json" | grep -E '^(STATUS|COMMITS|DECIDE|NOTES):'
+jq -b -r '[.result, ([.earlier_results[]?] | reverse[])] | map(strings) | .[:(map(test("(^|\n)STATUS:")) | index(true)) // (map(test("(^|\n)(COMMITS|OWED|DECIDE|NOTES|DEFER):")) | index(true)) // length] | reverse[]' "<S>/<name>.json"   # every answer after that report, oldest first, none with a STATUS: line; prints nothing where the report is the last answer; with no report, every answer, .result last
+jq -b -r '.errors[]?, (.startup_failure_reason // empty)' "<S>/<name>.json"   # error variant only; prints nothing on success
 git log --oneline <tip>..HEAD                    # prints nothing: no child commits
 git status --porcelain -uall -- tests/skills/<name>/   # passed: the paths its NOTES line names
 ```
+
+The second line reads the child's newest answer holding a `STATUS:`
+line, else any labelled line, by `lead-sessions`'
+[landing-gate.md](../../lead-sessions/references/landing-gate.md#reading-the-result),
+since `.result` alone is its last turn's text, and the third prints
+every answer newer than the report. Any later turn that undoes the
+report, such as an eval that then failed, is "Anything else" below, never
+a pass. A `DECIDE:` or `NOTES:` line in any other later turn adds to the
+report's, unless it only points back.
 
 - **Passed**: `is_error=false`, no denials, `STATUS: passed`, and the
   reads as their comments say; a batch child also gives `COMMITS: none`
@@ -121,12 +132,22 @@ git status --porcelain -uall -- tests/skills/<name>/   # passed: the paths its N
   denial. A no, a script denied here or exiting non-zero,
   or a resumed child denied again stops it, as below.
 - **Anything else stops it**, a resumed child that dies or is denied
-  again among them: print its `result`, the denials and
+  again among them: print the first line's `subtype` and `is_error`,
+  and what the fourth line printed, the run's `errors`; then its report,
+  by the second line less its `grep`, then every answer the third line
+  printed, naming one that undoes the report as the cause, or with no
+  report the third line's answers alone; then the denials and
   `cd '<worktree>' && claude --resume <session_id>`, `<worktree>` this
   session's directory, absolute, since a resume launched outside the
-  repository never returns to it, and leave its retest owed. A child's commit, or a
-  path it wrote outside `tests/skills/<name>/`, is the user's to keep
-  or drop before the batch's commit.
+  repository never returns to it, and leave its retest owed. A child's
+  commit, or a path it wrote outside `tests/skills/<name>/`, is the
+  user's to keep or drop before the batch's commit.
+- **A report can read `STATUS: passed` on a run that failed**: one that
+  reported, was woken by a background command's notice and then hit
+  `--max-turns` returned `error_max_turns` with no `result`, its report
+  in `earlier_results` and the cap named only by `subtype` and `errors`
+  (observed 2026-12-22, 2.1.355). The same is expected of
+  `error_max_budget_usd`, the cap a child is launched with, unmeasured.
 - **Each other `DECIDE:` line is asked** by `AskUserQuestion`, and each
   `NOTES:` line that is not `none` goes in the report, with the cost.
 - **`total_cost_usd` is the child's own spend, not its arms'**: each arm

@@ -86,6 +86,14 @@ When connecting via `sqlcmd`, ODBC drivers, or any TDS client:
 
 **Gotcha**: `Login failed... database not found` usually means the connection string passed the FQDN as `Initial Catalog` instead of the workspace item display name.
 
+**A failed Entra sign-in in Go `sqlcmd` can pass for a result.** With
+`--authentication-method ActiveDirectoryAzCli` it prints
+`AzureCLICredential: …` on stdout, nothing on stderr and no `Msg`, and
+exits 1 (observed 2026-12-21, sqlcmd 1.10.0). A failed query is the other
+way round: it prints `Msg` and still exits 0, unless `-b` is passed
+(go-sqlcmd's `cmd/sqlcmd/sqlcmd.go`, read 2026-12-23). So pass `-b` and
+judge by the exit code, never by the absence of `Msg`.
+
 **Through a firewall**, a Warehouse or SQL analytics endpoint needs the
 Power BI and SQL service tags, since the FQDN alone is not enough, and a
 protocol-aware firewall must treat port 1433 as MSSQL/TDS, not HTTPS, or the

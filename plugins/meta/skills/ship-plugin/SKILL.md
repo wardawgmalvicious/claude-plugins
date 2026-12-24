@@ -135,11 +135,9 @@ lockfile or a missing package manager stays skipped.
 
 Pick one way out:
 
-1. **Commit a bundle.** A single-file bundle in a plugin folder that
-   holds no `package.json`, so no install runs, with the repo's test
-   script regenerating it so a stale bundle shows as a diff. One session
-   reached `✔ Connected` from a fresh clone this way, with an esbuild
-   CommonJS bundle (observed once, 2.1.308, 2026-10-22).
+1. **Commit a bundle.** A single-file bundle in a plugin folder with no
+   `package.json`, so no install runs; the repo's test script rebuilds it,
+   and one left stale shows as a diff (observed 2026-10-22, 2.1.308).
 2. **Ship JavaScript and an exact npm lockfile**, registry dependencies
    only, and let the install run. An npm lockfile reaches the most users;
    Claude Code runs that lockfile's package manager from the user's
@@ -212,8 +210,7 @@ Then, whatever the way:
 - **Adding a dependency to an installed plugin disables it** at the
   next load, `Dependency "<dep>" is not installed`, until the
   dependency installs (plugins/troubleshooting, read 2026-11-18). A
-  fresh install brought it, `(+ 1 dependency: <dep>)`, on a route not
-  recorded (observed 2026-11-18, 2.1.327). These install it too:
+  fresh install brings it (observed 2026-11-18, 2.1.327), and so do
   `/reload-plugins`, re-running `claude plugin install` on the
   dependent, `claude plugin marketplace add`, and from v2.1.319 an
   auto-update of the dependent's marketplace and `claude plugin update`
@@ -294,21 +291,18 @@ Windows author's own run misses:
   the default (PEP 686).
 - **Chat runs a script as `python3 -I`** (reported: an organization's
   plugin-repo session, 2026-10-27), and `-I` leaves the script's folder
-  off `sys.path`: a script importing its sibling exited 1,
-  `ModuleNotFoundError`, under `-I`, and ran without it (observed
-  2026-11-15, Python 3.13).
+  off `sys.path`, so a sibling import raises `ModuleNotFoundError`
+  (observed 2026-11-15, Python 3.13).
 - **Test it there**: zip the scripts, checks that build their own
   inputs and run each script by `sys.executable -I`, and a prompt asking
   for each tool's version, `locale` and `sys.stdout.encoding`, then
   every check against its stated result; upload it to a chat with code
   execution on. Read each result from the tool call's Response panel,
-  not the reply, which dropped a line of one output before correcting
-  itself (observed 2026-11-15). A probe stops first on a marker of the
-  sandbox, which has `/mnt/user-data` where Git Bash has no `/mnt`, so
-  pasted elsewhere it reports nothing as the sandbox's:
+  not the reply (observed 2026-11-15). A probe stops first on a marker
+  of the sandbox, which has `/mnt/user-data` where Git Bash has no
+  `/mnt`, so pasted elsewhere it reports nothing as the sandbox's:
   `( test -d /mnt/user-data || { echo "not claude.ai's sandbox"; exit 1; }; echo "claude.ai's sandbox" )`.
-  The user's Bash coding rule, where their config holds one, has the
-  measurement; with none, this line is the whole of it.
+  The user's Bash coding rule, if their config has one, measured it.
 
 A Linux container built to the probe's values stands in locally, but a
 pass there is not a pass in chat, which still decides a release. Beyond
@@ -325,7 +319,9 @@ Choose per release line, after step 1's route:
 - **Omit `version`** from both `plugin.json` and the marketplace entry:
   each commit to the SHA's repository, the marketplace's for a relative
   path, is a new computed version, which also names the cache directory
-  (observed 2026-10-22). It still waits for an update or auto-update.
+  (observed 2026-10-22). It still waits for an update or auto-update. A
+  marketplace install stale in the desktop app updates from a terminal
+  (plugins/troubleshooting, read 2026-12-22; `references/releases.md`).
 - **Never set it in both files.** `plugin.json` wins without warning at
   load, and `claude plugin validate` reports `Entry declares version
   "<a>" but <path>/plugin.json says "<b>"`.
@@ -452,8 +448,12 @@ CLAUDE_CONFIG_DIR=<scratch>/config claude plugin details <plugin>@<marketplace>
 - **Run `claude mcp list` from the scratch directory**, outside the repo,
   so a project `.mcp.json` cannot answer for the plugin's server, which
   is listed as `plugin:<plugin>:<server>`.
-- **`claude plugin details`** shows the component inventory and the
-  always-on token cost the plugin adds to every session.
+- **`claude plugin details`** shows the component inventory, the
+  always-on token cost and, from v2.1.349, **Permissions**; an install
+  or enable can print `Review what <plugin> can do`: read what users
+  will. Both need feature-flag fetching (plugins/security,
+  plugins/cli-reference, read 2026-12-22), so neither missing from a new
+  config proves anything (an inference from env-vars, read 2026-12-22).
 
 That recipe ran twice with no sign-in (2.1.308, 2026-10-22). Added from a
 local path, the clone loads in place with no dependency install, which

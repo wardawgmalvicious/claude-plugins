@@ -87,21 +87,54 @@ Non-literal expressions:
 | `tableEx` | Values |
 | `pivotTable` | Rows, Columns, Values |
 | `slicer` / `advancedSlicerVisual` | Values |
-| `pieChart` / `donutChart` | Category, Y |
-| `lineChart` | Category, Y, Y2 (combo) |
-| `areaChart` / `stackedAreaChart` | Category, Y, Series |
-| `barChart` / `clusteredBarChart` / `hundredPercentStackedBarChart` | Category, Y |
-| `columnChart` / `clusteredColumnChart` / `hundredPercentStackedColumnChart` | Category, Y |
-| `lineClusteredColumnComboChart` / `lineStackedColumnComboChart` | Category, Y, Y2 |
-| `ribbonChart` / `waterfallChart` | Category, Y |
-| `scatterChart` | Category, X, Y, Size, Tooltips |
-| `gauge` | Y, TargetValue |
+| `pieChart` / `donutChart` | Category (legend), Y, Series (*Details*), Tooltips |
+| `lineChart` | Category, Y, Series, Y2 (secondary axis), Rows, Tooltips |
+| `areaChart` | Category, Y, Series, Y2 (secondary axis), Rows, Tooltips |
+| `stackedAreaChart` / `hundredPercentStackedAreaChart` | Category, Y, Series, Rows, Tooltips |
+| `barChart` / `clusteredBarChart` / `hundredPercentStackedBarChart` | Category, Y, Series, Rows, Tooltips |
+| `columnChart` / `clusteredColumnChart` / `hundredPercentStackedColumnChart` | Category, Y, Series, Rows, Tooltips |
+| `lineClusteredColumnComboChart` / `lineStackedColumnComboChart` | Category, Y (columns), Y2 (line), Series (column legend), Rows, Tooltips |
+| `ribbonChart` | Category, Y, Series, Rows, Tooltips |
+| `waterfallChart` | Category, Y, Breakdown, Tooltips |
+| `scatterChart` | Category, X, Y, Size, Series, Play, Tooltips |
+| `gauge` | Y, MinValue, MaxValue, TargetValue, Tooltips |
 | `kpi` | Indicator, Goal, TrendLine |
 | `textbox` | none (uses `objects.general.paragraphs`) |
 | `shape` / `actionButton` / `image` | none |
-| `scriptVisual` / `pythonVisual` | Values |
+| `scriptVisual` / `pythonVisual` | Values (retiring May 2027, below) |
 | `PBI_CV_<GUID>` | varies (custom visuals) |
 | `deneb<GUID>` | dataset |
+
+The rows from `pieChart` to `gauge` give the roles in Microsoft's
+visual capabilities catalog, `@microsoft/powerbi-core-visual-schema` 0.1.1
+(published 2026-06-12, read 2026-12-22), which `pbir` bundles and notes may
+lag the product. They were not checked against an exported report. `Series`
+is optional, and is the legend except on `pieChart` and `donutChart`: there
+`Category` is the legend and `Series` splits each slice. `Rows` is small
+multiples.
+
+**The field limits are that catalog's `dataViewMappings` conditions.**
+On every row with `Series`, it takes one field and `Y` takes at most one
+beside it: `lineChart` and `areaChart` count `Y2` in that limit, one field
+in `Y` or in `Y2`, never both, while the combo types' `Y2` has no cap. So for
+several measures in `Y` on those rows, bind no `Series`. `scatterChart` and
+`waterfallChart` take one field in `Y` whatever else is bound. Learn's
+[line chart page](https://learn.microsoft.com/power-bi/visuals/power-bi-line-chart)
+says "Charts with multiple measures in the Y-axis don't support adding a
+field to the Legend" (read 2026-12-22). Any other limit is in the catalog's
+`dataViewMappings` conditions, to be read with its `drilldown` roles, and is
+not listed here. What a report breaking these limits renders is untested.
+
+**R (`scriptVisual`) and Python (`pythonVisual`) visuals retire in May
+2027**, and then stop working in published reports in the Power BI
+service, including reports published before then, so author neither in a
+new report (Learn's
+[R and Python visuals](https://learn.microsoft.com/power-bi/create-reports/script-visuals-overview),
+which lists the replacements, read 2026-12-22). To find them in a PBIR
+report, search each `visual.json` for a `visualType` of `scriptVisual` or
+`pythonVisual`. That search misses R-powered custom visuals, which retire
+too and carry a custom visual's own `visualType`: check each custom visual
+in the report for a dependency on R.
 
 `cardVisual` also has a **Trend axis** well (preview, November 2026, by
 Learn's
@@ -391,7 +424,8 @@ Nov 2026, published 2026-12-01) names them: it was the newest in
 on 2026-12-15, so a setting it lacks is unmapped until a newer schema or
 an export shows it. Names carry the August section's caveat. Status is
 Learn's
-[November 2026 What's new](https://learn.microsoft.com/power-bi/fundamentals/whats-new).
+[November 2026 What's new](https://learn.microsoft.com/power-bi/fundamentals/whats-new),
+bar the **Filter** button's, below.
 The slicer's November changes, the dates' default style and a theme's
 `mode`, are under § August 2026 formatting properties > Slicer and in
 [themes.md](themes.md).
@@ -403,21 +437,27 @@ page lets selection pills wrap by turning off **Selection box** >
 **Layout** > **Single line**. That is `selectionBox.singleLine`, titled
 Single line, a boolean on `listSlicer` alone, new in 2.160.
 
-**Action buttons** (preview) add a **Filter** button to a table or
-matrix, turned on under **General** > **Action buttons**; the button
-counts the visual's active filters, leaving out page, report and slicer
-filters. 2.159 adds `actionButtonSection`, titled Action buttons, to
-`commonCards`, the container objects every visual shares, so it
-presumably goes in `visualContainerObjects`, beside `title`.
+**Action buttons** add a **Filter** button to a visual, turned on under
+**General** > **Action buttons**; the button counts the visual's active
+filters, leaving out page, report and slicer filters. The
+[December 2026 feature summary](https://community.fabric.microsoft.com/t5/Power-BI-Updates-Blog/Power-BI-December-2026-Feature-Summary/ba-p/5452242),
+published 2026-12-15, calls it generally available and puts it on any
+visual, not only tables and matrices. 2.159 adds `actionButtonSection`,
+titled Action buttons, to `commonCards`, the container objects every
+visual shares, so it presumably goes in `visualContainerObjects`, beside
+`title`.
 
 | Format pane | Property | Carried by | Type |
 | --- | --- | --- | --- |
-| Action buttons | `actionButtonSection.show`, presumably | `tableEx`, `pivotTable` | boolean |
-| Position | `actionButtonSection.position` | `tableEx`, `pivotTable` | `'withinTitle'`, `'aboveTitle'` or `'belowTitle'` |
-| Position > Horizontal alignment | `actionButtonSection.alignment`, new in 2.160 | `tableEx`, `pivotTable` | `'left'`, `'center'` or `'right'` |
+| Action buttons | `actionButtonSection.show`, presumably | every visual | boolean |
+| Position | `actionButtonSection.position` | every visual | `'withinTitle'`, `'aboveTitle'` or `'belowTitle'` |
+| Position > Horizontal alignment | `actionButtonSection.alignment`, new in 2.160 | every visual | `'left'`, `'center'` or `'right'` |
 
-The schema puts the object on every visual; Learn allows it on table and
-matrix alone, and gives Horizontal alignment as left or right only.
+The schema puts the object on every visual, as the December summary does.
+Learn's
+[action buttons](https://learn.microsoft.com/power-bi/visuals/power-bi-visualizations-action-buttons)
+page, read 2026-12-22, still allows it on table and matrix alone, a limit
+the summary lifts, and gives Horizontal alignment as left or right only.
 2.160 dropped 2.159's button-text properties, `textHorizontalAlignment`
 and the other `text*` ones with `bold`, `italic`, `underline`,
 `fontFamily` and `fontSize`, and added `label*` ones, presumably Learn's
@@ -447,7 +487,8 @@ on the second date, 2.160, and Learn's What's new above and its
 [action buttons](https://learn.microsoft.com/power-bi/visuals/power-bi-visualizations-action-buttons)
 and
 [Gantt](https://learn.microsoft.com/power-bi/visuals/power-bi-visualization-gantt)
-pages.
+pages. For the action buttons, read 2026-12-22: the December summary
+above, from the blog's RSS feed, and their Learn page again.
 
 ### Reference
 

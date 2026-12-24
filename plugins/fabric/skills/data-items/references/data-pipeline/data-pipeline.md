@@ -123,6 +123,10 @@ run's end and the next start; REFERENCE.md has the loop that does.
 source-controlled meaningfully across workspaces — parameterize it
 (`deploy`) or bind it to a Variable Library connection reference.
 
+**A Lookup that reads `MAX(<modified date>)` as the next watermark needs
+a cap at the present**, or one future-dated row skips changes with every
+run succeeding: [spark.md](../spark/spark.md) § "Delta MERGE".
+
 **A pipeline Lookup ran through a Lakehouse connection holding a
 service principal**, which overrules two Learn pages, both read
 2026-12-18: the

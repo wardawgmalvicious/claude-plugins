@@ -12,13 +12,31 @@ Steward leaves its merges to those rules; and, under any policy bar
 file, `.yml` or `.yaml`, a required
 `Claude Approvals` check or PR Steward's
 `.claude/skills/steward/SKILL.md`, a policy file naming no
-`claude/code_review`, a required check under `mode: observe`, approvals
-a push keeps, more than one required approval beside the check, and a
-long-lived branch beside the default that no rule keeps PR Steward's
-pushes off. A branch is long-lived where an environment's deployment
-branch policy names it, an open pull request merges into it, or its
-name is one such as `dev`, `prod` or `release/*`, since a pull
+`claude/code_review`, a required check under `mode: observe`, a required
+check with neither a root policy file nor an organization policy found,
+approvals a push keeps, more than one required approval beside the
+check, and a long-lived branch beside the default that no rule keeps
+PR Steward's pushes off. A branch is long-lived where an environment's
+deployment branch policy names it, an open pull request merges into it,
+or its name is one such as `dev`, `prod` or `release/*`, since a pull
 request's own branch is where its pushes belong.
+**A required check no policy covers can block merges, or end neutral and
+gate nothing**, and no GitHub read shows which, so relay both
+(code.claude.com `approvals-setup` § "Switch from observe mode to
+enforcement" and `approvals-policy` § "Change or turn off an
+organization policy", read 2026-12-22). A subdirectory's policy file
+alone still warns. Where an organization policy is found, the line is
+`[INFO]`, not judged: read in that file whether one of its rules matches
+the repo, and **relay that a match is not enough**. The rules apply only
+in a repository with the Claude GitHub App installed, and only while the
+Claude organization's **Organization policy** switch is on, which no
+GitHub read shows: with it off, a required check normally ends neutral
+in a repository with no policy file, which GitHub counts as passing
+(`approvals-policy` § "Organization policy", step 1, and § "Change or
+turn off an organization policy", read 2026-12-22). Where instead the
+line names a file listing that failed or came back cut, or an
+organization policy that did not read, relay that failure and that
+coverage is unknown.
 **Where that steward file holds a `steward:` block for bots**, three
 more warn: a block PR Steward rejects or never reads, `allow_auto_merge:
 true` where no approval a push dismisses is required, and a workflow
@@ -33,8 +51,10 @@ CODEOWNERS", read 2026-12-18). The long-lived branches wait for the
 repo's own policy file, required check or steward file, as an
 organization policy says nothing of PR Steward. It is the root
 `.claude/approvals.yml` of the owner's config repository, read by its
-default name, `claude-config`, for a personal account too, since a
-Claude admin can pick another and no GitHub read shows which. Found, it
+default name, `claude-config`, for a personal account too, since an
+Owner of the Claude organization can pick another
+(`approvals-github-rules` § "Who can change or loosen a policy", read
+2026-12-22) and no GitHub read shows which. Found, it
 is the parent of the repo's root policy file, so for each changed file
 the nearest enforcing policy file with a rule that has a `verdict` and
 applies decides, the organization's included, as among the repo's own

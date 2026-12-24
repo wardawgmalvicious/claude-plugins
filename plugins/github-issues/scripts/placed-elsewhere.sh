@@ -117,9 +117,11 @@ glob_registry
 # for one, its `cwd` when that is a string; for none, a clause naming each
 # entry whose name, less a trailing start time, is $n or ends in ": $n",
 # shell-quoted, when any does; else nothing.
+# $n arrives with each "/" as $SLASH, which lookup() put there.
 # shellcheck disable=SC2016 # $n and $e are jq variables
 FILTER='
-    [.[] | select(.name == $n)] as $e
+    ($n | gsub("\u0001"; "/")) as $n
+    | [.[] | select(.name == $n)] as $e
     | "\($e | length)\t" + (
         if ($e | length) == 1 then
             $e[0].cwd | if type == "string" then . else "" end
@@ -133,6 +135,7 @@ FILTER='
         else "" end)
 '
 TAB=$'\t'
+SLASH=$'\x01'
 RC=0
 
 # kept <name> <text>: report the name as in this tree, and fail the run
@@ -149,12 +152,20 @@ kept() {
 # the file of a session started since, which may carry the name, where
 # dropping the gone file alone missed it. One still there that does not
 # read stays a doubt.
+#
+# Git Bash rewrites a native program's argument that reads as a path, so jq
+# got `/doctor setup health` as `C:/Program Files/Git/doctor setup health`
+# and a session named after a slash command found no entry (2026-12-23). An
+# argument with no "/" is never rewritten, so the name crosses without one. A
+# guard character in front still let `/doctor path=/c/x` through as
+# `path=C:/x`, and MSYS2_ARG_CONV_EXCL='*' would stop the registry's own
+# paths converting too, which a native jq needs.
 lookup() {
-    local file gone reads=1
+    local file gone reads=1 arg=${1//\//"$SLASH"}
     while :; do
         # With no file, jq would read stdin instead.
         ((${#REGISTRY[@]} > 0)) || return 1
-        got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$1" "$FILTER" "${REGISTRY[@]}" 2> /dev/null) && return 0
+        got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$arg" "$FILTER" "${REGISTRY[@]}" 2> /dev/null) && return 0
         gone=0
         for file in "${REGISTRY[@]}"; do
             [[ -e $file ]] || gone=1
@@ -165,7 +176,7 @@ lookup() {
     done
     # Nothing vanished, or five reads did not settle: once more with stderr
     # shown, so a failure says why.
-    got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$1" "$FILTER" "${REGISTRY[@]}")
+    got=$(jq "${JQ_BIN[@]}" -r -s --arg n "$arg" "$FILTER" "${REGISTRY[@]}")
 }
 
 REF_SUFFIX=' \[[0-9A-Za-z]+\]$'
