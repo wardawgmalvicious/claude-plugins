@@ -72,7 +72,7 @@ class Price(NamedTuple):
 # Anthropic's list prices, read from the pricing page on PRICES_AS_OF. Update the date
 # with any row. A model absent here is reported unpriced, not guessed: a throwaway
 # script that guessed ran about 1.7 times high (2026-11-05).
-PRICES_AS_OF = "2026-12-15"
+PRICES_AS_OF = "2026-12-22"
 PRICES_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing"
 PRICES = {
     "claude-fable-5-2": Price(8, 10, 16, 0.20, 40),
@@ -80,8 +80,10 @@ PRICES = {
     "claude-fable-5-1": Price(10, 12.50, 20, 0.25, 50),
     "claude-mythos-5-1": Price(10, 12.50, 20, 0.25, 50),
     "claude-fable-5": Price(10, 12.50, 20, 1, 50),
+    "claude-opus-5-6": Price(4, 5, 8, 0.20, 20),
     "claude-opus-5-5": Price(4, 5, 8, 0.20, 20),
     "claude-opus-5": Price(5, 6.25, 10, 0.50, 25),
+    "claude-sonnet-5-6": Price(2, 2.50, 4, 0.10, 10),
     "claude-sonnet-5-5": Price(2, 2.50, 4, 0.10, 10),
     "claude-sonnet-5": Price(2, 2.50, 4, 0.20, 10),
     "claude-haiku-5-5": Price(0.10, 0.125, 0.20, 0.01, 0.50),
@@ -90,11 +92,12 @@ PRICES = {
 # pays the second row, for that call alone.
 LONG_PROMPT = {"claude-haiku-5-5": (100_000, Price(0.50, 0.625, 1, 0.05, 2.50))}
 # usage.speed "fast": input and output from the page's fast-mode table, Fable 5.2 and
-# Mythos 5.2 at $16 / $80, Opus 5.5 at $8 / $40 and Opus 5 at $10 / $50, with each
-# model's caching multipliers on top.
+# Mythos 5.2 at $16 / $80, Opus 5.6 and 5.5 at $8 / $40 and Opus 5 at $10 / $50, with
+# each model's caching multipliers on top.
 FAST = {
     "claude-fable-5-2": Price(16, 20, 32, 0.40, 80),
     "claude-mythos-5-2": Price(16, 20, 32, 0.40, 80),
+    "claude-opus-5-6": Price(8, 10, 16, 0.40, 40),
     "claude-opus-5-5": Price(8, 10, 16, 0.40, 40),
     "claude-opus-5": Price(10, 12.50, 20, 1, 50),
 }

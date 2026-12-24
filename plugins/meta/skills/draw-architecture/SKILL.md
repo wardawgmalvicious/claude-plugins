@@ -54,7 +54,8 @@ git ls-files --cached --others -- ARCHITECTURE.md docs/ARCHITECTURE.md
 - **No such file: draw**, steps 2 to 7.
 - **A file exists: audit**, step 8. Never draw over it: a redraw costs a
   full read of the repo and overwrites reasoning someone wrote by hand.
-  Asked only to cut its diagram down, make step 8's cut, with no audit.
+  Asked only to cut a diagram in it down, make step 8's cut, with no
+  audit.
 - **The user names another file**: that file, by the same test.
 
 ## 2. Find the halves and what crosses
@@ -154,7 +155,7 @@ natural width shows one too wide to read
 | Exit | Means | Then |
 | --- | --- | --- |
 | 0 | each PNG listed | **Read every PNG**, flagged or not |
-| 1 | `mmdc` failed; a parse error prints `Parse error on line` and the text beside it | fix the fence, run again |
+| 1 | `mmdc` failed, a parse error printing `Parse error on line` and the text beside it; or its two runs wrote unequal counts, `mmdc wrote <n> PNG(s) and <m> SVG(s) for one file` | fix the fence, run again; on the counts, run again as it is, and report a repeat as unrendered |
 | 2 | a bad argument | fix the call |
 | 3 | `mmdc` is not installed | below |
 | 4 | the file holds no `mermaid` fence | fix the draft |
@@ -169,11 +170,17 @@ In a draw, redraw and render again until it reads at one screen, bar
 `WIDE`, and bar a `TALL` with no cut below left.
 
 **`WIDE` is only reported, in a draw as in an audit**: say the user can
-ask for the cut by name (step 8). A cut for one limit can break the
-other, since a wider label wrap widens the diagram and a narrower
-diagram draws taller on the page: a `WIDE` the wrap causes is reported
-too, and the wrap kept, saying the cut would remove the wrap and bring
-back the `TALL` it cleared.
+ask for the cut by name (step 8) only where it has something to take,
+an edge or a hand-off the first two cuts below would drop, or a label
+wrap, bar one that cleared a `TALL` in this draw. With none, give both
+sizes and say none of these cuts is left. A cut for one limit can break
+the other, since a wider label wrap widens the diagram and a narrower
+diagram draws taller on the page. So where a wrap cleared a `TALL` in
+this draw and the render then says `WIDE`, report that too and keep the
+wrap, saying the height needs it and that step 8's cut would keep it,
+as taking it out brings the `TALL` back. An audit has no render without
+the wrap, so it offers the cut and says the cut keeps the wrap if the
+height turns out to need it.
 
 **On `TALL` in a draw, cut in this order**; an audit only reports it,
 unless the user asks for the cut by name (step 8). Drop each edge that
@@ -313,22 +320,48 @@ whole, then:
 a yes to its other fixes is no yes to that. The cuts drop edges their
 author may have wanted, and no file shows reliably who drew it: an
 earlier audit may have added its sources section. Give the size, and say
-the user can ask for the cut.
+the user can ask for the cut, bar a `WIDE` diagram with nothing for it
+to take, by step 5's test.
 
 **A cut the user asks for by name is a job of its own, in any file**,
 and the ask is its yes: "it's too tall, cut it down" in the prompt, or
 "cut it" after a report. "Redraw it", with no word of the size, is an
-audit. Run no audit for a cut:
+audit. In a file of several fences, cut the one the ask names, else
+each one the render flags for the limit the ask complains of, or every
+flagged one where it names neither limit, and leave the others as they
+are; with no fence named and none flagged so, change nothing and report
+each fence's sizes. Run no audit for a cut:
 
-1. Render the file where it is, by step 5's command. Where a fence does
-   not parse, report that and stop.
-2. With Edit, make those of step 5's cuts that fit the diagram, keeping
+1. Render the file where it is, by step 5's command. An exit 1 that
+   step 5 says how to get past is no stop: pass `--browser` where it
+   says `Could not find chrome-headless-shell`, and run once more as it
+   is on unequal counts. Report and stop, the file unchanged, on a
+   fence that does not parse, on an exit 1 that neither clears, on
+   exit 3, with no `mmdc` to give a size, and on exit 4, with no fence
+   to cut.
+2. With Edit, make those of step 5's cuts that fit the fence, keeping
    the file's paragraphs and every edge they name. Where the width is
-   the complaint, or the render says `WIDE`, leave out the label wrap,
-   and remove one already there: it widens a diagram whose labels wrap
-   (observed 2026-12-17, mermaid-cli 12.2.0).
-3. Render again and report the size before and after, still too big or
-   not, and that the rest of the file was not checked against the code.
+   the complaint, or the render says `WIDE` of that fence, add no label
+   wrap, and take out one already there: it widens a diagram whose
+   labels wrap (observed 2026-12-17, mermaid-cli 12.2.0). **Where no
+   cut fits a fence**, as on a `WIDE` one with no wrap whose every edge
+   crosses something, leave it as it is and go on to the next; where
+   none was cut, stop: report both sizes of each and say none of these
+   cuts is left.
+3. Render again. **Where a wrap was taken out and this render says
+   `TALL` of that fence, put the wrap back as it was and render once
+   more**: the height needs it, and a cut for the height would only add
+   it again, so the edges alone stay cut.
+4. Report both sizes before and after, each cut fence by its number,
+   and whether it is still over a limit; where a wrap was put back,
+   that the height needs it and it keeps the diagram wide; of a fence
+   no cut fitted, that none of these cuts is left; and that the rest of
+   the file was not checked against the code.
+
+**The ask covers these cuts alone**: where they leave a fence over a
+limit, offer anything further, such as shorter labels or regrouped
+boxes, as a question, and make it only on a yes, then render again and
+report as item 4 does.
 
 **Where the file has no sources section**, work out what its diagram
 shows by step 2, audit against that, and offer the section as one more
@@ -363,11 +396,12 @@ for the diagram to change with the code, that is the same commit.
 - **Never install `mmdc` or a browser**: name the command; it is the
   user's to run.
 - **Never draw over a file that exists**, shorten or restructure one
-  only by an audit's fix on a yes, and cut its `TALL` or `WIDE` diagram
-  only where the user asks for the cut by name.
-- **Edits on a yes**: the pointer line and every audit fix. The new
-  file itself is what was asked for, as is a cut the user asked for by
-  name.
+  only on a yes, to an audit's fix or to a change offered past a cut
+  (step 8), and cut a `TALL` or `WIDE` diagram in it only where the
+  user asks for the cut by name.
+- **Edits on a yes**: the pointer line, every audit fix and a change
+  offered past a cut. The new file itself is what was asked for, as is
+  a cut the user asked for by name.
 - **The script writes only under `--out`, outside the repo**, so no PNG
   lands in the working tree.
 - **No commit and no push.**

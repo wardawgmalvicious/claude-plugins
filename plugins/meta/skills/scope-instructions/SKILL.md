@@ -53,7 +53,8 @@ git rev-parse --show-toplevel
   for it, never move another person's lines out of it.
 - **User scope is not this skill's.** A section that belongs in every
   repo on the machine, in `~/.claude/`, is a `capture-learning`
-  learning: name it in the proposal and leave it.
+  learning: name it in the proposal and leave it. This session's own
+  auto-memory is the one exception, changed on an approved row (step 4).
 - **The repo's own conventions about its instruction files outrank the
   table**: a cap on root's length, a lint, a ban on nested files. Look
   for them in root and `CONTRIBUTING.md` first.
@@ -208,7 +209,10 @@ In the same pass:
   section names against the repo (`Makefile`, `package.json`, the disk)
   and flag what is missing. A full pass for staleness, contradiction and
   prompting written for older models is `/doctor prompt-audit`'s, from
-  2.1.283: name it rather than redo it.
+  2.1.283. From 2.1.354 that pass also checks saved memories and finds
+  writing-style rules, such as "sacrifice grammar", that make Claude's
+  writing worse (Claude Code changelog, read 2026-12-22). Name it rather
+  than redo it, bar a contradicting memory, which the next bullet keeps.
 - **Memory, the session's own.** An auto-memory index loads at launch
   as root does, so a memory that contradicts an instruction file or the
   repo, as one saying where guidance goes, is a row like any other:
@@ -216,6 +220,11 @@ In the same pass:
   user approved, a line kept in root on a probe's evidence, binds its row
   as a decision does: grep the memory directory for `CLAUDE.md`,
   `AGENTS.md` and "keep" (a draft that moved such a line out, 2026-10-26).
+  **A contradicting memory is this skill's row on every version**, even
+  where `/doctor prompt-audit` would report the same one. From
+  2.1.354, name that audit for what is left: how a saved rule on working
+  or writing is worded, such as one that says to drop articles. It
+  leaves saved facts alone (observed 2026-12-22, 2.1.355).
 - **A nested file's name** follows the rule's table: `CLAUDE.md` under a
   root `CLAUDE.md`, `AGENTS.md` under a bare root `AGENTS.md`, and under
   the import form a `CLAUDE.md` importing a sibling `AGENTS.md` where
@@ -251,7 +260,17 @@ Under it: each new file's full text, root's line count before and
 after, the silent files and what becomes of them, the stale lines
 flagged, and what goes to `capture-learning`, to `/doctor` (trimming
 derivable lines from a file that stays) or to `/doctor prompt-audit`
-(stale and contradicting lines). Then stop.
+(stale and contradicting lines in instruction files and, from 2.1.354,
+a saved rule's wording). A contradicting memory is a row in the table.
+
+**Check each shortened line before showing it.** A rule is shorter than
+the section it comes from, so most moves rewrite the text, and what goes
+first is a condition: set each new line against its old section and the
+code that section describes, looking for a case it dropped. The user
+approves placement, and cannot see a lost one
+(observed 2026-12-22, 2.1.354).
+
+Then stop.
 The user approves rows, not the table: some may go and some stay.
 
 ## 7. Apply what was approved
@@ -263,8 +282,13 @@ The user approves rows, not the table: some may go and some stay.
   never arrives as a nested load here. The docs' own test is a fresh
   session reading a file in that folder. Offer a cold probe, which costs
   cents, and run it only on a yes. It drops this session's `CLAUDE*`
-  variables first, as this machine's loader probes do, so that it starts
-  as a session of its own rather than a child of this one. On Windows,
+  variables first, so that it starts as a session of its own rather than
+  a child of this one, all but `CLAUDE_CONFIG_DIR`, which picks the
+  account: without it a work session's probe runs on `~/.claude`'s
+  login, bill and user-scope rules, and can still list the new file,
+  since the script reads every account the user's account map names. A
+  stub `claude` found it unset after a loop without the exception
+  (observed 2026-12-22). On Windows,
   name the file by its absolute path, its drive letter in upper case.
   Git Bash starts the probe on an upper-case drive, `C:\` and not
   `c:\` (2026-10-15), and a nested file loads only on a path whose
@@ -272,7 +296,7 @@ The user approves rows, not the table: some may go and some stay.
   `c:\` path copied from elsewhere misses a file that is in place.
 
   ```bash
-  ( for v in $(compgen -e | grep -E '^(CLAUDE|MCP_CONNECTION_NONBLOCKING)'); do unset "$v"; done
+  ( for v in $(compgen -e | grep -E '^(CLAUDE|MCP_CONNECTION_NONBLOCKING)' | grep -vx CLAUDE_CONFIG_DIR); do unset "$v"; done
     claude -p "Read <a file in that folder>, then reply done" -n "probe: scope-instructions" --model haiku --tools Read --strict-mcp-config )
   uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/folder-sessions.py" --probes --folder <that folder> --min 1
   ```
@@ -280,7 +304,11 @@ The user approves rows, not the table: some may go and some stay.
   The new file listed under `loaded` is the proof. Its absence, with the
   file in place and the path so spelled, means a glob or a name is
   wrong.
-- **Hand off to `commit-changes`.** The repo's own checks run there.
+- **Hand off to `commit-changes`.** The repo's own checks run there. It
+  leaves Markdown to the landing's review, which a commit straight to
+  the default branch never gets: there, first run `review-code`, where
+  it is installed, on `git diff` and the path of each new file, which
+  that diff leaves out.
 
 ## Constraints
 
@@ -288,12 +316,14 @@ The user approves rows, not the table: some may go and some stay.
   this session's own auto-memory included.
 - **Reads in its own context, with Read**, never through a subagent or
   a compound Bash command.
-- **Edits no user-scope file**; those learnings are `capture-learning`'s.
+- **Edits no user-scope file**, bar this session's own auto-memory on an
+  approved row; those learnings are `capture-learning`'s.
 - **Removes no guidance without its new home in the same change.**
 - **The repo's conventions win** over the table.
 - **A client's evidence stays in that repo.** Folder names and session
   counts belong in that repo's files, never in another repo's.
 - **Not this skill**: a first `CLAUDE.md` for a repo with none is
   `/init`'s; trimming a well-placed file of derivable lines is
-  `/doctor`'s; staleness and contradiction are `/doctor prompt-audit`'s;
-  how the loader behaves is `capture-learning`'s.
+  `/doctor`'s; staleness and contradiction in instruction files are
+  `/doctor prompt-audit`'s, while a contradicting memory stays here
+  (step 4); how the loader behaves is `capture-learning`'s.

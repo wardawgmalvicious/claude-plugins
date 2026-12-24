@@ -45,6 +45,7 @@ git rev-parse --show-toplevel
 git remote get-url origin
 printenv CLAUDE_CONFIG_DIR
 printenv CLAUDE_CODE_PLUGIN_CACHE_DIR
+printenv CLAUDE_CODE_USE_POWERSHELL_TOOL
 ```
 
 - **The account is a config directory.** `CLAUDE_CONFIG_DIR`, else
@@ -76,10 +77,8 @@ Read each that exists, **one Read per file**:
 
 **`.gitignore` names what no Glob finds.** A credentials file kept
 outside the checkout, or ignored in it, may show only as a pattern
-there: one run's strongest finding, a vendor credentials file holding a
-client secret, came from its extension in `.gitignore` alone (observed
-once, 2026-10-21). Count each credential-shaped pattern as the
-catalog's credentials-file signal.
+there (observed 2026-10-21). Count each credential-shaped pattern as
+the catalog's credentials-file signal.
 
 A Read of `.mcp.json` or a settings file loads the user-scope rule
 `claude-config-scoping.md` by its glob, a Read of a `CLAUDE.md`
@@ -124,9 +123,9 @@ lint configs.
 
 ## 2. Read the account's user scope
 
-- `<config>/settings.json`: `enabledPlugins`, `hooks`, `permissions`.
-- Names only in `<config>/agents/` and `<config>/skills/`: what is
-  deployed, for reuse.
+- `<config>/settings.json`: `enabledPlugins`, `hooks`, `permissions`, and
+  `env` by its key names, never a value.
+- Names only, for reuse: `<config>/agents/` and `<config>/skills/`.
 - User-scope servers, one key of the account's `.claude.json`:
   `jq -b -r '.mcpServers // {} | keys[]' <file>`. **Never Read the whole
   file**: it is Claude Code's runtime state, the OAuth account and every
@@ -143,12 +142,11 @@ lint configs.
   `<name>@synced` with no install record) and every marketplace clone's
   list. Per plugin it prints which settings file wins, the stage, the
   `<plugin>:<skill>` names, and each server's url or command with its
-  header and env keys, never their values. Three hand reads got it wrong
-  (2026-10-21): **a synced folder is named by its own
-  `.claude-plugin/plugin.json`**, the `name` `enabledPlugins` uses, not
-  the bucket's `manifest.json`'s, often a UUID. Exit 2, or an `unread`
-  line `could not be opened`: read that file, call the inventory partial.
-  Any other `unread` line: that source's servers don't load.
+  header and env keys, never their values. **A synced folder is named by
+  its own `.claude-plugin/plugin.json`**, the `name` `enabledPlugins`
+  uses, not the bucket's `manifest.json`'s, often a UUID. Exit 2, or an
+  `unread` line `could not be opened`: read that file, call the inventory
+  partial. Any other `unread` line: that source's servers don't load.
   `--plugin <name>` looks a plugin up in the marketplaces, for step 4.
 - **claude.ai connectors are in no file.** Read this session's own tool
   list for connector servers and report their tool families; their
@@ -172,9 +170,16 @@ lint configs.
   Read each entry's key, `command` or `url`, and `env` key names by
   `jq -b`, never a value.
 
-**Where Read refuses a path outside the working directory**, under
-`permissions.blockReadsOutsideWorkingDirectories`, read the one key with
-`jq -b`, which prompts rather than refuses (settings reference).
+**Where Read, Grep or Glob refuses a path outside the working directory**,
+under `permissions.blockReadsOutsideWorkingDirectories`, read it by one plain
+shell command on a literal path, no `${...}`, `$(...)` or `cd`: a key by
+`jq -b`, a folder's names by `ls`, a file by `cat`. That is no workaround:
+it prompts, or auto mode decides (settings reference, read 2026-12-23). The
+block takes the user's MCP README, and this skill's `references/` where it
+loads by a junction, `--plugin-dir` or a marketplace added from a local path
+(plugins loading reference), not from a cached copy, by Reads of such files
+(measured 2026-12-23, settings reference). Still refused, go on, and name it
+and what it left unchecked in Profile.
 
 **Connect nothing.** No `claude mcp list` or `get`, `/mcp`,
 `claude plugin list`, `az`, `headersHelper` run or call to a project
@@ -202,11 +207,8 @@ report carries one line, though none of it is a fault (step 6):
 - **Its stage**: installed, cached and not installed, synced, or not
   fetched. **Then whether this session's own skill listing carries the
   plugin's skills, each prefixed `<name>:`**, which the inventory names:
-  a `false` is what the CLI reads, not what a running session loaded.
-  With `code-review@synced` set `false`, a desktop session three hours
-  after the deploy still listed a skill prefixed `code-review:`, while
-  `claude plugin list` on the same config directory printed it disabled
-  (2.1.307, 2026-10-21).
+  a `false` is what the CLI reads, not what a running session loaded
+  (observed 2026-10-21, 2.1.307).
 - **Whose decision**: an id the payload's `claude/settings.json` sets
   `false` was switched off on purpose, for its listing cost (2026-08-31),
   since `skillOverrides` cannot reach a plugin's skills. **Never
@@ -249,9 +251,7 @@ For each server:
   `The operation timed out.`; on a stdio server the value is a hard
   wall-clock cap on each call. The project template sets `120000` on the
   measured hosted entries and none on stdio, and the user's MCP README,
-  where one exists, has why in § "Per-server timeout". One
-  `.mcp.json` copied from another project had it the other way round
-  (2026-10-21).
+  where one exists, has why in § "Per-server timeout".
 - **Overlap**: the same name at local or user scope with another
   endpoint (Claude Code warns; sign-ins are per endpoint), or the same
   endpoint as a plugin's server, a synced plugin's included, or a
@@ -316,9 +316,9 @@ not by the model" (memory and permissions docs). Where nothing does:
 
 | The line says | Enforce with | Say also |
 | --- | --- | --- |
-| ask before X | `permissions.ask` with X's rule | prompts even in `acceptEdits` and `bypassPermissions`; `dontAsk` denies instead |
+| ask before X | `permissions.ask` with X's rule, one per shell | prompts even in `acceptEdits` and `bypassPermissions`; `dontAsk` denies instead |
 | never read or edit F | `permissions.deny` with `Read(...)` or `Edit(...)` | covers the file tools and Bash file commands Claude Code recognizes, not `grep -r` or a script opening files; the sandbox is the OS-level answer |
-| never run C, never print secrets | a `PreToolUse` hook that exits 2 | a failing hook lets the call through unless it sets `"onFailure": "block"` (2.1.295+); a Bash rule matches command text only |
+| never run C, never print secrets | a `PreToolUse` hook on `Bash\|PowerShell\|mcp__terminal__run_in_terminal` that exits 2 | a failing hook lets the call through unless it sets `"onFailure": "block"` (2.1.295+); a Bash rule matches command text only |
 | only the user starts X | `permissions.ask` naming X's script, a rule per shell | `disable-model-invocation: true` stops Claude loading a skill, not running its script or the command it wraps (skills docs) |
 | run X before committing | a git hook in `.pre-commit-config.yaml` | binds every committer, not only Claude |
 | change A with B and C, keep these in step | a test comparing them, run in CI | binds every change, not only Claude's; a value that may differ on purpose goes in the test's exception list, with its reason (2026-10-22) |
@@ -326,11 +326,9 @@ not by the model" (memory and permissions docs). Where nothing does:
 **A gate counts only once it passes.** The last two rows, and the
 catalog's Hooks rows, count a gate step 1 found, or propose one, only
 over a baseline that passes: failing, it blocks every commit touching a
-failing file, or rewrites each whole by a `--write` or `--fix` step. One
-client run recommended `npm install` to arm a husky gate configured and
-not armed; once installed, its ESLint, Prettier and Jest steps failed
-across most of the repo (2026-10-28). **This skill never runs a gate**,
-which would run the repo's code and its formatters:
+failing file, or rewrites each whole by a `--write` or `--fix` step.
+**This skill never runs a gate**, which would run the repo's code and its
+formatters:
 
 - **Unmeasured**, say so, and make running the gate in check mode the
   first Recommended action, ahead of any arm: `prettier --check`,
@@ -347,15 +345,23 @@ which would run the repo's code and its formatters:
 "never print" line against each, and answer each with a matcher or with
 `permissions.ask` or `deny`:
 
-- **Another command runner.** The desktop app's
-  `mcp__terminal__run_in_terminal` runs commands no `Bash|PowerShell`
-  matcher sees and no permission rule reaches: Claude Code skips an
-  `mcp__` rule with parentheses, and a bare one asks on every command
-  (permissions docs § "Match by input parameter", read 2026-11-14). So
-  answer a `Bash(...)` or `PowerShell(...)` rule with a `PreToolUse` hook
-  on the tool returning `permissionDecision` `ask` or `deny` (observed
-  2026-11-14, 2.1.321), unless the user runs one reading the repo's
-  settings files, as `terminal-tool-guard` does under `CLAUDE_PROJECT_DIR`.
+- **The other shell.** No `Bash` rule reaches the PowerShell tool, yet a
+  `Bash` deny can turn that tool off, until the first PowerShell rule turns
+  it on and opens every deny left unpaired. Where the tool can be on, as on
+  Windows, twin each scoped `Bash` deny and `ask`, there or proposed, in every
+  settings file the edit can reach bar the user's own, **in one edit, as one
+  action**. First read [references/catalog.md](references/catalog.md) § "The other shell", for a bare deny too.
+- **Another command runner.** No `Bash|PowerShell` matcher or rule reaches
+  the desktop app's `mcp__terminal__run_in_terminal`, and a bare rule on it
+  asks on every command. Answer with a `PreToolUse` hook on it returning
+  `permissionDecision` `ask` or `deny` (observed 2026-11-14, 2.1.321),
+  unless the user runs one reading the repo's settings files, as
+  `terminal-tool-guard` does under `CLAUDE_PROJECT_DIR`. From 2.1.352 `deny`
+  and `ask` take `mcp__<server>__<tool>(command:*<text>*)`
+  (permissions docs, read 2026-12-23). A hook's `if` takes none: match the
+  tool's name alone and check the input in its script
+  (hooks guide, read 2026-12-23). On a stub server of that name, the app's own
+  untried, both held; a hook whose `if` had one never ran (2.1.355, 2026-12-22).
 - **A declared server's tools.** Azure MCP's
   `appservice webapp settings get-appsettings` is annotated Secret, its
   values able to include connection strings (Learn, 2026-10-21): a rule
@@ -372,10 +378,9 @@ which would run the repo's code and its formatters:
   the operation as a URL, so its name arrives as a path segment:
   `az rest` against a site's `config/appsettings/list` or
   `config/connectionstrings/list`, or a storage account's `listKeys`,
-  passes a guard matching `appsettings list` or `keys list` (a client
-  guard fed synthetic payloads, 2026-10-21; its patterns re-run on the
-  URLs 2026-10-22). Match the path segments too, or deny the REST verb
-  where the repo has no use for it.
+  passes a guard matching `appsettings list` or `keys list` (synthetic
+  payloads, 2026-10-22). Match the path segments too, or deny the REST
+  verb where the repo has no use for it.
 
 Whether the line then stays as the reason, moves or goes is
 `scope-instructions`' question, as is a side-effecting workflow
@@ -395,10 +400,9 @@ the catalog's dev-server row weighs proposing one.
   file is committed to your repo". So ignored is the finding: a clone
   has no entries until the app detects a dev server on its first
   preview. An allowlisting `.gitignore` (`/.claude/*`, then a `!` line
-  per file) ignores a new one silently, exit 0, as the config source's
-  did until it gained a line (2026-10-29). Which copy a desktop-app
-  worktree session reads is undocumented; one relayed note found a
-  worktree's own copy unread (2026-10-20).
+  per file) ignores a new one silently, exit 0 (2026-10-29). Which copy
+  a desktop-app worktree session reads is undocumented; one relayed note
+  found a worktree's own copy unread (2026-10-20).
 - **A literal value in an entry's `env`** that reads as a credential:
   name the key, never the value, as 3.2 does for a header. Tracked and
   pushed, it is `recreate-repo`'s case; otherwise it moves to a user
@@ -447,7 +451,7 @@ exists here** allows; found nowhere, recommend no change and say what was looked
 | Lands in | When | How it gets there |
 | --- | --- | --- |
 | the repo | bound to its tools, files or tenant | `.claude/settings.json` or `.mcp.json` for everyone, `.claude/settings.local.json` for one person, `.claude/agents/`, `.claude/skills/`, `.pre-commit-config.yaml` |
-| the payload | every repo needs it, or a payload file is wrong | in the config source, a proposed edit; elsewhere `capture-learning` where installed, which writes the inbox note and cites a client's estate by kind; with neither, named for the user |
+| the payload | every repo needs it, or a payload file is wrong | in the config source, a proposed edit; elsewhere `capture-learning` where installed, which writes the inbox note and cites a client's estate by kind; with neither, named for the user; bar any shell rule for the user's settings, which 3.5 only reports |
 | nowhere | reuse covers it, the code makes it derivable, or a payload decision rules it out | say which |
 
 ## 6. Report
@@ -455,7 +459,7 @@ exists here** allows; found nowhere, recommend no change and say what was looked
 Plain markdown, no emoji headings, about a screen:
 
 ```text
-## Profile              the account read, the commit read (git rev-parse --short HEAD), the stack, the signals that drove the report
+## Profile              the account read, the commit read (git rev-parse --short HEAD), the stack, the signals that drove the report, any file refused and what it left unchecked
 ## Findings             3.1 to 3.6, a line each: the file, what is wrong, the fix, where it lands
 ## Recommendations      by category, one or two each: what, the signal, where it lands
 ## Next steps in other skills  what scope-instructions, /doctor or /fewer-permission-prompts owns here, for the user to run
@@ -463,23 +467,19 @@ Plain markdown, no emoji headings, about a screen:
 ```
 
 **Findings gives every check a line**, a clean one included, since a
-missing line reads the same as a check not run: one run gave 3.4 none,
-having read no `AZURE_CONFIG_DIR` (2026-10-21). **It also gives each
-plugin set `false` its line from 3.1**: stage, whether the session
-lists its skills, and whose decision. One run read every stage, then
-reported only that the ids matched the payload (2026-10-21).
+missing line reads the same as a check not run; one whose file went unread
+says so, never clean. **It also gives each plugin set `false` its line from
+3.1**: stage, whether the session lists its skills, and whose decision.
 
-**Recommended actions ends the report**, numbered `1.`, `2.`, … across
-Findings and Recommendations: one line per finding fix or
-recommendation that calls for an edit, naming the finding or category
-it comes from and where it lands, as `1. 3.5.1, the inbox-delete rule:
-a PowerShell twin of its ask rule, in the payload's
-claude/settings.json`. A clean check, a 3.1 line, a finding the report
-says to leave, a category with nothing new and an item under Next steps
-in other skills get none. With nothing to edit, it reads `_(none)_`. It is the list a
-handoff transcribes: in the config source, `file-audit-findings`, where
-it has one, briefs each item without choosing among the findings, and
-elsewhere nothing reads it.
+**Recommended actions ends the report**, numbered from `1.` across Findings
+and Recommendations: one line per fix or recommendation that calls for an
+edit, naming what it comes from and where it lands, as `1. 3.5.1, the shell
+rules: a PowerShell twin for each Bash deny and ask, all in one edit, in
+.claude/settings.json; it turns the PowerShell tool on, which opens <what
+references/catalog.md § "The other shell" names>`, that last clause only
+where it does. A clean check, a 3.1 line, a finding the report says to leave,
+an empty category and a Next steps item get none. With none, it reads
+`_(none)_`. In the config source, `file-audit-findings`, if there, briefs each.
 
 **A gate's check-mode run comes first**, where 3.5 calls for one: it is
 `1.`, though it edits nothing, ahead of any fix that would arm the gate.

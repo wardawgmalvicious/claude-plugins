@@ -81,12 +81,14 @@ unknown, and a page that names it wins.
 **A marketplace in managed `extraKnownMarketplaces` will auto-update by
 default**, in a release on or after 2026-11-30: an entry opts out with
 `"autoUpdate": false` (Claude Code `CHANGELOG.md`, 2.1.331, read
-2026-11-30). No release through 2.1.332 named it as shipped, and
-code.claude.com's `plugins/loading` § "Which marketplaces and plugins
-auto-update" still listed no managed default that day, giving the default
-as off for any marketplace it does not name, so re-check both before
-telling an admin what the default is. A `ref` pinned to a full commit SHA
-holds a managed marketplace still either way (`SKILL.md` step 1).
+2026-11-30). Three code.claude.com pages read 2026-12-22 still name no
+managed default: `plugins/loading` § "Which marketplaces and plugins
+auto-update" and `plugins/install` give the default as off for most other
+marketplaces, and `plugins/org` says a managed entry that leaves the field
+unset keeps the user's toggle. So set `autoUpdate` on the entry rather
+than rely on a default, and re-check those pages before telling an admin
+what the default is. A `ref` pinned to a full commit SHA holds a managed
+marketplace still either way (`SKILL.md` step 1).
 
 **A marketplace managed settings declare replaces a user's of the same
 name** and sets its plugins' options and secrets aside, which
@@ -170,10 +172,13 @@ line where that can be the cause, and a marketplace the organization
 allows, or `--plugin-dir` for one session where that flag is still on,
 loads the whole plugin (plugins/loading, read 2026-11-30).
 
-Of two plugins sharing a manifest name, an installed marketplace plugin
-or a `--plugin-dir` one wins over a skills-directory one, and the
-`~/.claude/skills/` copy over the project's, the loser named in a
-`/plugin` row (plugins/loading, read 2026-11-30).
+In a terminal session, of two plugins sharing a manifest name, an
+installed marketplace plugin or a `--plugin-dir` one wins over a
+skills-directory one, and the `~/.claude/skills/` copy over the project's,
+the loser named in a `/plugin` row. In the Desktop app, a plugin the
+organization requires loads ahead of a same-named `--plugin-dir` or
+skills-directory one (plugins/loading § "Name conflicts", read
+2026-12-22).
 
 ## Where installs live
 
@@ -308,11 +313,14 @@ upload, edit or sync replaces it.
 | **Still scanning** | **In review**, usually 1–2 minutes | not yet |
 | **Couldn't finish** | **Not reviewed** | no |
 
-A synced plugin whose new version fails is not available to members until
-a version passes, ends in a warning or is allowed, so don't count on the
-previous one. An Owner, a Primary Owner, or a custom role with
-**Libraries** set to **Can manage** allows one by **Allow anyway…**, or
-**Allow this update anyway…**; some results can't be allowed.
+When a synced plugin's new version fails, members keep the previous
+version if the plugin says it's still available; otherwise the plugin is
+not available to them until a version passes, ends in a warning or is
+allowed (plugins/scanning § "Scan results", read 2026-12-22). Don't count
+on the previous one: the page doesn't say what makes a plugin say so. An
+Owner, a Primary Owner, or a custom role with **Libraries** set to **Can
+manage** allows one by **Allow anyway…**, or **Allow this update
+anyway…**; some results can't be allowed.
 
 In Claude Code a change arrives as each `<name>@synced` plugin syncs at
 the next session start, or, for a plugin installed from the marketplace
@@ -390,11 +398,20 @@ it `required by your org` (plugins/loading, read 2026-11-30).
     availability and any group settings. This purges claude.ai's
     versions alone: a Claude Code user who added the same repository by
     source reads `Plugin "<name>" not found in marketplace` while the
-    entry is gone, and loses the plugin where the marketplace sets
-    `forceRemoveDeletedPlugins` (code.claude.com plugins/host-marketplace
-    § "Rename or remove a plugin" and plugins/marketplace-reference,
-    read 2026-12-09), and the repository's history and every cached copy
-    keep the file, so changing the key is all that reaches them.
+    entry is gone, and can lose the plugin where the marketplace sets
+    `forceRemoveDeletedPlugins`. That key uninstalls at user scope, and at
+    project and local scope only for the folder a session starts in; a
+    plugin installed only through managed settings stays, and from v2.1.348
+    so does one whose user's `github` or `git` marketplace source has a
+    `path` other than `.claude-plugin/marketplace.json` (code.claude.com
+    plugins/host-marketplace § "Rename or remove a plugin" and
+    plugins/marketplace-reference, read 2026-12-22). Claude Desktop on 3P
+    stops loading the plugin in the Claude tab too, from v19.28495.1, until
+    it is listed again (claude.com `cowork/changelog` and
+    `third-party/claude-desktop/plugin-marketplaces`, read 2026-12-22).
+    The repository's
+    history and every cached copy keep the file, so changing the key is all
+    that reaches them.
   - **Synced, and alone in its marketplace**: removing its entry deletes
     nothing. Use the marketplace's delete option in **Marketplaces**,
     such as **Delete source**, then connect the fixed repository and set
@@ -410,9 +427,10 @@ it `required by your org` (plugins/loading, read 2026-11-30).
     with their own setting included, which hides it and deletes nothing.
 - **Delete source** "permanently deletes every plugin in that
   marketplace for every member".
-- **Both routes at once**: a developer whose managed settings install the
-  plugin and whose account syncs it gets the managed copy, and the synced
-  copy reports as not loaded.
+- **Both routes at once**: in a terminal session, a developer whose
+  managed settings install the plugin and whose account syncs it gets the
+  managed copy, and the synced copy reports as not loaded (plugins/loading
+  § "Name conflicts", read 2026-12-22).
 - **Two switches stop synced plugins loading in Claude Code.** Turning
   off the switch for plugins and skills stops it for the whole
   organization. **Policy**, which holds it, is a tab where

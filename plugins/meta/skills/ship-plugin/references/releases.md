@@ -3,9 +3,10 @@
 Mostly the detail of `SKILL.md` step 4's `engines` bullet: the value,
 the clients that reject it, what `claude plugin validate` says of it,
 and how a client outside the newest release's range gets an earlier
-one. The first section is what moves a computed version. Each section
-names the code.claude.com pages it was read from, or the calls that
-measured it, and when.
+one. The first section is what moves a computed version, and the last a
+plugin that stays old in the desktop app. Each section names the
+code.claude.com pages it was read from, or the calls that measured it,
+and when.
 
 ## What moves a version computed from a commit SHA
 
@@ -99,3 +100,28 @@ To test it, the page's four steps:
 
 Install it in `SKILL.md` step 6's throwaway `CLAUDE_CONFIG_DIR`, never
 the user's own config. Nothing here was run on this machine.
+
+## A plugin that stays old in the desktop app
+
+A plugin installed from a marketplace can stay at an old version in the
+desktop app. Where it is not on the user's claude.ai account
+(plugins/loading § "Synced plugins"), update it from a terminal
+(plugins/troubleshooting § "A plugin doesn't update in the desktop
+app", read 2026-12-22):
+
+1. Open a terminal in the session's folder. For an SSH session, open one
+   on the SSH host and another on the user's computer, since the plugin
+   can be on either.
+2. In each, install Claude Code if the machine has no `claude` command,
+   then run `claude plugin list` for the plugin's name and scopes.
+3. In each terminal whose list shows the plugin, update it once for each
+   scope, as `claude plugin update <plugin>@<marketplace> --scope
+   project`.
+4. Start a new session in the desktop app to load the new version.
+
+For automatic updates in local sessions, check which marketplaces and
+plugins auto-update (plugins/loading § "Which marketplaces and plugins
+auto-update"). Settings errors stop auto-update there: run `claude
+doctor` in a terminal in the session's folder to find them. After
+changing auto-update or settings, quit and reopen the desktop app (the
+same troubleshooting section). Nothing here was run on this machine.
