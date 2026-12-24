@@ -56,7 +56,8 @@ rewrite the command or where to re-run it, which you may do;
 "Permission to use ... has been denied" is a denial, whatever the
 command's shape.
 
-End your reply with four labelled lines:
+End your reply, and any later one, with four labelled lines, each in
+full on one line, never pointing back to an earlier reply:
 STATUS: finished or stopped, and why.
 COMMITS: each commit's hash and subject, or none.
 OWED: what landing still owes, such as a deploy, a check that needs
@@ -117,6 +118,15 @@ issue. If the issue must wait, commit what is done, if anything, without that li
 merge, push, or remove the worktree: the coordinator lands from the
 main checkout.
 
+If the issue's body orders steps after its merge, such as updating a
+stage, leave them undone. List the issues this one blocks:
+gh issue view <n> -R <owner>/<name> --json blocking
+Then under OWED, after the words "past the merge:", name each step that
+takes work by hand, a stage's update among them, or whose output an open
+one of those issues needs, with that issue's number. A test-skill run,
+or a run that only checks the change and whose output none of them
+needs, goes under OWED without those words.
+
 If gh answers 404 or "Could not resolve to a Repository", stop: it is
 acting as the wrong account. If an action you need is denied, or the
 issue needs a decision only the user can make, stop at once without
@@ -127,15 +137,17 @@ ends by saying how to rewrite the command or where to re-run it, which
 you may do; "Permission to use ... has been denied" is a denial,
 whatever the command's shape.
 
-End your reply with four labelled lines:
+End your reply, and any later one, with four labelled lines, each in
+full on one line, never pointing back to an earlier reply:
 STATUS: finished, deferred or stopped, and why.
 COMMITS: each commit's hash and subject, or none.
 OWED: what landing still owes, such as a deploy, a check that needs
-the deployed payload, or a test-skill run and stamp; or nothing.
+the deployed payload, or a test-skill run and stamp, then any steps
+past the merge; or nothing.
 NOTES: anything the user should know, or none.
 
-Add a fifth line only if the issue must wait, and otherwise leave it out
-altogether, never writing "DEFER: none":
+Add a fifth line, in any later reply too, only if the issue must wait,
+and otherwise leave it out altogether, never writing "DEFER: none":
 DEFER: what must happen before the issue can go on, in one line.
 ```
 
@@ -285,6 +297,13 @@ DEFER: what must happen before the issue can go on, in one line.
   `NOTES:`, held a branch whose suites passed; Edit makes the same
   change and loads the file's rules besides (observed 2026-12-08,
   2.1.339).
+- **"and any later one … in full"**: a background task's notice wakes a
+  run that has already reported, and a tester so woken answered
+  `NOTES: as in the previous reply` alone
+  (observed 2026-12-01, 2.1.333). The words are the tester prompt's, bar
+  "on one line", since a deferral's comment is cut from the report by
+  `grep`, which keeps a label's first line alone. No worker has run on
+  them yet (2026-12-23).
 - **The four labelled lines**: the gate reads `permission_denials` and
   the branch, not prose, but the landing needs `OWED:`, and the user
   needs `STATUS:` and `NOTES:` when a run stops.
@@ -316,11 +335,29 @@ For an issue:
   a parent, which `preflight.md`'s § "Closing a parent" leaves
   to a workflow or the user, and a body still asking for
   `Closes #<parent>` is overridden.
+- **"If the issue's body orders steps after its merge"**: the issue
+  closes at the merge, or at the user's push, which leaves those steps
+  no open card, and an issue that needs one's output reads unblocked, so
+  in the same run it would launch as soon as this branch lands. A
+  worker reaches no gate to ask the user what becomes of them, so it
+  names them and the coordinator asks, by
+  [`landing-gate.md`](landing-gate.md) § "An issue's steps past the
+  merge", whose end says what has been run. One worker, on `sonnet`,
+  named them so, with the issue that needed one's output, and ran none
+  (observed 2026-12-23, 2.1.357).
+- **"List the issues this one blocks"**: a body need not say which
+  issue waits on a step, and GitHub's native links do. **"goes under
+  OWED without those words"**: the coordinator runs or prints those
+  already, and asked about as a step, one would be filed as an issue of
+  its own. The words are what it asks on, so a step named without them
+  gets no question, hence a stage's update named outright.
 - **"DEFER:"**: a deferral needs no commit, so the reply is its only
   record; the coordinator writes its text to the card's Reopen-when.
-- **"Add a fifth line only if ... never writing "DEFER: none""**: the
-  other four lines each offer "or none", so a list of all five together
-  read as five to fill, and one finished worker ended its reply
+- **"Add a fifth line, in any later reply too, only if ... never writing
+  "DEFER: none""**: a woken worker repeating four lines alone would hide
+  the deferral it had reported. The other four lines each offer "or
+  none", so a list of all five together read as five to fill, and one
+  finished worker ended its reply
   `DEFER: none.` (CLI 2.1.316, 2026-10-31). The gate matched it as a
   deferral beside the worker's `Closes #<n>` line and stopped a run that
   had finished; with no `Closes` line it would have passed as a deferral
@@ -371,9 +408,11 @@ first prompt**, one prompt for every kind of stop, by the line
 step 5). `<finding>` is each check that failed and what it read: an
 error's `subtype` and `errors`, or the wait ceiling's stderr line; the
 worktree's status lines; no commit; a `Closes` and `DEFER:` read that
-gave both or neither; a second bounce's reply; the worker's `STATUS:`
-where it stopped for the user. `<hand-off>` is the absolute path of
-`work-issue`'s `references/lead-hand-off.md`, beside the
+gave both or neither; a later answer's lone `DEFER:`; a later turn that
+undoes the report, the part that does so quoted, 2,000 characters at
+most; a second bounce's reply; the worker's `STATUS:` where it stopped
+for the user. `<hand-off>` is the absolute
+path of `work-issue`'s `references/lead-hand-off.md`, beside the
 `preflight.md` that `SKILL.md` step 1 reads. For a brief file, `#<n>`
 is `<queue>/<stem>.md`, and the bracketed clause reads "the brief
 deleted, or set to status: deferred with a reopen-when"; the brackets
@@ -523,6 +562,9 @@ reason reaches the coordinator only through this prose; the JSON's
   `SKILL.md` step 5, the stderr line in [`landing-gate.md`](landing-gate.md)
   § "Reading the result" saying why. The prompt says nothing of it: a
   subagent run in the foreground waits with no ceiling at all.
+- Nothing else: `--bare` drops the instruction files, hooks and skills
+  the worker needs, and `bypassPermissions` is what auto mode exists to
+  avoid.
 
 ## What the worker inherits
 

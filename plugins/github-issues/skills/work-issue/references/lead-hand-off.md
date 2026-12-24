@@ -75,7 +75,8 @@ card. Neither the mark nor the message carried it before, and on
 all that kept a lead's merge from closing an issue whose rest was owed.
 
 **On the pull request route the hand-off is the same mark and
-message**, offered only where `main` requires no approving review, as
+message**, offered only where `main` requires no approving review, or
+one the user's bypass covers ([past-approval.md](past-approval.md)), as
 `prep.md`'s gate reads it, and the worker pushes nothing, bar the
 fixes an `opened … fix first:` reply hands back
 ([§ "Fixes before the merge"](#fixes-before-the-merge)): the lead
@@ -95,9 +96,13 @@ the whole range.
 **A branch with no issue**, as `triage-inbox`'s step 6 hands over,
 takes no `#<n>` description, and each reply names its branch where
 `#<n>` stands. It is prepped and marked as an issue's is, its message
-`land-ready (no issue) worktree-<slug> tip <tip> reviewed
-<base>..<tip>`. A one-commit landing, an issue's or a branch's, names
-its SHA as both `<first>` and `<last>`, as leads replied on 2026-11-02:
+`land-ready (no issue) <branch> tip <tip> reviewed <base>..<tip>`, both
+under the name it has, `worktree-<slug>` or not: the lead's queue reads
+the mark on any branch a worktree inside the main checkout holds, and
+stops on one none does. One with a `docs/` name landed by pull request
+that way (observed 2026-12-22, 2.1.354). A one-commit landing,
+an issue's or a branch's, names its SHA as both `<first>` and `<last>`,
+as leads replied on 2026-11-02:
 `landed worktree-provision-board-org-run 6bf86600..6bf86600`.
 **A desktop side session's child marks its branch the same way and
 messages no lead**: the session that leads its run does, and passes

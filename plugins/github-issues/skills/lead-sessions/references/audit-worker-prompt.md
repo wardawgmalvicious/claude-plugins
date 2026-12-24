@@ -58,7 +58,8 @@ and do not rebase, merge or push.
 
 If an action you need is denied, stop at once without working around it.
 
-End your reply, after the report, with four labelled lines:
+End your reply, after the report, and any later one, with four labelled
+lines, each in full, never pointing back to an earlier reply:
 STATUS: audited, or stopped and why.
 COMMITS: none.
 DECIDE: a question for the user, or none.
@@ -172,4 +173,6 @@ search finds, is resumed with this same prompt and the new answer:
   check catches what that skip misses.
 - **The four labelled lines**: the lead reads `STATUS:` for the next
   turn, `COMMITS:` beside `git log`, asks `DECIDE:` and reports
-  `NOTES:`, as for a tester.
+  `NOTES:`, as for a tester. **"and any later one … in full"** is the
+  worker prompt's clause, for its reason
+  ([worker-prompt.md](worker-prompt.md) § "Why each sentence is there").

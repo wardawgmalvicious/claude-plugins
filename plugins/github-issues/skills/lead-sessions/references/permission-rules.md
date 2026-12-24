@@ -109,5 +109,7 @@ as a `deny` rule's, one of each in one run (observed 2026-12-06,
 2.1.337). So at step 5, cut the worktree's path from each denied
 `file_path`, its backslashes read as `/`, and match the rest against
 `$S/rules.tsv` as above: a match is the cause, printed as `stopped on
-ask Edit(/README.md) (project)`; none leaves the cause to the worker's
-`result`, a classifier's or a hook's denial.
+ask Edit(/README.md) (project)`; none means a classifier's or a hook's
+denial, or a rule from a source not read above, and any cause is in the
+worker's own words
+([landing-gate.md](landing-gate.md#reading-the-result)).

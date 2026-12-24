@@ -5,7 +5,7 @@ effort: xhigh
 disable-model-invocation: true  # typed only: a run spends usage and lands branches, so its description documents and never fires
 argument-hint: "[<brief-stem | #issue> ... | test | audit [days]]"
 allowed-tools: Bash(git worktree list *) Bash(git status *) Bash(git log *) Bash(git rev-parse *) Bash(git rev-list *) Bash(git cat-file *) Bash(git show *) Bash(git merge-base *) Bash(git range-diff *) Bash(git diff *) Bash(git config --get-regexp *) Bash(claude agents *) Bash(gh issue view *) Read Grep Glob
-description: "Leads a repo's landings as the one session in its main checkout: lands every branch marked landReady, oldest first, its own workers' and those work-issue sessions hand it. Given targets it runs each handoff brief or board issue and its blockers, or a parent's open sub-issues; given test, a headless test-skill tester per due stale skill: up to four claude -p workers at once after one yes on a launch table, those sharing files in turn, an issue's card claimed first; given audit, a session per drift source due by age and upstream. Gates each run on its JSON result, skipping a stopped one's dependents. Each landing waits out other sessions in the main checkout, rebases, runs pre-commit, reviews what no one has, fast-forwards and deploys; a conflict, failed hook or critical finding goes back to its worker. Sweeps landed worktrees. Pushes only where a repo's landing names a pull request, merging on the user's yes if no review is needed; never fixes a worker's branch or decides a brief's needs. Typed only."
+description: "Leads a repo's landings as the one session in its main checkout: lands every branch marked landReady, oldest first, its own workers' and those work-issue sessions hand it. Given targets it runs each handoff brief or board issue and its blockers, or a parent's open sub-issues; given test, a headless test-skill tester per due stale skill: up to four claude -p workers at once after one yes on a launch table, those sharing files in turn, an issue's card claimed first; given audit, a session per drift source due by age and upstream. Gates each run on its JSON result, skipping a stopped one's dependents. Each landing waits out other sessions in the main checkout, rebases, runs pre-commit, reviews what no one has, fast-forwards and deploys; a conflict, failed hook or critical finding goes back to its worker. Sweeps landed worktrees. Pushes only where a repo's landing names a pull request, merging only on the user's yes to that merge; never fixes a worker's branch or decides a brief's needs. Typed only."
 ---
 
 # Lead sessions
@@ -51,11 +51,10 @@ size comes back as its path only (compaction docs, read 2026-10-30).
 Idle compaction, on by default past 200K, fires while this session waits
 for a message. **A lead compacts at its model's tuned window, `auto`**,
 which `claude/settings.json` saves per model under `modelSettings`: on
-a model with a native 1M window, a Fable model, Sonnet 5 and later,
-Haiku 5.5 or Opus 4.7 and later, `auto` is 400K, compacting at about
-367K (model-config docs, read 2026-12-01), and each round re-reads the
-whole cached context, so a smaller window is cheaper per round. **Launch
-it with no `--autocompact`**, which overrides the saved window for that
+a model with a native 1M window `auto` is 400K, compacting at about 367K
+(model-config docs, read 2026-12-01), and each round re-reads the whole
+cached context, so a smaller window is cheaper per round. **Launch it
+with no `--autocompact`**, which overrides the saved window for that
 launch (model-config docs, read 2026-11-21).
 
 The worker's prompt is
@@ -166,7 +165,10 @@ is closed, off the board or a mirror, which step 1's read names.
 **A blocker is done once it lands here**, before any push: a brief file
 gone from `main`, or an issue whose `Closes #<m>` line `git log
 origin/<default>..<default> --format=%B` holds, since GitHub reads it
-open until the user's push, and the view's `blocked_by` with it.
+open until the user's push, and the view's `blocked_by` with it. **Step
+3's claim reads that again**: step 6, or a `work-issue` session's gate,
+may have moved an issue's link to one filed for steps past the merge,
+and it is then parked behind that one.
 
 **On the pull request route a blocker is done once merged**, its issue
 closed or its brief gone from `origin/<default>`: at its landing where
@@ -234,7 +236,7 @@ Nothing else is asked: the user typed the command.
 
 **Launch what is runnable, in the chain's order, up to the cap**: each
 brief whose blockers in the chain have all landed and which waits on no
-shared file, as step 2's table says, while fewer workers than the cap
+shared file or moved link, as step 2 says, while fewer workers than the cap
 are in flight. A worker resumed after a bounce counts toward the cap.
 Each launch below is its own background command. On the pull request
 route, `pull-request-landing.md`'s fetch and checks precede each launch.
@@ -242,17 +244,20 @@ route, `pull-request-landing.md`'s fetch and checks precede each launch.
 Fill [references/worker-prompt.md](references/worker-prompt.md) for the
 brief, or its issue variant, and write it to the scratchpad.
 
-**Claim an issue before its worker starts**, and launch nothing if the
-claim fails:
+**Claim an issue before its worker starts, by this whole command**,
+whose claim runs only where the read before it finds no open blocker:
 
 ```bash
+landed=$(git log origin/<default>..<default> --format=%B | sed -nE 's/^Closes (#[0-9]+)$/\1/p')   # done here, though the view reads each open until the push
+uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/handoff-status.py" . --no-inbox --json | jq -b -e --arg n "#<n>" --arg landed "$landed" '.repos[0].briefs[] | select(.path == $n) | .blocked_by - ($landed | split("\n")) | if . == [] then "unblocked" else ., false end' &&
 uv run --no-project "${CLAUDE_PLUGIN_ROOT}/scripts/set-card.py" . <n> --status "In flight" --assign
 ```
 
-It refuses a card already In flight or assigned to another, reads the
-card back, and exits 1 unless it reads In flight and assigned. The claim
-is the board's, so it holds across machines, as a worktree cannot; an
-issue's `-n` name below is `issue: #<n>`, and its stem is its slug.
+**With no `unblocked` line nothing was claimed: launch nothing.** A
+number over `false` is an open blocker, which parks the issue, as step 2
+says; no output is a view that failed or lacks the issue. Exit 1 after
+`unblocked`, a card another holds or a write that did not hold, launches
+nothing either. An issue's `-n` name is `issue: #<n>`, its stem its slug.
 
 Then, in the main checkout, in the background:
 
@@ -263,18 +268,13 @@ CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=3600000 claude -p "$(cat "$S/<stem>.prompt"
 Add `--model <alias>` and `--effort <level>` as step 2's answer gives
 them, omitting either the answer leaves to the defaults, and
 `--max-budget-usd <n>` to cap estimated spend where the user passes one.
-Pass nothing else: `--bare` drops the instruction files, hooks and
-skills the worker needs, and `bypassPermissions` is what auto mode
-exists to avoid.
+Pass nothing else, by `worker-prompt.md`'s § "Options the launch passes".
 
 **The worker starts in the main checkout and enters its worktree by
 name.** The prompt has it re-measure the brief's evidence first, writing
-nothing, then call `EnterWorktree` with the stem. Both routes work under
-`-p`; this one lets a brief measure another repo, which the worktree
-guard refuses from inside. The worktree, its branch `worktree-<stem>`
-and the lock named after the session appear when it enters, and the
-worktree claims the brief in the queue view from then on. It runs
-visible, by its `-n` name, as `worker-prompt.md`'s options say.
+nothing, then call `EnterWorktree` with the stem. The worktree, its
+branch `worktree-<stem>` and the lock named after the session appear when
+it enters, and the worktree claims the brief in the queue view from then on.
 
 ## 4. Wait
 
@@ -312,9 +312,9 @@ branch for landing only when all of these hold:
   worker wrote nothing here, a tester's files aside, by `landing-gate.md`.
 
 **Anything else stops that worker, not the run.** Print the worker's
-`result`, each denial's `tool_name` and command or file, any `errors` or
-`startup_failure_reason`, any `Background tasks still running` line its
-stderr holds, and its resume line, with a prompt naming the stop, by
+report, every answer after it, each denial's `tool_name` and command or
+file, any `errors`, `startup_failure_reason` or `Background tasks still
+running` line, and its resume line, with a prompt naming the stop, by
 [references/landing-gate.md](references/landing-gate.md#the-stop):
 
 ```powershell
@@ -388,7 +388,10 @@ with what the coordinator adds:
    session above all, has it on its whole range, its Markdown read for
    claims too; each target ends `intent: #<n>`, or `intent: <path>`.
    **Any review, however small, is `review-code`'s, its fallback's or
-   the repo's named reviewer's, by `prep.md`: no read by eye.**
+   the repo's named reviewer's, by `prep.md`: no read by eye.** Then,
+   where a finished issue no `work-issue` gate asked about orders steps
+   past the merge, ask the user, by `landing-gate.md`'s § "An issue's
+   steps past the merge", before item 5 or any push.
 5. **Fast-forward behind a second landing check**, in one command, so
    a session that entered the main checkout since the wait never has
    the tree moved under it; then the tail's deploy and check, or the
@@ -399,14 +402,13 @@ with what the coordinator adds:
    line: run the mechanical ones, a deploy the repo gives the session, a
    check on the deployed payload, a stamp whose test the worker reports
    passed, and print the rest for the user, a `test-skill` run above all.
+   Never run one named past the merge; print each no other open issue holds.
 7. **Sweep** a landed branch's worktree, with its branch, once no
    session sits in it, unlocked first where its lock's pid is gone,
    whoever's session took the lock. A worker of this session's has
    exited, so its worktree goes now; a stopped one's, as a
    `work-issue` session's, is swept by a background wait started with
-   the `landed` reply, so closing that session is the user's only step
-   and no word need reach this one: no tool ends an interactive session,
-   since `claude stop` and `rm` reach only background ones (2026-10-29).
+   the `landed` reply, so closing that session is the user's only step.
    **A folder left after the removal is no sweep done**: read it by
    `landing-gate.md`'s § "The landing queue", which tells exit 0, 128
    and 255 apart. A brief file's worktree goes only with the brief
@@ -441,9 +443,9 @@ take the next branch, bar a hook naming another branch's commit: `lead-hand-off.
 **On the pull request route**, a marked branch, a `work-issue`
 hand-off's or a worker's, lands by `pull-request-landing.md`'s § "A
 lead's landing" in place of § "This repo's landing", which says what
-becomes of each item above: it pushes only in that pass, and merges
-only where `main` requires no approving review, **on the user's yes
-asked per merge**, else leaves the pull request open, the mark unset.
+becomes of each item above: it pushes only in that pass, and merges only
+where `main` requires no approving review, or one the user's bypass covers,
+**on the user's yes per merge**, else leaves the pull request open, unmarked.
 
 ## 7. Go on, and report
 
@@ -460,29 +462,26 @@ report, and end the turn, which the next `land-ready` opens again.
 
 Report per brief: landed, deferred, bounced and why, stopped and why,
 skipped and why, naming what it was blocked by; the user's to start, by
-`user-launch.md`; parked, naming what it
-waits for, a branch, a parked brief or a pull request, with the freeze
-where one is set; or frozen, naming the freeze's commit; for a worker of
-this session's, its session id, its resume command and the
-run's `total_cost_usd`, an estimate; the commits, by their post-rebase
-SHAs; what landing still owes, for a finished issue the push that
-closes it, or the pull request and the merge that closes it, with what
-is parked behind it; the worktrees waiting for the sweep. Then **what the user
-must decide**, from each stopped worker's `STATUS:` and each skipped
-brief's `needs`; for a parent, who closes it once the push lands, by
-`preflight.md`'s § "Closing a parent". Then the totals, and how far
-`main` is ahead of `origin`, whose push is the user's. **Last, where
-the repo's root `CLAUDE.md` gives an export check, the export offer**,
-by [references/export-offer.md](references/export-offer.md), read then.
+`user-launch.md`; parked, naming what it waits for, a branch, a parked
+brief, an issue or a pull request, with the freeze where one is set; or
+frozen, naming the freeze's commit; for a worker of this session's, its
+session id, its resume command and the run's `total_cost_usd`, an
+estimate; the commits, by their post-rebase SHAs; what landing still
+owes, for a finished issue the push that closes it, or the pull request
+and the merge that closes it, with what is parked behind it; the
+worktrees waiting for the sweep. Then **what the user must decide**,
+from each stopped worker's `STATUS:` and each skipped brief's `needs`;
+for a parent, who closes it once the push lands, by `preflight.md`'s
+§ "Closing a parent". Then the totals, and how far `main` is ahead of
+`origin`, whose push is the user's. **Last, where the repo's root
+`CLAUDE.md` gives an export check, the export offer**, by
+[references/export-offer.md](references/export-offer.md), read then.
 
 ## 8. Constraints
 
 - **At most four workers at once, a test run's testers among them, or
-  the cap the user named, one landing at a time, and stop a worker at
-  its first failed gate.** Each brief costs what it does by hand, and
-  four at once, the user's call of 2026-11-15, spend a usage
-  window four times as fast, so a run is bounded by its targets and the
-  launch table's yes.
+  the cap the user named**, as four spend a usage window four times as
+  fast, **one landing at a time, and stop a worker at its first failed gate.**
 - **Never work around a denial.** The classifier's own rule says the
   response is another safe alternative or the user; a worker that
   tunnels the same action is the bypass that rule names. Stop that
@@ -495,12 +494,13 @@ by [references/export-offer.md](references/export-offer.md), read then.
 - **The user keeps** every decision a `needs` names, a client repo's
   relink, and every push: a brief lands with none, bar the branch's own
   on the pull request route, whose merge is a reviewer's, or this
-  session's on the user's yes to that merge where none need approve.
+  session's on the user's yes to that one merge.
 - **Every GitHub write is the coordinator's**, as the account step 1
   checked: an issue's claim, its release and a deferral's comment, and
-  on the pull request route the branch's push, its pull request and,
-  on that yes, its merge, never `--admin`, and the branch's deletion on
-  `origin`. A stopped worker's card is never moved.
+  on the pull request route the branch's push, its pull request and, on
+  that yes, its merge, `--admin` only where the yes named it, and the
+  branch's deletion on `origin`; and step 6's filing and links for steps
+  past the merge, on the user's yes. A stopped worker's card never moves.
 - **Never `git switch`, `checkout`, `stash` or `reset` in the main
   checkout**, and never remove a worktree that holds work `main` does
   not, or one a session sits in.

@@ -160,6 +160,14 @@ than appending a contradiction.
   `<scratchpad>/file-issue/folds/` as the output folder: the script
   refuses a `--brief` that sits in its output folder. The card's own
   values were counted when it was filed.
+- **A fold that adds a file to the work, or drops one, makes the same
+  change in the issue's `## Where it lands`, where it has one**: the
+  shared-file checks of `lead-sessions`, `order-issues` and `work-issue`
+  read the body's other paths only where that section is absent, so a
+  file added anywhere else is invisible to them, and two workers can be
+  launched on it. **An issue without the section gains none from a
+  fold**, its new paths named in the body as the old ones are: a section
+  holding the folded paths alone would hide the issue's own.
 - **The comment says what changed and from where**, first person, since
   it posts as the user: `Folded in: <what changed>, from <the kind of
   source>, <date>.`

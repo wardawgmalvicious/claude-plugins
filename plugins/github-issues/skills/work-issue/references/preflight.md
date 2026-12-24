@@ -28,12 +28,14 @@ part comes first; the rest, in this folder:
 | Part | Holds | Read |
 | --- | --- | --- |
 | [claim.md](claim.md) | the worktree's name, the shared-file check | before a claim or a worker's launch |
+| [park.md](park.md) | the user's answers put on the issue, and the release of a park with no commit | once a `needs:user` question is answered, and on such a park |
 | [deferral.md](deferral.md) | a deferral's comment and the card's release | on a deferral |
 | [prep.md](prep.md) | prep and its gate | once the work is committed |
 | [retest.md](retest.md) | the retest of a skill the range edited | on the gate's retest option |
 | [lead-hand-off.md](lead-hand-off.md) | finding a live lead, the mark, the message, the replies | at the gate, and to hand a branch over |
 | [fast-forward-landing.md](fast-forward-landing.md) | this repo's landing | to land where the repo's rule names it |
 | [pull-request-landing.md](pull-request-landing.md) | landing by pull request, and merging it | from the preflight on, where the landing bullet names one |
+| [past-approval.md](past-approval.md) | merging past a required approval, by the user's bypass | at the gate or a lead's pass, where an approval is required |
 
 ## Preflight, from the main checkout
 
@@ -191,8 +193,11 @@ baseline with the handoff-queue scaffold.
 **Then sweep the empty worktree folders earlier sessions left.** A
 session that removes its own worktree, as a lone `work-issue` does at
 its landing, leaves the folder whenever a child it started there still
-holds it, a language server by inference, and that child lives as long
-as the session: only a later session can remove it (2026-11-05).
+holds it, as the language server its first Edit of a `.py` file started
+did. That child lives as long as the session's process, which the desktop
+app replaces for a later message, so there the same session's later
+`rmdir` can pass (observed 2026-12-22, 2.1.354); otherwise only a later
+session removes it (2026-11-05).
 
 ```bash
 [ ! -d .claude/worktrees ] || find .claude/worktrees -mindepth 1 -maxdepth 1 -type d -empty -mmin +10 -delete -print   # each folder removed; exit 1 naming one: still held

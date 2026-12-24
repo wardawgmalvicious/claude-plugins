@@ -199,7 +199,9 @@ Pass no `--model` or `--effort`: the stdin slash expands
 `audit-source-drift`, whose own pins run the turn.
 
 **Each exit is one round**, as `test-mode.md`'s: read the turn's JSON,
-act on it, land the queue, launch what the cap now allows. A later
+by [landing-gate.md](landing-gate.md#reading-the-result)'s report read
+and later-answers read, never `.result` alone, act on it, land the
+queue, launch what the cap now allows. A later
 turn resumes the worker from its worktree, by the `session_id` of its
 latest JSON, with `-n` given again, as `work-issue`'s
 `references/tester-prompt.md` § "Resuming a dead child" gives it, each

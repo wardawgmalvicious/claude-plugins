@@ -390,8 +390,18 @@ line ends in the precheck's `note`;
 nothing left to pick**, as under an empty Mine with no findings, leave
 **Start with** out.
 
-Give one line of reason for each pick, saying it was a tie where step
-5 decided it.
+Give one line of reason for each pick, saying it was a tie where step 5
+decided it. **Under each pick whose command is a skill's, print the line
+that starts it in a new terminal session**, as § 6 spells it: a
+`powershell` fence of its own, **at the left margin on the line right
+after the reason, no blank line between them even below a pick with no
+fence, and a blank line after it**. **`<path>` is the repo root this
+report ran from**, absolute, with forward slashes: on Windows `C:/…`,
+never Git Bash's `/c/…`. `<command>` is the pick's own. A failing
+workflow's pick takes no fence, nor does a collapsed group's, whose line
+names several skills. **Every line takes `--model opus --effort xhigh`**,
+whatever a card's `work_model` says (the user's call, 2026-12-23). Double
+quotes, no `$`, no `'`: it pastes into cmd or PowerShell 7. Start nothing.
 
 **Then name the retest run, under `test` or no argument**, where a
 stale skill under Do now reads `retest-activation`, `retest-routing`
@@ -439,7 +449,7 @@ the heading names each source § 1 dropped, and is left out when none
 was. The next names each peer § 1 placed in this tree, on a run with no
 argument and a clean tree alone (§ 3.2):
 
-```markdown
+````markdown
 **Backlog: <repo>, <date>** (<default> <sha>, <n> unpushed as of the last fetch)
 Not in this repo: stale skills, undeployed payload, drift sources.
 Peers in this tree: <name>, ….
@@ -456,23 +466,29 @@ Peers in this tree: <name>, ….
 - <id>: <date>, <n> days ago: unchanged since <sha>, checked <date>
 
 **Start with**
-1. …, because …
+1. <a pick whose command is no skill's>, because …
+
+2. …, because …
+```powershell
+pushd "<path>" && claude --model opus --effort xhigh "<command>"
+```
+
+3. …
 
 Retest the due stale skills: `/github-issues:lead-sessions test`
 
 Audit the due drift sources: `/github-issues:lead-sessions audit`
 
 <b> briefs, <s> stale skills, <n> inbox notes.
-```
+````
 
 `<test-skill>` and `<audit-source-drift>` are those skills' commands,
 as the user types them: `/` and the skill's name alone, never a
 `/<plugin>:` prefix, since each is a skill of the repo's own
-`.claude/skills/`, which no plugin installs. `<b>` is
-`counts.briefs`, `<n>` is
-`counts.notes`, and `<s>` is the sum
-of the stale-skill check's `counts` values, its clause left out where the
-stale skills were dropped.
+`.claude/skills/`, which no plugin installs. `<b>` is `counts.briefs`,
+`<n>` is `counts.notes`, and `<s>` is the sum of the stale-skill check's
+`counts` values, its clause left out where the stale skills were
+dropped.
 
 **With an argument, the closing line keeps its own clause alone**:
 `board` closes on `<b> briefs.` and `test` on `<s> stale skills.`, while

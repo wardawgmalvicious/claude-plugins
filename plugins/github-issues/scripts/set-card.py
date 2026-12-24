@@ -35,14 +35,26 @@ reprioritizes one, its Work model and Work effort too, and links or
 unlinks its blockers, without working it, and update-issue's drop and
 file-issue's close verb close one through it. It is one query to read, or
 more just after a reopen (WAITS FOR A REOPEN, below), and one mutation to
-write, two with --comment and three for --close, run in
-turn, all on stdin, since argv is one Windows command line and visible.
+write, one more each for --comment, --assign and --unassign, and three for
+--close, run in turn, all on stdin, since argv is one Windows command line
+and visible.
 
 WHY THE COMMENT IS HERE. A move a person reads later says why, and the why
 goes first, so a failed comment leaves the card as it was. Each skill that
 moved a card ran that pair by hand, gh issue comment then this script, kept
 together by "a change to either is made in both" lines in three places;
 --comment makes each move one command (2026-11-14).
+
+WHY THE ASSIGN IS ITS OWN REQUEST. In flight with no assignee reads as
+someone else's claim, so a claim that stopped there refused its own retry:
+GitHub answered the assign with HTTP 502 four times in two minutes, the
+Status beside it already written (observed 2026-12-22). So a claim assigns
+first and sends its Status only once the assign's answer names the account,
+and a release unassigns last, once its Status is written: a failure in
+either leaves a card the same command can be run on again. An assign that
+fails, or that GitHub drops, as its REST docs say it does silently for an
+account without push access (read 2026-12-23), is tried once more by REST's
+POST .../assignees, which took one 4 s after GraphQL last failed it that day.
 
 The writes are the claim, its release, the Priority, Work model and Work
 effort, the needs:* labels and the blocked-by links, never the landing, bar
@@ -90,7 +102,8 @@ effort, the needs:* labels and the blocked-by links, never the landing, bar
                  neither, so a board without them is still the board.
   --assign       adds the acting account as an assignee, so the claim holds
                  across machines and people, where a worktree claims only on
-                 its own machine; --unassign removes it.
+                 its own machine; --unassign removes it. The first is sent
+                 before every other field, the second after.
   --add-label    a needs:* label, repeatable, which the repo must hold
                  already: one it lacks is made to provision-board's contract
                  first, by gh label create, and refused here. --remove-label
@@ -134,7 +147,7 @@ or the --reopen-when text, and a count, never the term. With no denylist,
 stderr says so and the write goes on, as the hook does.
 
 After a write the card is read again and printed as GitHub then holds it,
-even when the mutation failed part way, since its fields run in turn with no
+even when a mutation failed part way, since its fields run in turn with no
 rollback; a failure, or any value written that reads otherwise, exits 1 and
 says how the card reads: what the board shows is the claim, not what was
 sent. A close holds once the issue reads closed for the reason asked, and
@@ -304,10 +317,27 @@ def graphql(token: str, document: str) -> dict:
         answer = json.loads(result.stdout.decode("utf-8", "replace") or "null")
     except json.JSONDecodeError:
         answer = None
-    if not isinstance(answer, dict):
+    # An HTTP error's body is an object too, a bare `message`: read as an
+    # answer, a write that failed would pass for one that went through.
+    if not isinstance(answer, dict) or not answer.keys() & {"data", "errors"}:
         raise BoardError(handoff_status.first_line(result.stderr)
                          or f"gh api exited {result.returncode}")
     return answer_data(answer)
+
+
+def rest_assign(token: str, key: str, number: int, login: str) -> dict:
+    """GitHub's answer to one REST assign, the issue as it then reads, or BoardError."""
+    result = handoff_status.run_gh(
+        ["api", "--method", "POST", f"repos/{key}/issues/{number}/assignees", "--input", "-"],
+        {**os.environ, "GH_TOKEN": token},
+        query=json.dumps({"assignees": [login]}).encode("utf-8"))
+    if result.returncode:
+        raise BoardError(handoff_status.first_line(result.stderr).removeprefix("gh: ")
+                         or f"gh api exited {result.returncode}")
+    try:
+        return json.loads(result.stdout)
+    except ValueError:
+        raise BoardError("GitHub's answer to the REST assign was not JSON") from None
 
 
 def hidden_blocker(error: dict) -> bool:
@@ -523,10 +553,9 @@ def clear_value(found: dict, alias: str, field_id: str) -> str:
 
 
 def mutation(found: dict, status: str | None, reopen_when: str | None, priority: str | None,
-             work: dict[str, str], assign: bool, unassign: bool, add_labels: list[str],
-             remove_labels: list[str], add_blockers: list[str],
-             remove_blockers: list[str]) -> str | None:
-    """The one mutation that makes the card read as asked, or None with nothing to send.
+             work: dict[str, str], add_labels: list[str], remove_labels: list[str],
+             add_blockers: list[str], remove_blockers: list[str]) -> str | None:
+    """The one mutation of every write but the assignee's, or None with nothing to send.
 
     work maps a work field's argument name to the option to set, "" to clear
     it. add_labels and remove_labels are label IDs, and add_blockers and
@@ -570,10 +599,6 @@ def mutation(found: dict, status: str | None, reopen_when: str | None, priority:
             raise BoardError(f"board {board}'s {field} has no option {value}: "
                              "provision-board adds it")
         parts.append(set_value(alias, field, f"singleSelectOptionId: {quote(option)}"))
-    if assign or unassign:
-        verb = "addAssigneesToAssignable" if assign else "removeAssigneesFromAssignable"
-        parts.append(f"assign: {verb}(input: {{assignableId: {quote(ids['issue'])}, "
-                     f"assigneeIds: [{quote(ids['viewer'])}]}}) {{ clientMutationId }}")
     for alias, verb, labels in (("add", "addLabelsToLabelable", add_labels),
                                 ("remove", "removeLabelsFromLabelable", remove_labels)):
         if labels:
@@ -587,6 +612,50 @@ def mutation(found: dict, status: str | None, reopen_when: str | None, priority:
             parts.append(f"{alias}{index}: {verb}(input: {{issueId: {quote(ids['issue'])}, "
                          f"blockingIssueId: {quote(blocker)}}}) {{ clientMutationId }}")
     return "mutation {\n  " + "\n  ".join(parts) + "\n}" if parts else None
+
+
+def assign_step(found: dict, assign: bool) -> tuple[str, str]:
+    """The assign's mutation, or the unassign's, named: a request of its own.
+
+    A claim sends it before the write and a release after, so no failure
+    leaves the card In flight with no assignee, which refusal() reads as
+    another session's. The assign asks for the assignees it left, since one
+    GitHub drops is no error.
+    """
+    ids, quote = found["ids"], json.dumps
+    step, verb, answer = (
+        ("the assign", "addAssigneesToAssignable",
+         "assignable { assignees(first: 10) { nodes { login } } }") if assign
+        else ("the unassign", "removeAssigneesFromAssignable", "clientMutationId"))
+    return (step, f"mutation {{\n  assign: {verb}(input: {{assignableId: {quote(ids['issue'])}, "
+                  f"assigneeIds: [{quote(ids['viewer'])}]}}) {{ {answer} }}\n}}")
+
+
+def send_assign(token: str, card: dict, document: str) -> None:
+    """Assign the acting account, by GraphQL and, where that fails, by REST, or BoardError.
+
+    Either holds only once its answer names the account among the assignees.
+    """
+    login = card["acting_as"]
+    dropped = f"{login} is not among the assignees after it"
+    try:
+        assignable = (graphql(token, document).get("assign") or {}).get("assignable") or {}
+        nodes = (assignable.get("assignees") or {}).get("nodes") or []
+        if any(node and node.get("login") == login for node in nodes):
+            return
+        why = dropped
+    except BoardError as error:
+        why = str(error)
+    print(f"note: the assign failed by GraphQL ({why}), so this tries it by REST",
+          file=sys.stderr)
+    try:
+        issue = rest_assign(token, card["repo"], card["number"], login)
+        if any(user and user.get("login") == login for user in issue.get("assignees") or []):
+            return
+        again = dropped
+    except BoardError as error:
+        again = str(error)
+    raise BoardError(f"by GraphQL, {why}; by REST, {again}")
 
 
 def comment_step(found: dict, comment: str) -> tuple[str, str]:
@@ -901,15 +970,16 @@ def main() -> int:
             unblock_ids = [have[f"#{n}"] for n in args.remove_blocked_by if f"#{n}" in have]
             unlinked = [f"#{n}" for n in args.remove_blocked_by if f"#{n}" not in have]
             write = mutation(found, args.status, args.reopen_when, args.priority, work,
-                             args.assign, args.unassign, add_ids, remove_ids, block_ids,
-                             unblock_ids)
-            if write is None:
+                             add_ids, remove_ids, block_ids, unblock_ids)
+            if write is None and not (args.assign or args.unassign):
                 why = [f"carries none of {', '.join(absent)}"] if absent else []
                 why += [f"is not blocked by {', '.join(unlinked)}"] if unlinked else []
                 why += [f"is already blocked by {', '.join(linked)}"] if linked else []
                 raise BoardError(f"#{args.number} {' and '.join(why)}, so nothing was written")
             steps = [comment_step(found, comment)] if comment else []
-            steps.append(("the write", write))
+            steps += [assign_step(found, True)] if args.assign else []
+            steps += [("the write", write)] if write else []
+            steps += [assign_step(found, False)] if args.unassign else []
         if args.dry_run or args.answer:
             print("\n".join(document for _, document in steps))
             return 0
@@ -918,6 +988,9 @@ def main() -> int:
         before, failed = card, None
         for step, document in steps:
             try:
+                if step == "the assign":
+                    send_assign(token, card, document)
+                    continue
                 answer = graphql(token, document)
             except BoardError as error:
                 failed = f"{step} failed ({error})"
@@ -952,6 +1025,9 @@ def main() -> int:
         note_posted(posted, url, args)
         if not failed:
             print(f"error: not as asked: {'; '.join(wrong)}", file=sys.stderr)
+        elif args.assign or args.unassign:
+            print("note: nothing after that step was sent, so a rerun picks up where this stopped",
+                  file=sys.stderr)
         return 1
     commented = f"commented {url}".rstrip()
     if args.close:

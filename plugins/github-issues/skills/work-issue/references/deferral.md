@@ -20,13 +20,18 @@ prefix:
 
 ```bash
 J="<S>/<slug>.json"   # after a bounce, the resume's, "<S>/<slug>.resumed.json"
-jq -b -r '.result' "$J" | grep -E '^(STATUS|NOTES): ' > "<S>/<slug>.defer.md"
-jq -b -r '.result' "$J" | grep -E '^DEFER: .*[^[:space:]]' | grep -v -i -E '^DEFER:[[:space:]]*none[[:space:]]*[.]?[[:space:]]*$' | tail -n 1 | cut -c 8- > "<S>/<slug>.trigger"
+jq -b -r '[.result, ([.earlier_results[]?] | reverse[])] | map(strings) | (map(select(test("(^|\n)STATUS:"))) + map(select(test("(^|\n)(COMMITS|OWED|DECIDE|NOTES|DEFER):"))) + .)[0] // empty' "$J" > "<S>/<slug>.reply.md"   # its newest answer holding a STATUS: line, else any labelled line, else .result
+grep -E '^(STATUS|NOTES): ' "<S>/<slug>.reply.md" > "<S>/<slug>.defer.md"
+grep -E '^DEFER: .*[^[:space:]]' "<S>/<slug>.reply.md" | grep -v -i -E '^DEFER:[[:space:]]*none[[:space:]]*[.]?[[:space:]]*$' | tail -n 1 | cut -c 8- > "<S>/<slug>.trigger"
 ```
 
-The second `grep` drops `DEFER: none.`, which a finished worker wrote
-once (2026-10-31); read as a trigger it would reach the card's
-Reopen-when as `none.`.
+The `jq` is the gate's own read of the report, by `lead-sessions`'
+[landing-gate.md](../../lead-sessions/references/landing-gate.md#reading-the-result),
+so the why and the trigger come from one answer. Where that section's
+later-answers read prints a `NOTES:` line that does not only point back,
+Read `<slug>.defer.md` and add it by Edit, on a line of its own. The
+`grep -v` drops `DEFER: none.`, which a finished worker wrote once (2026-10-31); read as
+a trigger it would reach the card's Reopen-when as `none.`.
 
 **Commits land first, if any**, without a `Closes` line, as
 [§ "This repo's landing"](fast-forward-landing.md#this-repos-landing)

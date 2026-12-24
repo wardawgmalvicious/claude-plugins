@@ -135,6 +135,15 @@ a retest comes after the retest, before the gate is asked again. One issue
 listed a retest record and wrote it after the hand-off, which cost a
 second landing round (2026-11-03).
 
+**What the gate says was checked, this session saw.** A subagent's
+report that it made a change or that a check passed is its claim: read
+the diff and run the check here before the gate names either. **A
+regression test counts once it has failed**: undo the fix in the
+worktree, run the test and see it fail, then restore the fix and see it
+pass; a test that passes either way tests nothing. Both from
+`obra/superpowers`' `verification-before-completion` (the user's call,
+2026-12-21).
+
 **Prep ends at the user's gate**, one `AskUserQuestion`, its question
 naming how many lower findings were fixed and how many left, where the
 review found any, each listed above it, a fix by its SHA, and each
@@ -168,8 +177,12 @@ takes back a fix the user rejects.
   main checkout, holding the lead's landings: the lead pushes, opens and
   merges, asking the user before the merge
   ([§ "A lead's landing"](pull-request-landing.md#a-leads-landing)).
-  Where an approval is required, no lead is asked, live or not: it
-  could only open the pull request this session opens itself.
+  **Where an approval is required**, read
+  [past-approval.md](past-approval.md) before the gate. Where the acting
+  account's bypass covers it, the hand-off is offered as above, and with
+  no lead live, open and merge with `--admin`, as that file's § "The yes"
+  words and places it. Else no lead is asked, live or not: it could only
+  open the pull request this session opens itself.
 - **With a lead live**, as [§ "Handing a branch to a
   lead"](lead-hand-off.md#handing-a-branch-to-a-lead) finds one: hand
   off to it, by name, or park. Landing here is no option: the landing
@@ -179,7 +192,88 @@ takes back a fix the user rejects.
 - **A park keeps the worktree and asks nothing more**, as one issue's
   session did on 2026-10-29: the branch carries no mark, the claim
   holds, and `work-issue` on `<n>` resumes it. One taken at the stop
-  below files its design too.
+  below files its design too. **A park with no commit past `<default>`
+  comes before this gate**, and offers to release the claim only in the
+  session that claimed the card from Open, by
+  [park.md](park.md#releasing-a-park-with-no-commit).
+
+**Where the range carries `Closes #<n>` and the issue's body orders
+steps past the merge**, such as an update of Dev, then of Test and
+Prod, each with a step by hand, the gate's `AskUserQuestion` asks a
+second question: file them as one issue, moving to it the `blocked-by`
+link of each dependent that needs one, or not. The issue closes at the
+merge, or at the user's push, leaving those steps no open card and each
+dependent reading unblocked, though it may need what a step makes. A
+deferral's range has no such line: its issue stays open and keeps its
+steps. **A step past the merge is work the body orders that no other
+step here owns.** Though a body may order them too, a retest is the
+option above, a typed-only skill's run is named as owed by `work-issue`
+step 5, and a run that only exercises the merged change is its step 9's
+offer. A stage's update that takes work by hand is more than such a run,
+so it counts. **So does a step whose output a dependent needs**, by hand
+or not, such as an update by workflow dispatch or an export, bar a
+retest: left to those steps, it would let the dependent read unblocked
+at the merge.
+
+**The question names each step, and each dependent printed `move`, with
+the step it needs, or that it needs none.** An `elsewhere` one is
+another repository's, whose number `set-card.py` would read as an issue
+here: name it for the user to move. A `closed` one waits on nothing:
+
+```bash
+gh issue view <n> --json url,blocking -q '(.url | sub("[0-9]+$"; "")) as $here | .blocking.nodes[] | (if .state != "OPEN" then "closed" elif (.url | startswith($here)) then "move" else "elsewhere" end) + " " + .url + " " + .title'
+```
+
+**It asks only what is left**, since the gate can be asked again. An
+open issue that already holds the steps, filed by this session or
+printed above as `<m>`, itself blocked by `<n>`, leaves only the links
+to move; one this session folded into, not yet blocked by `<n>`, leaves
+its link first, then those. With none left either, or after a no in this
+session, the question is dropped.
+
+**A yes files only beside a route**, to open, merge, hand off or land,
+and before that route's first step, so the issue and its links exist
+before anything closes `<n>`. A hand-off is no exception: on the pull
+request route `landed` comes after the lead's merge, so filing on that
+reply, as step 9 files open items, is too late. **Beside "retest first"
+or a park, a yes files nothing**, and the gate after the retest, or the
+resume's, asks again.
+
+From the worktree, Write the steps as one draft in `file-issue`'s brief
+shape, citing `#<n>`, its `blocked-by` `<n>` and, where a step is by
+hand, its `needs` `[user]`, which makes the issue the user's to start,
+as `lead-sessions` reads it, so no lead launches a worker on it. Invoke
+`file-issue` with that path alone, its reconcile table the user's yes
+for the filing, and take the issue it reports, new or folded into, as
+`<m>`. **A fold leaves `<m>` with no link to `<n>`**, which `file-issue`
+writes only on an issue it files or puts on the board: link it first,
+the comment Written to `<S>/<m>.blocked.md`, opening `Blocked by #<n>:`
+and naming the steps folded in. A refusal saying `<m>` is already
+blocked by `#<n>` is no failure:
+
+```bash
+uv run --no-project "<scripts>/set-card.py" . <m> --add-blocked-by <n> --comment "<S>/<m>.blocked.md"
+```
+
+Then move the link of each dependent `<d>` the yes named to `<m>`, the
+comment Written first to `<S>/<d>.relink.md`, opening
+`Blocked by #<m> in place of #<n>:` and naming the step `<d>` waits on:
+
+```bash
+uv run --no-project "<scripts>/set-card.py" . <d> --add-blocked-by <m> --remove-blocked-by <n> --comment "<S>/<d>.relink.md"
+```
+
+**A filing that fails, or a link or a move that exits 1, holds the
+route**: take none of its steps, and ask the gate again with the error,
+its second question what is left. A link or a move whose error says the
+comment posted is rerun without `--comment`.
+
+**A no, or a row the table declines, files nothing and moves no link**,
+and the route goes on: step 9 names the steps among what landing owes,
+offering none as its run. No `lead-sessions` worker reaches this gate:
+its coordinator asks this question before it lands the branch, by that
+skill's `references/landing-gate.md` § "An issue's steps past the
+merge".
 
 ## When the review loop stops
 

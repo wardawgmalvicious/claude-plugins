@@ -243,8 +243,9 @@ Run these commands in order, each by the tool named, and report each command, it
   removes it once empty**, `work-issue`'s or `lead-sessions`', by
   [§ "Preflight, from the main
   checkout"](preflight.md#preflight-from-the-main-checkout):
-  a holder this session started lives as long as the session does. One
-  left holding files is not empty, and stays for the user's
+  a holder this session started lives as long as the session's process,
+  which the desktop app can replace, so try `rmdir` again at a later turn
+  there. One left holding files is not empty, and stays for the user's
   `Remove-Item -Recurse`, by `landing-gate.md` § "The landing queue".
   A folder left after
   exit 128 is a refused removal, a lock or a dirty tree, with the

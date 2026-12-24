@@ -102,16 +102,26 @@ happened (observed 2026-12-15, 2.1.348).
   session leads. A deferral in its session skips them, as step 5 skips
   what a deferral blocks: a hand-off whose range has no `Closes #<n>`,
   or its card read Deferred.
-- **Two routes send no `land-ready`, so nothing wakes this session**:
+- **Three routes send no `land-ready`, so nothing wakes this session**:
   a deferral from the main checkout releases the card and marks
-  nothing, and a session whose `main` needs an approving review opens
-  its own pull request. So the report, beside what the issue holds
+  nothing, a session whose `main` needs an approving review the user's
+  bypass does not cover (`work-issue`'s `references/past-approval.md`)
+  opens its own pull request, and a park marks nothing. So the report,
+  beside what the issue holds
   back, tells the user to type this skill on the same targets again in
   this session, or in a new one in the main checkout once this one has
-  ended, when that session defers or its pull request merges:
-  while the pull request is open its card stays In flight, which a new
+  ended, when that session defers, releases its park or its pull request
+  merges: while the pull request is open, or a park keeps its claim, its
+  card stays In flight, which a new
   run reads as a skip of the issue and all it blocks
   ([`SKILL.md`](../SKILL.md) step 2).
+- **A released park is a worker's to run next**: `work-issue` put the
+  user's answers on the issue, took `needs:user` off and, with nothing
+  committed, offered to give the claim back, as it does only in the
+  session that claimed the card from Open (its `references/park.md`), so
+  the card reads Open and unassigned, with no worktree. This run
+  launches no worker for it, since its launch table named the issue as
+  the user's: a new run on it does, on that run's own yes.
 - **Nothing holds back a line**: the issue's row names what it waits
   for, as any brief's does, a blocker in the chain, or a branch in
   flight or a brief before it sharing one of its files, for the user to
@@ -122,7 +132,9 @@ happened (observed 2026-12-15, 2.1.348).
 ## Reporting it
 
 Step 7 reports each such issue by what reads at the report: landed, as
-any branch; started, a `ListAgents` row named `issue: #<n>`, its card
+any branch; released by a park, its card Open and unassigned with no
+`needs:user`, whatever row still names it; started, a `ListAgents` row
+named `issue: #<n>`, its card
 In flight or a worktree whose description reads `#<n>`; deferred, its
 card Deferred; else not yet started, its line printed again. Each brief
 it holds back is named as waiting on it, not parked, with the line

@@ -320,6 +320,11 @@ NEEDS_LABEL = "needs:"
 MIRROR = re.compile(r"(?:Mirrors|Filed from) \[`(docs/handoffs/[^`]+\.md)`\]")
 GITHUB_REMOTE = re.compile(r"github\.com[:/]([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
 GH_TIMEOUT = 30
+# `gh auth token` refreshes an expiring login first, and a kill midway can lose
+# it. gh 2.108.0 bounds each step of that itself, 480 s in all at worst for a
+# refresh that succeeds, so this cuts none short (2026-12-22). A rejected one can
+# run longer, with no login left to lose.
+MINT_TIMEOUT = 600
 ISSUE_PAGE = 100
 ISSUE_PAGES = 20  # 2,000 open issues a repo, past which a note says more were left
 REPOS_PER_QUERY = 10
@@ -1033,7 +1038,8 @@ def first_line(raw: bytes) -> str:
 
 
 def run_gh(args: list[str], env: dict[str, str], asked: str = "GitHub",
-           query: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
+           query: bytes | None = None,
+           timeout: float | None = None) -> subprocess.CompletedProcess[bytes]:
     """Run gh, raising BoardError where it cannot start or answer in time.
 
     Args:
@@ -1041,16 +1047,18 @@ def run_gh(args: list[str], env: dict[str, str], asked: str = "GitHub",
         env: The whole environment, which holds the token or leaves it out.
         asked: What gave no answer, as a timeout's message names it.
         query: What gh reads on stdin, if anything.
+        timeout: Seconds before gh is killed, GH_TIMEOUT where not given.
     """
+    timeout = GH_TIMEOUT if timeout is None else timeout
     try:
         return subprocess.run(["gh", *args], input=query, capture_output=True,
-                              timeout=GH_TIMEOUT, env=env)
+                              timeout=timeout, env=env)
     except FileNotFoundError:
         raise BoardError("gh is not on PATH") from None
     except OSError as error:  # a refused start: Defender's ASR, or no executable
         raise BoardError(f"gh could not run: {error}") from None
     except subprocess.TimeoutExpired:
-        raise BoardError(f"{asked} gave no answer in {GH_TIMEOUT} s") from None
+        raise BoardError(f"{asked} gave no answer in {timeout} s") from None
 
 
 def gh_token(account: str) -> str:
@@ -1059,7 +1067,8 @@ def gh_token(account: str) -> str:
         raise BoardError("no git user.name to pick a gh account by")
     # A token already in the environment would answer for every account.
     env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
-    result = run_gh(["auth", "token", "--user", account], env, "gh auth token")
+    result = run_gh(["auth", "token", "--user", account], env, "gh auth token",
+                    timeout=MINT_TIMEOUT)
     token = result.stdout.decode("utf-8", "replace").strip()
     if result.returncode or not token:
         raise BoardError(first_line(result.stderr) or f"no gh account {account} in the keyring")
