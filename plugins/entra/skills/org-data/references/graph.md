@@ -3,19 +3,20 @@
 Every call `org-data.py` makes, with the Learn page that sets its shape,
 its permission and its limits; then the one-off reads worth making by
 hand, and what a refusal means. All on Microsoft Graph v1.0, each page
-read on 2026-12-06.
+read on 2026-12-06 unless a line gives its own date.
 
 ## The read: every user with their manager
 
 ```http
-GET https://graph.microsoft.com/v1.0/users?$select=id,userPrincipalName,displayName,userType,accountEnabled,assignedLicenses,onPremisesSyncEnabled,department,jobTitle,companyName,officeLocation,employeeId,employeeType&$expand=manager&$top=999
+GET https://graph.microsoft.com/v1.0/users?$select=id,userPrincipalName,displayName,userType,accountEnabled,createdDateTime,assignedLicenses,onPremisesSyncEnabled,department,jobTitle,companyName,officeLocation,employeeId,employeeType&$expand=manager&$top=999
 ```
 
 - **`$select` is not optional.** By default the list returns "only a
   limited set of properties", among the audited ones `jobTitle` and
   `officeLocation` alone; `department`, `companyName`, `employeeId`,
-  `employeeType`, `accountEnabled`, `assignedLicenses`, `userType` and
-  `onPremisesSyncEnabled` each say "Requires `$select` to retrieve"
+  `employeeType`, `accountEnabled`, `createdDateTime`,
+  `assignedLicenses`, `userType` and `onPremisesSyncEnabled` each say
+  "Requires `$select` to retrieve"
   ([List users](https://learn.microsoft.com/graph/api/user-list),
   [user resource](https://learn.microsoft.com/graph/api/resources/user)).
 - **Pages hold 100 by default and 999 at most**, 500 where
@@ -49,6 +50,51 @@ GET https://graph.microsoft.com/v1.0/users?$select=id,userPrincipalName,displayN
   `User.Read.All`, `User.ReadWrite.All`, `Directory.Read.All`,
   `Directory.ReadWrite.All`; application `User.Read.All` and up. "Guests
   can't call this API" (List users).
+
+## The sign-ins read, on `fetch --sign-ins`
+
+```http
+GET https://graph.microsoft.com/v1.0/users?$select=id,signInActivity&$top=500
+```
+
+- **Its own request, sent first and joined on `id`**: the page's example selects
+  `signInActivity` with no `$expand` (List users, example 11, read
+  2026-12-22), and whether it combines with `$expand=manager` was not
+  checked. A page holds 500 at most.
+- **It needs "a Microsoft Entra ID P1 or P2 license and the
+  `AuditLog.Read.All` permission"** (List users, read 2026-12-22), beside
+  the main read's. **The token wants `Directory.Read.All` too**: with
+  `AuditLog.Read.All` alone it can be refused "intermittently" for a
+  licence the tenant holds, since the other permission reads the
+  licensing where it is not cached
+  ([premium licence error](https://learn.microsoft.com/troubleshoot/entra/entra-id/users-groups-entra-apis/b2c-or-tenant-premium-license-sign-in-activities),
+  read 2026-12-22). For a user, Reports Reader is the least role for the
+  activity logs
+  ([inactive accounts](https://learn.microsoft.com/entra/identity/monitoring-health/howto-manage-inactive-user-accounts),
+  read 2026-12-22); whether this read enforces it was not checked.
+  **A missing `Directory.Read.All` is a reason to try, not to stop**:
+  `fetch` sends this read first, so a refusal costs one call. The Azure
+  CLI's token, with `AuditLog.Read.All` and `Directory.AccessAsUser.All`
+  but not that scope, passed first time for a Global Reader
+  (observed 2026-12-22, az 2.90.0, one run), which does not show what
+  carried it.
+- **Only `lastSuccessfulSignInDateTime` means a sign-in**, so the script
+  keeps that one alone. `lastSignInDateTime` and
+  `lastNonInteractiveSignInDateTime` each record an attempt, successful
+  or not, and the last success is kept since 2023-12-01 with no backfill
+  ([signInActivity](https://learn.microsoft.com/graph/api/resources/signinactivity),
+  read 2026-12-22). One leaver's account read 2026-12-20, 2026-12-09 and,
+  for the last success, 2026-08-10: a password spray kept the first a day
+  old, and the second was a sign-in that failed with `700082` (observed
+  2026-12-21, one tenant).
+- **`none recorded` under `lastSuccessfulSignInDateTime` in
+  `findings.csv` has three causes in a read that worked**: an
+  account that never signed in or last did "before April 2020", which
+  comes back with no `signInActivity`
+  ([user resource](https://learn.microsoft.com/graph/api/resources/user),
+  read 2026-12-22); one whose last success came before 2023-12-01; and
+  one with failed attempts only. Where every user reads so, suspect the
+  licence or the permission first, as `fetch` notes.
 
 ## The writes
 
@@ -155,6 +201,26 @@ az rest --method get --url "https://graph.microsoft.com/v1.0/users/<id or user p
   the `$expand` is allowed
   ([List manager](https://learn.microsoft.com/graph/api/user-list-manager)).
   The call was not run here.
+- **One account's sign-ins are read by object id only**, with
+  `{"$select": "displayName,signInActivity"}` in the file. By user
+  principal name it answered `400`, "Get By Key only supports UserId and
+  the key has to be a valid Guid", where the same name with
+  `$select=createdDateTime` answered `200` (observed 2026-12-21, two
+  reads; Learn's Get user page does not say so).
+- **Before a report names an attempt's date, look the attempt up**: its
+  log entry says whether it failed. Match `lastSignInRequestId` to an
+  entry in v1.0's `/auditLogs/signIns`, which holds interactive and
+  successful federated sign-ins
+  ([List signIns](https://learn.microsoft.com/graph/api/signin-list),
+  read 2026-12-22). **That list has no entry for
+  `lastNonInteractiveSignInRequestId`, which proves nothing**: beta alone
+  returns those, for the filter
+  `signInEventTypes/any(t: t eq 'nonInteractiveUser')` beside a
+  `createdDateTime` range
+  ([List signIns, beta](https://learn.microsoft.com/graph/api/signin-list?view=graph-rest-beta),
+  read 2026-12-22; not run here). The logs go back 30 days under P1 or P2
+  ([data retention](https://learn.microsoft.com/entra/identity/monitoring-health/reference-reports-data-retention),
+  read 2026-12-22); past them, name the last success alone.
 - `GET /users/{id}/manager` answers `404` for a user with none (List
   manager), which is no error.
 - `GET /users/{id}/directReports` lists one level: it "doesn't support
@@ -180,7 +246,9 @@ seen from a tenant.
 | exit 3, `az gave no Microsoft Graph token` | not Graph's: `az` gave none | signed out, or the wrong pin: the user's `az login`, in the pinned tenant |
 | `401` | "Required authentication information is either missing or not valid for the resource" | an expired or foreign token: sign in again, or replace `GRAPH_TOKEN` |
 | `403` on the read | "The user does not have enough permission or does not have a required license" | no permission to list users, or a guest's sign-in |
-| `403` on a write | the same | no write permission or role: User Administrator or a custom role holding the three above, activated if eligible, or an app with the write permission |
+| `Neither tenant is B2C or tenant doesn't have premium license`, on the sign-ins | check the licence, then both permissions (premium licence error) | no premium licence: `fetch` without `--sign-ins`; or, in a licensed tenant, a token without `Directory.Read.All`: add it, though a rerun may pass |
+| any other `403` on the sign-ins | as on the read | sent first, so run `fetch` without `--sign-ins`: refused too, it is the `403` on the read; else no `AuditLog.Read.All`, or no Reports Reader role |
+| `403` on a write | the same as on the read | no write permission or role: User Administrator or a custom role holding the three above, activated if eligible, or an app with the write permission |
 | `404` on a write | "The requested resource doesn't exist" | the user was deleted since the fetch, or the folder is another tenant's: fetch again |
 | `400` on a write | "malformed or incorrect" | a value Graph rejects: read its message, correct the cell |
 | `429` after every retry | "Client application has been throttled" | wait, fetch again, and plan again: what already applied drops out of the plan |

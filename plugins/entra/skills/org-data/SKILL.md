@@ -20,11 +20,14 @@ approves, from one sheet.
 
 **Dated, and drilled from Microsoft Learn on 2026-12-06.** The bundled
 script's calls are built from those pages; `fetch` and `report` have
-run in one tenant (observed 2026-12-06), as has `apply --write`'s
+run in one tenant (observed 2026-12-06), as have `fetch --sign-ins`,
+`createdDateTime` and the shares by domain (observed 2026-12-22, Graph v1.0, one tenant),
+and `apply --write`'s
 `PATCH`, twice, each value read back by the `fetch` straight after
 (observed 2026-12-08, Graph v1.0); its manager `PUT` and `tree` only
-against a local stand-in for Graph, and `rename` and `values.csv` only
-on made-up users. A line marked *reported* was
+against a local stand-in for Graph; and
+`rename` and `values.csv` only on made-up users. A line marked
+*reported* was
 seen by a client repo's session in a small tenant on 2026-12-05 and
 relayed here, never re-run.
 
@@ -45,8 +48,9 @@ and stands, marked observed, only where no page covers it.
 **Not here.** Group design and membership rules. Tenant settings.
 Assigning licences, and creating, disabling or deleting users. Guests'
 profiles, beyond counting them. Extension and custom security
-attributes. `signInActivity`. The Organizational Data Service upload
-and the setup of HR provisioning, which step 4 only points to.
+attributes. The sign-in logs, beyond each user's last successful
+sign-in (step 2). The Organizational Data Service upload and the setup
+of HR provisioning, which step 4 only points to.
 
 ## 1. Pin the tenant and check who is signed in
 
@@ -84,7 +88,11 @@ az account get-access-token --resource-type ms-graph --query accessToken -o tsv 
 
 **A CI identity's token goes in `GRAPH_TOKEN`**, which the script reads
 before asking `az`: an app with the `User.Read.All` application
-permission to read, and step 5's to write.
+permission to read, and step 5's to write. An app's permissions are in
+the token's `roles` claim, as `scp` is "Only included for user tokens"
+([access token claims](https://learn.microsoft.com/entra/identity-platform/access-token-claims-reference),
+read 2026-12-22): decode `GRAPH_TOKEN` in place of `az`'s and read
+`.roles`.
 
 ## 2. Read every user
 
@@ -103,6 +111,20 @@ It asks `GET /users` with `$select` for what the audit reads,
 `$expand=manager` and `$top=999`, then follows `@odata.nextLink` until
 none comes back, and writes `users.json`, keeping only the manager's id.
 It prints the count of users and pages, never a row.
+
+**`--sign-ins` adds each user's last successful sign-in**, by a read
+of `id` and `signInActivity` sent before the rest. Offer it where the
+findings go to someone who will act on them, since nothing else read
+shows an account in use. It needs a Microsoft Entra ID P1 or P2 licence
+and `AuditLog.Read.All`
+([List users](https://learn.microsoft.com/graph/api/user-list), read
+2026-12-22), with `Directory.Read.All` beside it (`references/graph.md`
+§ "The sign-ins read"). Look for both permissions in the token first
+(step 1), which does not show the licence; with only
+`Directory.Read.All` missing, still try. A user may also need the
+Reports Reader role, Learn's least for the activity logs, though List
+users names none. Refused, it writes nothing: run `fetch` without the
+flag, which reads the rest unless the token cannot list users at all.
 
 - **A page is never the whole list.** `$top=999` with `$expand=manager`
   still paged at 100, its last page empty: 200 users came back in pages
@@ -136,12 +158,13 @@ uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/org-data.py" report "<folder>"
 licence-bound feature are for, and says how many users it left out as
 guests or disabled. `--include-guests` adds guests.
 
-It prints, as counts only: each attribute's share; how many spellings
+It prints counts, and no name but a domain's: each attribute's share,
+again for each user principal name domain where the audited span several; how many spellings
 each value spelled several ways has; how many values each attribute
 people share holds, and how many pairs of them are near; and the
 findings below. The spellings go to `spellings.csv`, every value to
-`values.csv`, the people behind each finding to
-`findings.csv`, bar the table's last two lines, counts whose people
+`values.csv`, the people behind each finding, with each account's dates,
+to `findings.csv`, bar the table's last two lines, counts whose people
 `fix-list.csv` lists as rows with no manager, and the sheet to fill to
 `fix-list.csv`.
 
@@ -151,8 +174,8 @@ findings below. The spellings go to `spellings.csv`, every value to
 | `set on nobody` | an attribute the tenant does not use | leave it, unless a rule or a feature needs it |
 | `spelled several ways` | one value in more than one spelling | pick one, and rename the rest (step 5) |
 | `values held` | how many values each attribute holds, and how many pairs may be one | the user reads `values.csv`; rename what is one value (step 5) |
-| `licensed-no-title-no-department` | a licence, and neither title nor department | a shared or service account: confirm, then keep it out of people rules |
-| `enabled-no-licence` | an enabled member with no licence | a leaver not disabled, or an account that needs none |
+| `licensed-no-title-no-department` | a licence, and neither title nor department | a shared or service account, or a person, often a new starter, whose profile was never filled: the user tells them apart by name in `findings.csv`; keep the first out of people rules, fill the second |
+| `enabled-no-licence` | an enabled member with no licence | a leaver not disabled, a new starter not licensed yet, or an account that needs none |
 | `manager-disabled`, `manager-unlicensed` | people report to an account that is off or holds no licence | move the reports to who manages them now |
 | `manager-not-a-user-read` | the manager is a contact or another object | check it is meant |
 | `reporting-cycle` | the manager links loop | break it: one of them reports elsewhere |
@@ -167,6 +190,32 @@ findings below. The spellings go to `spellings.csv`, every value to
   ([Org Explorer](https://learn.microsoft.com/viva/people-in-viva/introducing-org-explorer),
   read 2026-12-06). So read the manager's share and the count of trees,
   never the chart.
+- **Two of the findings mix people with shared accounts.** Of 42
+  licensed accounts with neither title nor department on one domain, 33
+  were shared, service or device accounts by name and 9 were people, 4 of
+  them created five weeks before and never signed in; among 30 enabled
+  with no licence sat one leaver's, under a password spray (observed
+  2026-12-21, one tenant). So never hand either list over as all one
+  kind. `findings.csv` dates each account in `createdDateTime`, and in
+  `lastSuccessfulSignInDateTime` where `fetch --sign-ins` read it: a
+  recent creation with no sign-in points to a new starter, and an old
+  last success to a leaver. **A date never proves a person**: a shared
+  account in use signs in as people do, and one made last week looks
+  like a new starter, so the name decides.
+- **`none recorded` is Graph's silence, not proof.** It keeps a last
+  success only since 2023-12-01, with no backfill
+  ([signInActivity](https://learn.microsoft.com/graph/api/resources/signinactivity),
+  read 2026-12-22), and no creation date for some users created or synced
+  before June 2018, while a synced user's is the day it first reached
+  Entra ([user](https://learn.microsoft.com/graph/api/resources/user),
+  read 2026-12-22). `not read` is a date `fetch` did not ask for or get.
+- **Compare two runs by domain, never by total.** The totals mix every
+  domain, so a company taken in reads as a change to the old one: a
+  department count rose by 26 on 26 accounts of a second domain, the
+  first domain's unchanged (observed 2026-12-21, one tenant). The lines
+  under `by user principal name domain` keep them apart. A domain can
+  name a company: say it to the user here, and in no repo, issue or
+  message to anyone else.
 - **A spelling matters by what reads it.** A membership rule's string
   operations "aren't case sensitive"
   ([dynamic membership rules](https://learn.microsoft.com/entra/identity/users/groups-dynamic-membership),
