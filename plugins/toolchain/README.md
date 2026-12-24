@@ -7,6 +7,8 @@ plugin fetches a tool only when it is missing from your `PATH`, and a
 machine that already has both, with `gh` installed and signed in,
 fetches and prints nothing. It also names a clone whose `pre-commit`
 hooks are not installed (§ "A clone without its pre-commit hooks").
+Signed in means `gh` holds a login: one GitHub no longer accepts passes
+the check, and `gh auth login` renews it.
 
 You rarely install it by name. A plugin that needs it, such as `git` or
 `fabric`, lists it in `dependencies`, and Claude Code installs it with
@@ -192,8 +194,11 @@ installed and changes nothing. Your `gh` sign-ins survive the uninstall.
 
 The hook never blocks a session, and every failure, a download blocked
 by a proxy included, ends at that message. It needs `bash`, `curl` or
-`wget`, and `sha256sum` or `shasum`, plus `tar` to unpack `uv` on Linux
-and macOS and `unzip` on Windows: Git for Windows ships all of them. On
+`wget`, and `sha256sum` or `shasum`, all of which Git for Windows ships,
+plus one tool to unpack `uv`: `tar` on Linux and macOS, and on Windows
+the `tar.exe` in Windows' own `System32` folder. Where that is missing
+or fails it tries `unzip`, which Git for Windows v2.56.1(2) does not
+ship (2026-12-22). On
 Windows without Git for Windows the hook cannot start, since Claude Code
 runs it in PowerShell, where `sh` is not found: **the plugin then
 provides nothing**, fetching no tool and naming none missing, and Claude
