@@ -11,6 +11,8 @@
       "source": "./plugins/fabric",
       "category": "data",
       "skills": [
+        "./skills/architecture",
+        "./skills/capacity",
         "./skills/catalog-governance",
         "./skills/data-items",
         "./skills/deploy",
