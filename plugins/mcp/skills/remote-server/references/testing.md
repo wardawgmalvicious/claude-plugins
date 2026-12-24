@@ -62,13 +62,19 @@ fails at once instead, for CI. `--protocol-era legacy|auto|modern`
 picks the revision; the default is `legacy` (Inspector docs, *CLI* and
 *Recipes*, read 2026-11-16). Never put a credential in the URL.
 
-**Claude Code holds to one era by two variables**, set before it
-starts: `MCP_SDK_GENERATION=v1` or `MCP_PROTOCOL_NEGOTIATION=legacy`
-keeps it on the older revision, and `MCP_SDK_GENERATION=v2` with
-`MCP_PROTOCOL_NEGOTIATION=auto` asks each HTTP, stdio or claude.ai
-connector server for the newer one, though a feature flag Claude Code
-fetches can still hold a given server back
-(code.claude.com, *MCP*, read 2026-11-21).
+**Claude Code holds to one era by `MCP_PROTOCOL_NEGOTIATION`**, set
+before it starts: `legacy` keeps it on the older revision, and `auto`
+asks each HTTP, stdio or claude.ai connector server for the newer one,
+though a feature flag Claude Code fetches can still hold a given server
+back. With the variable unset, Claude Code can skip asking a stdio
+server for 7 days, for example after the server exits when asked.
+**Never test the older revision by `MCP_SDK_GENERATION=v1`**: from
+v2.1.323 it starts a compatibility mode with weaker sign-in checks and
+no MCP tasks (`SKILL.md` § 1), and `auto` does nothing there. To see
+which mode a session ran in, start it with `claude --debug-file <file>`
+and search that file for `mcp runtime arm`: in compatibility mode the
+line ends `(source: env_v1_compat)`
+(code.claude.com, *MCP*, read 2026-12-22).
 
 **By `curl`**, the 2026-07-28 body is a JSON-RPC `tools/call` with
 `params.name`, `params.arguments` and a `_meta` naming the protocol

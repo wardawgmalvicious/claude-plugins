@@ -134,7 +134,13 @@ Allowed token audiences take the API's client ID (`auth.md` § 9).
    Under **OAuth client**, pick "Use Claude's published identity" or
    "Register automatically"; a client ID and secret are asked for only
    under "Use your own OAuth client" (support.claude.com, read
-   2026-11-16). **On a Pro, Max or Ultra plan, with no organization**,
+   2026-11-16). **Behind Entra, which has no DCR, the published
+   identity is CIMD** (claude.com, *Add a connector that isn't in the
+   directory*, read 2026-12-19), so it signs in only where the server
+   advertises Entra's OAuth 2.1 profile identifier and an administrator
+   has approved its scope, with the rest of `auth.md` § 9's CIMD bullet
+   met; behind `/v2.0`, only your own OAuth client does.
+   **On a Pro, Max or Ultra plan, with no organization**,
    `claude mcp add --web <name> https://<host>/mcp`, on Claude Code
    v2.1.330 or later under a claude.ai login, adds it from the terminal
    as a connector on the person's own account, taking a name and an
@@ -182,20 +188,35 @@ Allowed token audiences take the API's client ID (`auth.md` § 9).
    (code.claude.com, *Deploy self-hosted environments*, read 2026-12-05).
 
    **The organization's per-tool controls**: `ask` prompts on every
-   call, even under `bypassPermissions`, except in the desktop app,
-   which applies its ordinary permission rules instead; `blocked`
-   removes the tool in Claude Code, the desktop app and claude.ai chat
-   alike (code.claude.com, *MCP*, read 2026-11-21).
+   call, even under `bypassPermissions`, except in the desktop app's
+   local and SSH sessions, which apply their ordinary permission rules
+   instead. In `dontAsk` mode, or a `-p` run with nothing to answer the
+   prompt, Claude Code denies the call; a cloud scheduled task can run
+   without the tool rather than wait for approval, so where a task needs
+   it, an Owner removes the `ask` restriction. `blocked` removes the
+   tool in Claude Code, the desktop app and claude.ai chat alike
+   (code.claude.com, *MCP* and *Automate work with scheduled tasks*,
+   read 2026-12-22).
 5. **Retire what it replaces**: a local server or a plugin's `.mcp.json`
    for the same API, so a person does not hold two (observed
    2026-11-04, a client's design).
 
 ## 6. Where skills the server serves load
 
-Read from `SKILL.md` § 5. Skills over MCP is a beta in Claude Code, as
-of 2026-12-18:
+Read from `SKILL.md` § 5. Served skills load in claude.ai chats, from
+connectors alone, and in Claude Code, from connectors and other servers:
 
-- **Sessions.** v2.1.331 or later, and v2.1.347 for a claude.ai
+- **Chats.** On the web and in the desktop and mobile apps, on Pro, Max,
+  Ultra, Team and Enterprise plans. Never in a chat outside the unified
+  Claude experience, which combines chat and Cowork: a message box that
+  offers a choice of **Chat** or **Cowork** means the account doesn't have
+  it. Nor in one without a supported model, the next bullet's list, in
+  most with **Auto** selected in the model picker, or in an organization
+  with a compliance setting such as HIPAA. For members who sign in on a
+  Team or Enterprise plan, the organization turns skills on first, by the
+  connectors' settings below. Claude can ask the user before it loads one
+  (claude.com, *Serve skills from your MCP server*, read 2026-12-22).
+- **Claude Code sessions.** v2.1.331 or later, and v2.1.347 for a claude.ai
   connector's skills, which show tools but no skills before it
   (code.claude.com, *MCP*, read 2026-12-18); a Fable model or Opus 4.8, Sonnet 5,
   Haiku 5.5 or later, in a terminal, JetBrains, the VS Code extension
@@ -227,12 +248,11 @@ of 2026-12-18:
   Claude to use the skill, or from v2.1.332 send its command, which,
   like a command typed at the prompt, can load the skill without
   approval (code.claude.com, *MCP*, read 2026-12-18).
-- **In the desktop app, by server.** Skills from claude.ai connectors
-  are rolling out gradually in its local sessions, so use a terminal
-  session where they are missing, and are unsupported in its SSH and WSL
-  sessions. Desktop extensions and servers from
-  `claude_desktop_config.json` serve none (code.claude.com, *MCP*, read
-  2026-12-16).
+- **In the desktop app's Claude Code sessions, by server.** Skills from
+  claude.ai connectors load in local ones and are unsupported in SSH and
+  WSL ones. Desktop extensions and servers from
+  `claude_desktop_config.json` serve none
+  (code.claude.com, *MCP*, read 2026-12-22).
 - **Sign-in.** On under `/login` on Pro, Max and Ultra, with an API key
   or a Console login, and with a long-lived token from a Pro, Max,
   Ultra, Team or Enterprise plan, where the organization's default does
@@ -280,17 +300,55 @@ of 2026-12-18:
   skills can wait for the scan and meet its limits as a connector,
   `claude mcp add --web`'s included (§ 5), and do neither once
   `claude mcp add --transport http` writes it to Claude Code's own
-  config. A scanned skill holds at most
-  16 MiB and 512 files, and one with a `.zip` archive or a system file
-  such as `.DS_Store` does not load; one with compiled or minified
-  code, or an archive the scan can't open, can fail the scan
-  (code.claude.com, *MCP*, read 2026-12-15).
-- **Limits.** A server shows up to 100 skills; during the beta
-  Anthropic keeps skills off for some connectors, so ask the
-  provider whether it serves skills to Claude Code; and where a
-  connected server's `/mcp` page has no
-  **Protocol** row, the page says to confirm it serves 2026-07-28 or
-  later (code.claude.com, *MCP*, read 2026-12-15). Some servers list
-  skills only to v2.1.332 or later: on v2.1.331 that shows as a
-  **Protocol** row with no **View skills** option (code.claude.com,
+  config. A scanned skill with a `.zip` archive or a system file such as
+  `.DS_Store` does not load, and one with compiled or minified code, or an
+  archive the scan can't open, can fail the scan
+  (code.claude.com, *MCP*, read 2026-12-22). A changed, added or removed
+  file makes a new version, and the scan starts when Claude first tries to
+  load it, fetching the listed files from the server; it can take several
+  minutes. Return them all in less than 55 seconds in total, and keep each
+  path to 400 bytes and 10 segments, the skill's folder included, in
+  letters, digits, `.`, `-` and `_`
+  (claude.com, *Serve skills from your MCP server*, read 2026-12-22).
+- **Limits on every skill.** 100 skills and 512 KiB of list per server;
+  512 files and 16 MiB per skill, which the MCP page gives for scanned
+  skills alone; and 1 MB per `SKILL.md`, with 32 KiB of frontmatter as
+  JSON. For a server added directly, as by `claude mcp add`, Claude Code
+  skips the frontmatter limit and the scan's, so a skill that loads there
+  can still fail as a connector's: check both sets yourself
+  (claude.com, *Serve skills from your MCP server*, read 2026-12-22).
+- **What the server owes.** Serve 2026-07-28 over Streamable HTTP, or
+  stdio for Claude Code, and keep answering `initialize` for the revisions
+  already served. In the results of `skills/list`, `skills/get` and
+  `resources/read`, send `resultType: "complete"`, an integer `ttlMs` and
+  a `cacheScope` of `"public"` or `"private"`, and answer all three even
+  where a request's capabilities don't name the extension. Each load from
+  a connector calls `skills/get`, and Claude Code also calls
+  `resources/list`, where an empty list is enough. Name no skill
+  `anthropic-skills`, a reserved name for which Claude can hide all the
+  server's skills, and never send `"resources": "dynamic"`. A tool that
+  does a skill's job stays in `tools/list`, its calls accepted even where
+  the request declares the extension, for the chats and sessions that load
+  no skill
+  (claude.com, *Serve skills from your MCP server*, read 2026-12-22).
+- **The SDKs.** TypeScript's `@modelcontextprotocol/server` 2.5.0 declares
+  the extension, computes the digests and answers the three methods, served
+  with `createMcpHandler` or `serveStdio`: a server started by
+  `server.connect()` on a Streamable HTTP or stdio transport refuses
+  `server/discover`, and Claude lists no skills. Python's `mcp` 2.3.0 has
+  no skills helper
+  (claude.com, *Serve skills from your MCP server*, read 2026-12-22). The
+  TypeScript `extensions` option is experimental: its wiring "may change in
+  a minor release"
+  (ts.sdk.modelcontextprotocol.io, *Skills*, read 2026-12-22).
+- **Skills that don't show.** Anthropic keeps skills off for some
+  connectors, so ask the provider whether it serves skills to Claude Code;
+  and where a connected server's `/mcp` page has no **Protocol** row, the
+  page says to confirm it serves 2026-07-28 or later
+  (code.claude.com, *MCP*, read 2026-12-22). After a connector starts to
+  serve 2026-07-28 its skills can take a day to show, and a changed list
+  can take hours to show in chats
+  (claude.com, *Serve skills from your MCP server*, read 2026-12-22). Some
+  servers list skills only to v2.1.332 or later: on v2.1.331 that shows as
+  a **Protocol** row with no **View skills** option (code.claude.com,
   *MCP*, read 2026-12-09).

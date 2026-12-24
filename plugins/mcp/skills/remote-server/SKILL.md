@@ -23,16 +23,15 @@ docs, and from one client's server, a TypeScript connector live as two
 organization connectors since 2026-11-13, cited by kind. Past
 `references/`, the MCP spec at
 `https://modelcontextprotocol.io/specification/<revision>/` (any page,
-`.md` appended, by `curl`), claude.com's connector docs at
-`https://claude.com/docs/connectors/building/<page>.md` by `curl`,
+`.md` appended, by `curl`), claude.com's docs, `connectors/building/` and
+`plugins/`, at `https://claude.com/docs/<path>.md` by `curl`,
 `https://code.claude.com/docs/en/mcp.md` by `curl` or the
 `claude-code-docs` server, the Skills extension's page (*MCP
 extensions*) at
 `https://modelcontextprotocol.io/extensions/skills/overview.md` by
-`curl`, and on GitHub, raw by `curl`, its specification (*ext-skills*),
-`specification/beta/skills.mdx` in `modelcontextprotocol/ext-skills`,
-and the SDK's `docs/` (`modelcontextprotocol/typescript-sdk`, `main` for
-v2, `v1.x` for v1). A live page that contradicts a line here wins: say so,
+`curl`, and on GitHub, raw by `curl`, the SDK's `docs/`
+(`modelcontextprotocol/typescript-sdk`, `main` for v2, `v1.x` for v1).
+A live page that contradicts a line here wins: say so,
 act on the page, and route the fix by `capture-learning`, bar a dated
 measured line that names the page it overrules and the call that
 measured it, which a page changed since its date sends back to
@@ -47,9 +46,9 @@ plugin packaging: `ship-plugin`. The upstream API's own calls: that API's
 skill. Managed identities and role assignments on Azure: `access`. Azure App
 Service as a host: `app-service`, where a repo has it. Python and Rust
 servers, bar `rmcp`'s lines in § 2 and `references/`, other hosts and
-directory submission were not drilled, nor were file transfers, in beta
+directory submission were not drilled, nor were file transfers
 (§ 1): an organization connector added by URL gets no files, its server no
-error (claude.com, *Support file uploads and downloads*, read 2026-11-30).
+error (claude.com, *Support file uploads and downloads*, read 2026-12-22).
 
 Detail lives in `references/`: `auth.md` (the two token shapes and the
 ways outside OAuth, discovery, registration, tokens, the confused
@@ -69,15 +68,15 @@ post-deploy checks, App Service, the rollout, served skills' reach) and
 Bad Request`, while a dual-era server answers `initialize` and serves
 the older revision (versioning, compatibility matrix, read 2026-11-16).
 
-**Claude's hosted chats need 2026-07-28 for three features, each
+**Claude's hosted chats need 2026-07-28 for four features, each
 limited**, and their sign-in still names the older revisions: "Claude
 follows the 2025-03-26, 2025-06-18, and 2025-11-25 authorization
 specifications"
 (claude.com, *Build an MCP server for Claude*, read 2026-11-30).
-File transfers, in beta, need 2026-07-28 served "along with the
-revisions that you serve today", and only for a connector added from
-the Connectors Directory
-(claude.com, *Support file uploads and downloads*, read 2026-11-30).
+Served skills are one (§ 5). File transfers, on an experimental
+extension, need 2026-07-28 served "along with the revisions that you
+serve today", and a connector added from the Connectors Directory
+(claude.com, *Support file uploads and downloads*, read 2026-12-22).
 MCP tasks reach claude.ai connectors on 2026-07-28 in self-started cloud
 sessions and routines on Anthropic's hosting, new cloud Cowork sessions, new
 chats on Pro, Max, Ultra, Team and Enterprise, not every existing one, Free
@@ -93,9 +92,8 @@ form, which the spec forbids and a chat does not mask
 (claude.com, *Ask the user for input with MCP elicitation*, read
 2026-12-09). Claude Code's
 v2 runtime asks HTTP, stdio and claude.ai connector servers whether they
-speak the newer revision and uses it where they do, the connectors of
-cloud and Remote Control sessions included
-(code.claude.com, *MCP*, read 2026-11-30). **So a server for claude.ai
+speak the newer revision and uses it where they do
+(code.claude.com, *MCP*, read 2026-12-22). **So a server for claude.ai
 must keep serving legacy clients**: "Some Claude connections use the
 older `initialize` handshake without asking first". Where Claude does
 ask, it is by `server/discover`: "Answer within a second or two and list
@@ -103,16 +101,16 @@ ask, it is by `server/discover`: "Answer within a second or two and list
 `initialize`" (claude.com, *Ask the user for input with MCP
 elicitation*, read 2026-12-09).
 
-**Claude Code picks its runtime at startup**: v2 from v2.1.232 where it
-fetches feature flags, and by default from v2.1.274 where it does not,
-as on Bedrock, Foundry, a Claude apps gateway or with telemetry off.
-`MCP_SDK_GENERATION=v1|v2` pins the runtime and
+**From v2.1.323, Claude Code has the v2 runtime only.**
 `MCP_PROTOCOL_NEGOTIATION=auto|legacy` decides whether it asks, though a
 feature flag Claude Code fetches can hold one server on the older revision
-(`testing.md` § 2). **v2 adds two sign-in checks**: it fails a sign-in
-whose authorization response names an unexpected issuer, and sends
-credentials only to a token endpoint on HTTPS or at `localhost`,
-`127.0.0.1` or `::1` (code.claude.com, *MCP*, read 2026-11-21).
+(`testing.md` § 2). Claude Code fails a sign-in whose authorization response
+names an unexpected issuer, and sends credentials only to a token endpoint
+on HTTPS or at `localhost`, `*.localhost`, `127.0.0.1` or `::1`.
+**`MCP_SDK_GENERATION=v1` starts a compatibility mode without either
+check**, on the older handshake and with no MCP tasks: a mix-up attack's
+sign-in can complete, and credentials can cross the network unencrypted
+(code.claude.com, *MCP*, read 2026-12-22).
 
 **The TypeScript SDK split the same way.** `main` is v2,
 `@modelcontextprotocol/server`, implementing 2026-07-28; v1,
@@ -367,41 +365,43 @@ changes it.
   `skills/list` and `skills/get` with each skill's frontmatter and a
   manifest of every file's size and SHA-256 digest, and serves the files
   by `resources/read`, on 2026-07-28 or later
-  (MCP extensions, *Skills*, read 2026-12-05). **Its reach is a beta's,
-  in Claude Code**, from v2.1.331, v2.1.347 for a connector's: a terminal,
-  JetBrains, VS Code, local desktop sessions (connectors' rolling out), and
-  cloud ones from claude.ai/code or the desktop or mobile app; never
-  `claude -p`, routines, project threads or self-hosted ones; off under a
-  Team or Enterprise `/login` until an Owner turns it on for connectors, or
-  managed settings set `disableDirectMcpSkills` to `false` for other
-  servers. **Anthropic scans some connectors' skills**, never other servers'
-  (code.claude.com, *MCP*, read 2026-12-18). `deployment.md` § 6 has which,
-  and each session and limit. No page read says a claude.ai chat loads them.
+  (MCP extensions, *Skills*, read 2026-12-05). **Claude Code loads them,
+  and claude.ai chats load a connector's.** Claude Code does from v2.1.331,
+  v2.1.347 for a connector's, in a terminal, JetBrains, VS Code, local
+  desktop sessions, and cloud ones from claude.ai/code or the desktop or
+  mobile app; never `claude -p`, routines, project threads or self-hosted
+  ones. Chats do on paid plans, bar one outside the experience that combines
+  chat and Cowork, one without a supported model, most on **Auto**, and any
+  in an organization with a compliance setting such as HIPAA
+  (claude.com, *Serve skills from your MCP server*, read 2026-12-22). Under a
+  Team or Enterprise sign-in all are off until an Owner turns connectors' on
+  and, for other servers, managed settings set `disableDirectMcpSkills` to
+  `false`. **Anthropic scans some connectors' skills**, never other servers'
+  (code.claude.com, *MCP*, read 2026-12-22). `deployment.md` § 6 has which,
+  each session and limit, the server's rules and the TypeScript SDK's helper.
   **Against a companion plugin's skills**, the MCP page puts a skill the
   same for every user in the plugin, which server users must also install,
   and serves one that depends on the user's account; a skill in both
   shows twice, and a served one gets no `allowed-tools` or `!` commands
   (code.claude.com, *MCP*, read 2026-12-15). A served skill changes with
-  the server's deploy, once any scan passes, with no plugin release, but
-  a plugin enabled by settings also loads in `-p` and CI runs
+  the server's deploy and no plugin release, once any scan passes and chats
+  catch up. **Only a plugin's skills load** in `-p` and CI runs, enabled by
+  settings
   (code.claude.com, *Manage Claude Code plugins for your organization*, read 2026-12-05),
-  and the same format installs on claude.ai
-  (code.claude.com, *Plugins overview*, read 2026-12-05), so workflow
-  those need stays in the plugin. **Against a guide the server serves**,
-  it arrives as a skill, not a tool description sending Claude
-  elsewhere, and a guide built from the upstream's current definitions,
-  stable from list to read, can publish an ordinary manifest:
-  `"resources": "dynamic"` is for a skill "generated dynamically, such
-  that stable digests cannot be published", which a host may decline
-  (ext-skills, *Skills* specification, § "Resources", read 2026-12-05),
-  and no page read says whether Claude Code loads one. The cost is
+  and, added on claude.ai, in chats on Free or with Chat and Cowork separate
+  (claude.com, *Plugin feature support across platforms*, read 2026-12-22),
+  so workflow any of those need stays in the plugin. **Against a guide the
+  server serves**, it arrives as a skill, not a tool description sending
+  Claude elsewhere, and one built from the upstream's current definitions,
+  stable from list to read, can publish an ordinary manifest, never the
+  `"resources": "dynamic"` claude.com's page says not to send. The cost is
   approval: "A changed, added, or removed file revokes that approval"
   (MCP extensions, *Skills*, read 2026-12-05), and the terminal's
   **Allow this version**, "if shown", holds "until the skill's files
   change" (code.claude.com, *MCP*, read 2026-12-15). So each upstream
   change that alters the guide is approved again where a prompt shows,
-  and a scanned connector's waits for its scan; outside the beta's
-  reach the guide stays a tool.
+  and a scanned connector's waits for its scan. Keep the guide a tool too,
+  for chats and sessions that load no skill (claude.com's page, above).
 - **A guide the server serves, only where tools arrive without a
   release**, defined in the upstream: one client's server answers a
   `<prefix>_tool_guide` call with each such tool's guide, and the tool's
@@ -479,9 +479,9 @@ wrong connector, since production and sandbox sit side by side
 - **An Owner or Primary Owner adds it** under Organization settings >
   Connectors, and on Enterprise anyone with a custom role that includes
   Manage access to Libraries; then each person connects
-  (support.claude.com, read 2026-11-16). Under OAuth client, "Use
-  Claude's published identity" or "Register automatically" takes no
-  client ID; only "Use your own OAuth client" does (same page).
+  (support.claude.com, read 2026-11-16). Only "Use your own OAuth
+  client" takes a client ID (same page), and behind Entra's `/v2.0` it
+  is the only one that signs in: `references/auth.md` § 9.
 - **Claude Code fetches organization connectors only under a claude.ai
   login**: not with `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
   `apiKeyHelper`, a third-party provider or a profile active, nor with a

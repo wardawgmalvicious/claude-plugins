@@ -50,7 +50,19 @@ connectors*, read 2026-12-05):
 - **The 401 must come from HTTP, before the MCP SDK runs**: a
   `WWW-Authenticate` on a 200 is ignored, and a tool handler's answer
   is always a 200 (claude.com, *Authentication* and *Lazy
-  authentication*, read 2026-11-16).
+  authentication*, read 2026-11-16). **An invalid token gets the 401, an
+  outage stays a 5xx.** Behind `requireBearerAuth` the verifier throws,
+  for a token that is invalid, the invalid-token error its gate tests
+  for; a missing scope is § 8's 403 instead. A plain
+  error, such as a JWT library's own, answers `500`, so the verifier
+  rethrows as invalid only what faults the token, never a failed
+  signing-key fetch, which would send every connected person to sign in
+  again (SDK `bearerAuth.ts`, `v1.x` and `main`, read 2026-12-22). The
+  lazy authentication page's example server has its own gate, whose
+  check returns `false` to refuse, and there a check that throws answers
+  `500`, even for public tools, while Claude starts sign-in only on a
+  `401` (claude.com, *Lazy authentication for MCP servers*, read
+  2026-12-22).
 - **Claude Code reads the resource metadata first**, then falls back to
   RFC 8414 metadata at `/.well-known/oauth-authorization-server`; its
   page names no OpenID Connect step, and `oauth.authServerMetadataUrl`
@@ -97,9 +109,11 @@ connectors*, read 2026-12-05):
   registrations need an expiry: one client's server drops a client
   unused for 30 days (observed 2026-11-13, SDK 1.32.1).
 - **Behind Entra there is no DCR to fall back to**, and the discovery
-  document of its default `/v2.0` issuer advertises no CIMD either, so
-  the connector needs a client registered in the tenant, or the server
-  advertises Entra's versioned CIMD identifier: § 9.
+  document of its `/v2.0` issuer advertises no CIMD either, so there
+  the connector needs a client registered in the tenant; the OAuth 2.1
+  profile identifier, which Microsoft's guide has the server advertise,
+  advertises CIMD, though for `organizations` it does not reliably list
+  `"none"`, which this section's first bullet needs beside it: § 9.
 - **Admit only Claude's redirects.** Hosted apps: exactly
   `https://claude.ai/api/mcp/auth_callback`. Claude Code: a loopback
   redirect on any port, `http://localhost/callback` and
@@ -272,12 +286,14 @@ Send it from § 1's HTTP gate, as the 401, never inside a tool result.
   `scope` falls back to discovery's choice: the 401's `scope`, then the
   resource metadata's `scopes_supported`, then the authorization server
   metadata's (same page).
-- **In Claude Code the call fails instead**, `needs additional
-  permissions` naming the scope, and `/mcp` flags the server for
-  re-authentication; with `oauth.scopes` pinned, that requests the
-  pinned set, not the scope the server named, so the scope is added to
-  the pin first (code.claude.com, *MCP*, § "Restrict OAuth scopes", read
-  2026-11-21).
+- **In Claude Code the call can fail instead**, `needs additional
+  permissions` naming the scope, and `/mcp` then shows the server as
+  needing authentication. Signing in again requests the scope the server
+  named, unless `oauth.scopes` or `authServerMetadataUrl` is set, when
+  it requests that setting's scopes instead, so a scope missing from a
+  pinned `oauth.scopes` is added to the pin first (code.claude.com,
+  *MCP*, § "Add a scope the server asks for", and *Error reference*,
+  § "MCP server needs you to sign in again", read 2026-12-22).
 
 ## 9. Entra as the identity provider
 
@@ -334,6 +350,31 @@ sign-in was run here for any line below:
   `https://mcp.contoso.com/mcp/mcp.access`, while the token's `scp`
   holds `mcp.access` (same page). A server matching `scp` against the
   advertised string refuses every token.
+- **Advertise Entra's OAuth 2.1 profile identifier in
+  `authorization_servers`**,
+  `https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08`, the
+  identifier alone, with no `/.well-known` path: "Its metadata includes
+  the PKCE support that MCP clients check for before sign-in" (the
+  guide, read 2026-12-19), and its discovery document adds
+  `client_id_metadata_document_supported` to what `/v2.0`'s carries
+  (Learn, *OAuth and OpenID Connect protocol versions and standards
+  support*, read 2026-12-19). **It changes no access token**: `iss`
+  keeps the `/v2.0` form, while this document's own `issuer` ends
+  `/oauth21/2026-08` (observed 2026-12-15 by `curl`; the guide, read
+  2026-12-19), so set the issuer the server expects to the `/v2.0` one:
+  "Don't equate the versioned discovery identifier with the token's
+  tenant-specific `/v2.0` issuer" (Learn, *Configure a client to use a
+  Client ID Metadata Document*, read 2026-12-19). For `organizations`,
+  validate it as the next bullet's Learn section says.
+  **For a client registered in
+  the tenant, the profile changes sign-in**: PKCE is required, the
+  implicit and password flows are gone, and a redirect URI must match
+  exactly, encoded characters included (Learn, *OAuth and OpenID
+  Connect protocol versions*, § "What changes from v2.0", read
+  2026-12-19). No page says whether Entra still ignores a loopback
+  redirect's port there, which § 2's Claude Code redirect on any port
+  needs, and no sign-in was run here: test a Claude Code `--client-id`
+  sign-in against the profile before relying on it.
 - **Name the tenant by its ID in `authorization_servers`, never its
   domain**: Entra's discovery document for `<name>.onmicrosoft.com`
   gives the ID form as its `issuer`, for the `/v2.0` and the versioned
@@ -343,8 +384,13 @@ sign-in was run here for any line below:
   Discovery*, 2026-07-28, read 2026-12-15). So a domain-form entry fails
   every spec client at discovery, while the server's own validation,
   which takes the issuer from the `/v2.0` document it fetched, still
-  passes; on the versioned route, the CIMD bullet below says which
-  issuer tokens carry.
+  passes. For a server any organization's people sign in to, the guide
+  names `organizations` in the ID's place (read 2026-12-19). **Each
+  token's `iss` then names the signer's own tenant**, so an issuer
+  copied from either discovery document refuses every token: validate
+  it as Learn's *Access tokens in the Microsoft identity platform*,
+  § "Multitenant applications", says (read 2026-12-19). The CIMD bullet
+  below weighs `organizations`' document.
 - **Entra has no Dynamic Client Registration**: it "doesn't publish an
   RFC 7591 registration endpoint" (Learn, *Configure dynamic client
   registration*, read 2026-12-15), and its `/v2.0` document advertises
@@ -358,20 +404,23 @@ sign-in was run here for any line below:
   `AADSTS7000218`, and one under Mobile and desktop applications makes
   it public (Learn, *Error AADSTS7000218 when a confidential client
   application authenticates to Microsoft Entra ID*, read 2026-12-15).
-  That `/v2.0` document also omits `code_challenge_methods_supported`,
-  which § 3 has a spec client refuse, where the versioned one below
-  lists `["plain","S256"]` (observed 2026-12-15 by `curl`). The
+  **A server still advertising `/v2.0` meets a second gap**: that
+  document omits `code_challenge_methods_supported`, which § 3 has a
+  spec client refuse, where the profile identifier's lists
+  `["plain","S256"]` (observed 2026-12-15 by `curl`). The
   TypeScript SDK's client proceeds without the field and refuses only a
   list lacking S256 (SDK `client/auth.ts`, `v1.x` and `main`, read
   2026-12-15). Claude Code 2.1.348's binary holds the SDK's refusal,
   `Incompatible auth server: does not support code challenge method`,
   but not readably its condition, and no page says what either Claude
-  does, so test a sign-in from each before settling on `/v2.0`.
-- **Or advertise the versioned identifier, for CIMD in public preview**:
-  `https://login.microsoftonline.com/<tenant-id>/oauth21/2026-08`, since
-  the `/v2.0` one "doesn't select the versioned CIMD endpoints" (the
-  guide). Microsoft lists Claude and Claude Code as tested CIMD clients,
-  yet says to prefer a registered client where one is possible, and its
+  does, so test a sign-in from each before keeping `/v2.0`.
+- **Behind the profile identifier, Claude can sign in by CIMD, in
+  public preview**, as `/v2.0` cannot: where CIMD "isn't discovered",
+  Microsoft's fix is the versioned discovery document (Learn,
+  *Configure a client to use a Client ID Metadata Document*, read
+  2026-12-19). Microsoft lists Claude and Claude Code as tested CIMD
+  clients, yet says to prefer a registered client where one is possible,
+  and its
   preview processes no keys in a metadata document, so § 2's
   `/confidential_client` route has nothing to authenticate with (Learn,
   *Client ID Metadata Documents in Microsoft Entra ID*, read
@@ -387,13 +436,7 @@ sign-in was run here for any line below:
   Microsoft Entra ID*, read 2026-12-15). Microsoft's table gives two,
   `https://claude.ai/oauth/mcp-oauth-client-metadata` for Claude and
   `https://claude.ai/oauth/claude-code-client-metadata` for Claude Code
-  (*Client ID Metadata Documents*), each its own app ID. A token's
-  `iss` keeps the `/v2.0` form, while this document's own `issuer` ends
-  `/oauth21/2026-08` (observed 2026-12-15 by `curl`), so set the issuer
-  the server expects to the `/v2.0` one: "Don't equate the versioned
-  discovery identifier with the token's tenant-specific `/v2.0` issuer"
-  (Learn, *Configure a client to use a Client ID Metadata Document*,
-  read 2026-12-16).
+  (*Client ID Metadata Documents*), each its own app ID.
 - **Expect a v2.0 token's claims, and check each**: `iss` is
   `https://login.microsoftonline.com/<tenant-id>/v2.0`, `aud` the API's
   client-ID GUID and `scp` the short scope; validate signature, issuer,
