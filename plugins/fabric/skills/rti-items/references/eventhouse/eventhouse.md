@@ -263,14 +263,28 @@ ingestion into the source table:
 ## External Tables (OneLake / ADLS)
 
 ```kql
-.create external table ExternalSales (
-    OrderDate: datetime, ProductId: string, Quantity: int, Amount: real
-) kind=storage
-dataformat=parquet
+.create external table ExternalSales
+kind=delta
 ( h'abfss://workspace@onelake.dfs.fabric.microsoft.com/lakehouse.Lakehouse/Tables/sales;impersonate' )
 
 external_table("ExternalSales") | where OrderDate > ago(30d) | summarize sum(Amount) by ProductId
 ```
+
+**A lakehouse `Tables/` folder holds a Delta table, so declare it
+`kind=delta`** at the table's root folder. With no column list, the schema
+is inferred from the delta log. A schema given there overrides the table's
+own, and a column it names that the table lacks, or types incompatibly, is
+filled with nulls
+([delta external tables](https://learn.microsoft.com/kusto/management/external-tables-delta-lake?view=microsoft-fabric),
+read 2026-12-22).
+
+**`kind=storage` with `dataformat=parquet` is for loose files**, such as a
+lakehouse `Files/` folder, and takes the column list
+([Azure Storage external tables](https://learn.microsoft.com/kusto/management/external-tables-azure-storage?view=microsoft-fabric),
+read 2026-12-22). Over a Delta folder it would also read the files an
+update, delete or compaction replaced and `VACUUM` has not yet removed,
+returning deleted or duplicate rows with no error (reasoned from the two
+formats, not observed in Fabric).
 
 **An external table over OneLake-secured data enforces OneLake security
 for the querying user**: Eventhouse applies the OneLake roles' RLS and
@@ -279,6 +293,62 @@ CLS at GA
 read 2026-11-14), and the GA post says object-level security too
 (reported: Fabric blog `ba-p/5377875`, 2026-11-04). The roles and
 engines are the `security` skill's.
+
+**A query acceleration policy caches an external delta table**, such as a
+OneLake shortcut, for high-performance queries, and its `Hot` is the
+rolling period of data cached
+([overview](https://learn.microsoft.com/fabric/real-time-intelligence/query-acceleration-overview),
+read 2026-12-22).
+
+**Smart hot cache (preview) adjusts `Hot` itself**, between a `MinHot` and
+a `MaxHot` you set
+([smart hot cache](https://learn.microsoft.com/kusto/management/smart-hot-cache?view=microsoft-fabric),
+read 2026-12-22; Learn warns that functionality and syntax can change
+before GA):
+
+```kusto
+.alter external table MyExternalTable policy query_acceleration '{"IsEnabled": true, "MinHot": "1.00:00:00", "MaxHot": "30.00:00:00", "Profile": "Performance"}'
+```
+
+**`.alter` replaces the whole policy**, so that command is for a table
+with none, or one whose policy you mean to rewrite. On a table that has
+one, read it first and change it with `.alter-merge`, which updates
+properties without replacing the rest, and adds to `HotWindows`
+([.alter-merge](https://learn.microsoft.com/kusto/management/alter-merge-query-acceleration-policy-command?view=microsoft-fabric),
+read 2026-12-22):
+
+```kusto
+.show external table MyExternalTable policy query_acceleration
+```
+
+```kusto
+.alter-merge external table MyExternalTable policy query_acceleration '{"IsEnabled": true, "MinHot": "1.00:00:00", "MaxHot": "30.00:00:00"}'
+```
+
+On the Kusto emulator (2026-12-22; not yet run in Fabric):
+
+- An `.alter` naming no `HotWindows` or `MaxAge` emptied the one and put
+  the other back to 5 minutes. One leaving out a `HotDateTimeColumn` the
+  policy held was refused instead, a 400 `BadRequest`.
+- `.alter-merge` of the bounds onto a static policy left its `Hot` where
+  that lay inside them, and raised it to `MinHot` where it lay below.
+
+How smart hot cache then behaves:
+
+- Once a day it sets `Hot` from the 95th percentile (P95) query lookback
+  over the previous seven days, held within the range. That adjustment
+  moves only the rolling period, never `HotWindows`.
+- `Profile` decides what happens with no query signal: `Performance`, the
+  default, keeps the current `Hot`; `Cost` sets it to `MinHot`.
+- Set `MinHot` and `MaxHot` together, `MinHot` no greater than `MaxHot`
+  and at least one day. Breaking any of the three answered a 400
+  `BadRequest` naming no property (Kusto emulator, 2026-12-22; not yet run
+  in Fabric).
+- Leave `Hot` out: the system manages it, starting at `MinHot` on a new or
+  replaced policy; a merged one is the `.alter-merge` result above. The
+  same emulator accepted a `Hot` sent with both bounds, so no error says
+  it was left in.
+- Equal `MinHot` and `MaxHot` give a static `Hot` period.
 
 ## Permission Model
 
@@ -392,11 +462,39 @@ it returned, `0` for a poll with nothing to send (observed once that
 day; Learn's `.show queries` page gives `ResultSetStatistics` no shape,
 read 2026-11-07; a `RowsCount` path reads null, silently).
 
+**An idle eventhouse pays for whoever polls it.** Eventhouse UpTime bills
+the seconds it is active, shown on the eventhouse and not on the item
+that woke it
+([consumption](https://learn.microsoft.com/fabric/real-time-intelligence/real-time-intelligence-consumption),
+read 2026-12-22), so a poll costs its wake, not its query. One alert
+query every 15 minutes kept an idle one up about 5 minutes a time, 8
+hours a day (observed 2026-12-22, one client estate, from metered UpTime).
+Where an idle one shows UpTime, read `.show queries` for `Application`
+and `ClientActivityId` first, then count the minutes of the day in which
+rows arrive.
+
 ## Cross-Database Queries
 
 ```kql
 database("OtherDB").OtherTable | take 10
 ```
+
+**A stored function that reads another database is checked at create**,
+so deploy that database's objects first. Without them
+`.create-or-alter function` fails `Semantic error: … Failed to resolve
+table or column expression named '<view>' in Database='<db>'` (observed 2026-12-21, one client estate).
+`skipvalidation` defaults to `false`
+([.create-or-alter function](https://learn.microsoft.com/kusto/management/create-alter-function?view=microsoft-fabric),
+read 2026-12-21): pass `skipvalidation = "true"` only where the order
+cannot be kept, then run the function once. Git writes functions into
+`DatabaseSchema.kql` with it `"true"`, so one that arrives by Git sync
+probably lands unchecked and fails at its first query (inferred).
+
+**Its callers need both databases**: "you must have viewer permission to
+the default database and to every other database referenced in the query"
+([Cross-cluster and cross-database queries](https://learn.microsoft.com/kusto/query/cross-cluster-or-database-queries?view=microsoft-fabric),
+read 2026-12-21). So a function placed in a second database neither
+narrows nor widens who can read.
 
 ## Graph semantics
 
@@ -417,6 +515,7 @@ preview: [references/graph-operators.md](references/graph-operators.md).
 | `Request is invalid and cannot be executed` (400), after `General_BadRequest:` or `BadRequest_EntityNotFound:` | Not the audience, whose 401 says *processed*. `General_BadRequest` answered a query naming a column the table lacks, without naming it, on `/v1/` and `/v2/rest/query` alike; `BadRequest_EntityNotFound` a `db` the engine does not know (2026-10-24) | `T \| getschema` for the columns; the database's item ID for `db` (*Connection*) |
 | `dynamic` column shows as string | Stored as string: a `string`-typed column, or a value that never parsed. JSON text streamed into a `dynamic` column was parsed on ingestion (once, 2026-10-12); invalid JSON is untested | Check the column's type (`getschema`); wrap with `parse_json(col)` or `todynamic()` |
 | `Forbidden (403)` on management commands | Insufficient role | Need `admin` or `ingestor` database role |
+| `429`, `Request is denied due to throttling`, on every query, while background work on the capacity still runs | The capacity is in its interactive rejection stage, 60 minutes of future use, which refuses other interactive requests too. Real-Time Intelligence skips the 20-second delay of the stage before it ([throttling](https://learn.microsoft.com/fabric/enterprise/throttling#throttling-behavior-is-specific-to-fabric-workloads), read 2026-12-22), where an eventhouse only loses autoscale and may answer slower ([throttling logs](https://learn.microsoft.com/fabric/real-time-intelligence/monitor-logs-capacity-throttling), read 2026-12-22) | Its end shows in the capacity's *Interactive rejection %*, not its delay %: a 15-minute pipeline failed while the first was over 100 and completed once it fell, the second still near 120 (observed 2026-12-22, one client estate). Wait for that, or take [Learn's ways to stop it sooner](https://learn.microsoft.com/fabric/enterprise/throttling#how-to-stop-throttling-when-it-occurs) to the capacity admin. With workspace monitoring on, a table logs the eventhouse's throttling state ([workspace-monitoring.md](references/workspace-monitoring.md)) |
 | OneLake / ADLS ingest auth fails | Missing `;impersonate` on URI | Append `;impersonate` to the storage URI |
 | Materialized view stuck at 0% | No new source data or backfill pending | `.show materialized-view MV statistics` |
 | Materialized view disabled after a column add or drop | `arg_max(Timestamp, *)`-style view without `autoUpdateSchema` | `.alter materialized-view` with the same query, then `.enable materialized-view` |
@@ -426,6 +525,7 @@ preview: [references/graph-operators.md](references/graph-operators.md).
 | Retention deleting data too soon | Table-level policy overrides DB default | `.show table T policy retention` |
 | `dcount()` returns approximate value | HyperLogLog by design | `dcount(col, 4)` for higher accuracy (costly), or `T \| distinct col \| count` for exact |
 | `.show tables details` reports `TotalRowCount 0` for every table after a rename or other structural change | Cached, asynchronously-recomputed statistic — the data is untouched | Verify before concluding anything: `union withsource=SourceTable T1, T2, … \| summarize count() by SourceTable`. Reproduced 2026-09-15 across 19 tables |
+| `.show tables details` reports 0 rows, or far fewer than a query, on a table fed by streaming | It counts sealed extents alone, and streamed rows sit in the row store until sealed: it read 8 where a query counted 794, the 8 with a non-empty `extent_id()` (observed 2026-12-22, one client workspace) | Count with a query, as in the row above; a row whose `extent_id()` is empty is not sealed yet |
 | `.show database policy mirroring` / `policy update` → *"Syntax error: A recognition error occurred"* | Those policy `.show` commands are **table-scoped only** — unlike the streaming-ingestion cache clear, which is database-scoped | `.show table T policy mirroring`. There is no multi-table form either — `.show tables (A, B) policy mirroring` fails the same way |
 
 ## Remote MCP server (preview)

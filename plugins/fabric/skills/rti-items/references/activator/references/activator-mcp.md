@@ -10,8 +10,8 @@ Claude Code reaches it.
 | Hosting | remote, Microsoft-hosted; HTTP |
 | Status | preview (Learn, 2026-10-20) |
 | Identity | OAuth against Entra: the client acquires an Entra ID token and passes it; Learn names VS Code with GitHub Copilot and the GitHub Copilot CLI as clients |
-| Token audience | not stated on Learn's page (read 2026-10-20). The `headersHelper` entry (§ Endpoint) asks `az` for `https://api.fabric.microsoft.com`, and connected to a reflex-bound URL on 2026-09-14; no tool call through it is recorded |
-| Tools | `create_rule`, `list_rules`, `start_rule`, `stop_rule` (Learn, 2026-10-20) |
+| Token audience | not stated on Learn's page (read 2026-10-20). An `az` token for `https://api.fabric.microsoft.com` ran `list_rules` and `stop_rule` by `curl` (observed 2026-12-22, one item); the `headersHelper` entry (§ Endpoint) asks for the same one |
+| Tools | `create_rule`, `list_rules`, `start_rule`, `stop_rule` (Learn, 2026-10-20), and live also `delete_rule`, `get_activations_for_rule` and `poll_for_new_events` (observed 2026-12-22, one item) |
 
 ## Endpoint
 
@@ -74,8 +74,17 @@ transition, "is above" on every matching event, and an action body takes
 
 ## Discover the tools, never hard-code them
 
-The four names above are as last seen on Learn on 2026-10-20; no
-`tools/list` against the live server is recorded here. The client must
+The names above are as last seen, on Learn and live. The client must
 speak MCP (`initialize`, then `tools/list`, then `tools/call`): take the
 names and each tool's arguments from `tools/list` and its input schemas,
-which Learn's table does not give.
+which Learn's table does not give. From one item (observed 2026-12-22, by `curl`):
+
+- `initialize` with protocol `2025-06-18` returned no `Mcp-Session-Id`,
+  and later calls worked without one. Replies are server-sent events:
+  strip the `data: ` prefix.
+- **Arguments sit in one wrapper object per tool**: `listRulesParams`
+  (`artifactId`, `workspaceId`), `startRuleParams` and `stopRuleParams`
+  (both, plus `ruleId`). Without it a call fails `PropertyRequired
+  (property: listRulesParams)`.
+- **`list_rules`' `isRunning` is not the polling**: it read `false` while
+  the source still ran its query (activator.md § 10).

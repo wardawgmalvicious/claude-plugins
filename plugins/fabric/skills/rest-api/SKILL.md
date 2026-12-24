@@ -1,6 +1,6 @@
 ---
 name: rest-api
-description: "Use when calling the Microsoft Fabric or Power BI REST APIs, authenticating to them or running the Fabric CLI `fab`, or writing, reviewing or changing a script or code that does — tokens and audiences, `az login` and `az rest`, a service principal's tenant settings and workspace roles, workspaces and items, item IDs, definitions, long-running operations, pagination, jobs and schedules, Git integration (`git/status`, `updateFromGit`, `commitToGit`), throttling, capacity, workspace monitoring — and when troubleshooting any Fabric error: its index maps an error code or symptom, from a REST call, a Git sync, a deploy, a notebook, a warehouse or a report publish, to the reference or skill that owns the fix."
+description: "Use when calling the Microsoft Fabric or Power BI REST APIs, authenticating to them or running the Fabric CLI `fab`, or writing, reviewing or changing a script or code that does — tokens and audiences, `az login` and `az rest`, a service principal's tenant settings and workspace roles, workspaces and items, item IDs, definitions, long-running operations, pagination, jobs and schedules, Git integration (`git/status`, `updateFromGit`, `commitToGit`), assigning a workspace to a capacity by API, a `429` and the API's own throttling and rate limits, workspace monitoring — and when troubleshooting any Fabric error: its index maps an error code or symptom, from a REST call, a Git sync, a deploy, a notebook, a warehouse or a report publish, to the reference or skill that owns the fix."
 when_to_use: "Use for a 401 or 403 from Fabric, Power BI, OneLake, SQL or KQL; a token for the wrong audience; a service principal refused though its app registration holds API permissions; `fab` commands, `fab auth` or `fab api`; EntityNotFound or PowerBIEntityNotFound; a 202 to poll or a 429 to back off from; workspace monitoring, its logs, Log workspace activity or the monitoring item; or error text to look up, such as InvalidContent, DataLoss, MissingDefinitionParts, Git_HeadNotSynced or a 24556 snapshot conflict."
 model: inherit
 # effort: medium   # unset = inherit session effort; there is no 'effort: inherit'
@@ -11,7 +11,7 @@ disable-model-invocation: false
 
 Base URL: `https://api.fabric.microsoft.com/v1`
 
-Five jobs have a reference to read before answering one.
+Six jobs have a reference, or a skill, to read before answering one.
 The rest of this file is the REST API itself; one item type's definition,
 calls and MCP server are its owning skill's, by the index in § Definition
 APIs. Past a reference, the REST spec's folder,
@@ -31,6 +31,7 @@ observed, only where no page covers it.
 | The Fabric CLI, `fab`: paths, commands, `fab auth`, `fab api` | [cli.md](references/cli.md) |
 | An error code, error text or symptom, from any Fabric surface | [gotchas.md](references/gotchas.md), whose index names the reference or skill that owns the fix |
 | The Fabric Core MCP Server or the local Fabric MCP Server | [fabric-mcp.md](references/fabric-mcp.md) |
+| A capacity itself: full or throttled, its size, price, overage, scaling, pausing, moving a workspace to another capacity, surge protection, roles or usage; on-demand billing, or an F0 | the `capacity` skill |
 | Workspace monitoring, the monitoring item or the legacy **Log workspace activity** toggle: turning it on, who can read it, retention, its tables and the KQL that reads them | `rti-items`' `references/eventhouse/references/workspace-monitoring.md` |
 
 ## Finding Workspaces and Items
@@ -107,7 +108,7 @@ Many mutating calls return `202 Accepted` with `Location` and `x-ms-operation-id
 
 - Poll: `GET /v1/operations/{operationId}` → `status: Running|Succeeded|Failed`
 - Get result: `GET /v1/operations/{operationId}/result` (after Succeeded), only where the operation has one. Learn: "Not all long running operations have a result", and a completed operation's `Location` points at its result where there is one. `commitToGit` and `updateFromGit` answer `400` `OperationHasNoResult` there (2026-10-12): success, with no body.
-- Honor `Retry-After` header. Use exponential backoff if absent.
+- Honor `Retry-After` header. Use exponential backoff if absent. Bound the wait: a `getDefinition` can stay `Running` while a second one finishes ([references/gotchas.md](references/gotchas.md)).
 
 **Item creation is 201-OR-202, not "always sync" or "always LRO"** — the same endpoint can return either depending on current provisioning load. Always branch on status code; never assume sync. A function that only inspects the body on 2xx will silently return before the item is queryable whenever Fabric picks the LRO path, racing any immediately-downstream call that expects the new item to exist.
 
@@ -348,6 +349,17 @@ that nobody had edited: a KQL database whose `DatabaseSchema.kql` held
 the branch's lines in another order, and a report whose `.platform`
 `description` the update had not applied (2026-10-12, cause unknown). A
 `mode: All` commit would have written both back over the branch.
+Another report did so on 2026-12-23, its live `description` empty where
+Git's held text. Compare `description` in `GET
+/v1/workspaces/{id}/items` with `.platform`'s, and set it by `PATCH
+/v1/workspaces/{id}/items/{itemId}`: the status read clean seconds
+later, with nothing committed (observed 2026-12-23, one client estate).
+Learn's fix for a report nobody edited, to commit it, is for one that
+names its model by path and holds a character such as `:` or `#` in its
+name, where the diff is the corrected path
+([Troubleshoot lifecycle management issues](https://learn.microsoft.com/fabric/cicd/troubleshoot-cicd), read 2026-12-23);
+here a commit would presumably write the empty `description` to Git (not
+tried).
 
 **A branch move is a reconnect.** Connect refuses a connected workspace
 (`WorkspaceAlreadyConnectedToGit`) and does not sync. So push a branch
@@ -383,12 +395,12 @@ variable library as `KustoDatabase`, `SynapseNotebook` and `Variables`
 (`KQLDatabase`, `Notebook`, `VariableLibrary`). Reads in a client estate
 on 2026-10-12 and 2026-10-13 added an Activator, a KQL queryset and a
 pipeline as `ReflexProject`, `KustoQueryWorkbench` and `Pipeline`
-(`Reflex`, `KQLQueryset`, `DataPipeline`, re-read 2026-10-13). A script
-filtering `changes[]` on documented type names
-skips those items without a word, case-insensitively too. Match on
-`itemMetadata.itemIdentifier` instead: `logicalId` where present, else
-`objectId`. Learn requires one of the two, and its example of an item
-added in the workspace carries only `objectId`; one such item on
+(`Reflex`, `KQLQueryset`, `DataPipeline`, re-read 2026-10-13), and one on
+2026-12-21 a data agent as `LLMPlugin` (`DataAgent`). A script filtering
+`changes[]` on documented type names skips those items without a word,
+case-insensitively too. Match on `itemMetadata.itemIdentifier`: `logicalId`
+where present, else `objectId`. Learn requires one of the two, and its
+example of an item added in the workspace carries only `objectId`; one on
 2026-10-12 carried both, and a `Selective` commit took both.
 
 ## Job Execution
@@ -468,33 +480,17 @@ bound schedule, `enabledEvalState`'s other values and other item types'
 | OneLake (ADLS) | Standard Azure Storage throttling, per workspace |
 | Warehouse TDS | ~128 concurrent connections (varies by SKU) |
 
-**Two limits apply to every call.** A per-identity **unified quota** is evaluated *and* the endpoint's own limit — most restrictive wins, and a quota on the endpoint's reference page is authoritative for it. Platform and Long-Running Operations APIs get 500 calls/min each and Job Scheduler 200, in independent buckets, and the 60-second window refills all at once, so bursting at the start leaves you throttled for the rest of it. A `429` carries one of two `errorCode`s: `RequestBlocked` (your request rate — honour `Retry-After`) or `CapacityLimitExceeded` (the tenant's capacity is overloaded — retrying immediately will not help). (Verified 2026-10-30.)
+**Two limits apply to every call.** A per-identity **unified quota** is evaluated *and* the endpoint's own limit — most restrictive wins, and a quota on the endpoint's reference page is authoritative for it. Platform and Long-Running Operations APIs get 500 calls/min each and Job Scheduler 200, in independent buckets, and the 60-second window refills all at once, so bursting at the start leaves you throttled for the rest of it. A `429` carries one of two `errorCode`s: `RequestBlocked` (your request rate — honour `Retry-After`) or `CapacityLimitExceeded` (the tenant's capacity is overloaded — retrying immediately will not help; the `capacity` skill has what does). (Verified 2026-10-30.)
 
 Responses carry no general remaining-quota counter, so a client backs off on the `429` itself and spreads its requests across the window.
 
 ## Capacity
 
 - `GET /v1/capacities` — list available capacities. Filter `state == "Active"`.
-- `POST /v1/workspaces/{wsId}/assignToCapacity` with `{ "capacityId": "..." }` — assigns workspace to capacity.
+- `POST /v1/workspaces/{wsId}/assignToCapacity` with `{ "capacityId": "..." }` — assigns workspace to capacity. **Moving a workspace here from another capacity cancels all jobs related to its items** ([reassignment](https://learn.microsoft.com/fabric/admin/portal-workspace-capacity-reassignment), read 2026-12-22). Before a move, get a yes from the workspace's owner, for its jobs, and from the receiving capacity's owner, for the load it takes on, and read the `capacity` skill on moving a workspace, which has the region limits.
 - Lakehouse, Warehouse, Notebook execution, and Spark Job Definitions all require workspace capacity. Without it, item creation returns `FeatureNotAvailable`.
-- After assignment, verify `GET /v1/workspaces/{wsId}` shows `capacityAssignmentProgress: "Completed"` before creating capacity-dependent items.
-- **On-demand billing, in preview, bills chosen work outside a
-  capacity's CUs.** On a paid F2 or larger, a capacity admin turns a
-  billing category on, making it a hybrid capacity, and that category's
-  operations stop drawing on its shared CUs; an **F0** capacity
-  provisions none, bills every supported category on demand and cannot
-  turn it off. A category past its spend limit, CU-hours over a rolling
-  24 hours, rejects new operations while running ones finish. Pausing a
-  capacity pauses its categories, and a paused F0's stop accepting requests.
-  ([On-demand billing in Microsoft Fabric](https://learn.microsoft.com/fabric/enterprise/on-demand-billing), read 2026-12-05; [Set up on-demand billing](https://learn.microsoft.com/fabric/enterprise/on-demand-billing-setup), read 2026-12-05)
-- **An F0 capacity runs no Spark until On-demand Billing for Spark is
-  turned on**, with its maximum CUs, in the capacity's settings: a
-  workspace assigned to F0 has a capacity, yet its Spark workloads,
-  notebook and Spark job definition runs among them, do not run. That
-  setting, renamed from Autoscale Billing for Apache Spark and still
-  `autoscale-billing` in its Learn URLs, stands apart from the billing
-  categories and their spend limits.
-  ([Configure on-demand billing for Spark](https://learn.microsoft.com/fabric/data-engineering/configure-autoscale-billing), read 2026-12-05; [Set up on-demand billing](https://learn.microsoft.com/fabric/enterprise/on-demand-billing-setup), read 2026-12-05; [On-demand billing meters and multipliers](https://learn.microsoft.com/fabric/enterprise/on-demand-billing-meters-multipliers), read 2026-12-05)
+- After assignment, verify `GET /v1/workspaces/{wsId}` shows `capacityAssignmentProgress: "Completed"` before creating capacity-dependent items, and stop on `Failed`.
+- Running a capacity is the `capacity` skill's: a full one, its size and price, overage, scaling and pausing, moving a workspace to another capacity, surge protection, its roles, and an **F0**, which runs no Spark until On-demand Billing for Spark is turned on.
 
 ## Pagination
 

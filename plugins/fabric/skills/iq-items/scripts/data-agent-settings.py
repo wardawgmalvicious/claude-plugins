@@ -47,10 +47,21 @@ from typing import Any, NoReturn
 FABRIC_API = "https://api.fabric.microsoft.com/v1"
 FABRIC_SCOPE = "https://api.fabric.microsoft.com/.default"
 DESCRIPTION_PART = "Files/Config/publish_info.json"
+OPERATION_WAIT_SECONDS = 600
+# A getDefinition that finishes does so in seconds, while a stuck one was still Running at 71 s
+# (observed 2026-12-21), so a read is given up on early and asked again. The last ask gets
+# OPERATION_WAIT_SECONDS, so a read that is only slow still finishes.
+DEFINITION_WAIT_SECONDS = 30
+DEFINITION_POLL_SECONDS = 3
+DEFINITION_RETRIES = 4
 
 
 class ApiError(RuntimeError):
     """A REST call that failed: the request, its status, and the start of the reply."""
+
+
+class StuckOperation(ApiError):
+    """A long-running operation still going when its wait ran out."""
 
 
 def fail_usage(message: str) -> NoReturn:
@@ -67,10 +78,19 @@ class Api:
 
         self.credential = AzureCliCredential(process_timeout=60)
 
-    def call(self, method: str, url: str, body: dict | None = None) -> Any:
+    def call(self, method: str, url: str, body: dict | None = None,
+             wait: int = OPERATION_WAIT_SECONDS, poll: int | None = None) -> Any:
         """Send one request, wait out a long-running operation, and return the JSON reply.
 
+        Args:
+            method: The HTTP method.
+            url: The request's URL.
+            body: The JSON body, if any.
+            wait: Seconds to give a long-running operation.
+            poll: Seconds between its polls; default: what the server's Retry-After asks.
+
         Raises:
+            StuckOperation: If the operation is still going after wait seconds.
             ApiError: On a transport failure, a 4xx or 5xx reply, or an operation that fails.
         """
         import requests
@@ -79,7 +99,7 @@ class Api:
         try:
             reply = requests.request(method, url, headers=headers, json=body, timeout=300)
             if reply.status_code == 202 and reply.headers.get("Location"):
-                reply = self._finish(reply, headers)
+                reply = self._finish(reply, headers, wait, poll)
                 if reply is None:
                     return {}
         except requests.RequestException as exc:
@@ -89,17 +109,17 @@ class Api:
         return reply.json() if reply.content else {}
 
     @staticmethod
-    def _finish(reply: Any, headers: dict) -> Any:
+    def _finish(reply: Any, headers: dict, wait: int, poll: int | None) -> Any:
         """Poll a 202's operation to its end; return its result, or None if it has none."""
         import requests
 
         location = reply.headers["Location"]
-        deadline = time.monotonic() + 600
+        deadline = time.monotonic() + wait
         status = "Running"
         while status in ("NotStarted", "Running"):
             if time.monotonic() > deadline:
-                raise ApiError(f"operation still {status} after ten minutes: {location}")
-            time.sleep(int(reply.headers.get("Retry-After") or 2))
+                raise StuckOperation(f"operation still {status} after {wait} s: {location}")
+            time.sleep(poll or int(reply.headers.get("Retry-After") or 2))
             reply = requests.get(location, headers=headers, timeout=120)
             try:
                 status = (reply.json() if reply.content else {}).get("status")
@@ -146,10 +166,33 @@ def describe(label: str, settings: dict) -> None:
         print(f"    other keys: {', '.join(others)}")
 
 
+def read_definition(api: Api, args: argparse.Namespace) -> dict:
+    """The agent's item definition, a stuck read of it dropped and asked again.
+
+    Of several reads of one agent sent together, one can stay Running while the rest finish.
+    Asking again is safe because getDefinition only reads: never do it for a change.
+
+    Raises:
+        ApiError: If the read fails, or every ask of it sticks.
+    """
+    url = f"{FABRIC_API}/workspaces/{args.workspace_id}/items/{args.agent_id}/getDefinition"
+    for left in range(DEFINITION_RETRIES, -1, -1):
+        try:
+            wait = DEFINITION_WAIT_SECONDS if left else OPERATION_WAIT_SECONDS
+            reply = api.call("POST", url, wait=wait, poll=DEFINITION_POLL_SECONDS)
+            break
+        except StuckOperation:
+            if not left:
+                raise
+            following = DEFINITION_WAIT_SECONDS if left > 1 else OPERATION_WAIT_SECONDS
+            print(f"no definition after {wait} s: asking again, for up to {following} s",
+                  file=sys.stderr, flush=True)
+    return reply.get("definition") or {}
+
+
 def current_description(api: Api, args: argparse.Namespace) -> str | None:
     """The published description, from the item definition; None if it has no such part."""
-    url = f"{FABRIC_API}/workspaces/{args.workspace_id}/items/{args.agent_id}/getDefinition"
-    for part in (api.call("POST", url).get("definition") or {}).get("parts") or []:
+    for part in read_definition(api, args).get("parts") or []:
         if part.get("path") == DESCRIPTION_PART:
             return json.loads(base64.b64decode(part["payload"])).get("description") or ""
     return None
@@ -165,16 +208,17 @@ def show(api: Api, args: argparse.Namespace) -> int:
             and runtime(draft) == runtime(published))
     print("draft and published: " + ("the same instructions and runtime" if same
                                       else "DIFFER, so a publish would change what users get"))
+    # Saved before the description's read, which can wait minutes on a stuck operation.
+    if args.save:
+        args.save.write_text((draft.get("aiInstructions") or "") + "\n", encoding="utf-8",
+                             newline="\n")
+        print(f"draft instructions saved to {args.save}", flush=True)
     try:
         description = current_description(api, args)
         print(f"description: {description!r}" if description is not None
               else "description: the definition has none")
     except ApiError as exc:
         print(f"description: unreadable ({exc})")
-    if args.save:
-        args.save.write_text((draft.get("aiInstructions") or "") + "\n", encoding="utf-8",
-                             newline="\n")
-        print(f"draft instructions saved to {args.save}")
     return 0
 
 

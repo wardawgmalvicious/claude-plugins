@@ -95,6 +95,11 @@ The SDK's `get_settings`, `update_settings(ai_instructions,
 experimental)` and `publish_staging(description)` call these four
 (0.1.33a0 source, read 2026-10-16).
 
+**A table added to the model is turned on in the agent too, then
+published**; the model's change alone does nothing. The `elements` calls
+do it with no definition edit:
+[data-agent-api.md § Measured deltas](data-agent-api.md#measured-deltas-and-where-to-look-next).
+
 **`experimental.enableExperimentalFeatures` is the runtime**: `true` is
 the preview runtime. Set `false`, it is the standard runtime, and both
 GETs then **omit the key**, `experimental` holding

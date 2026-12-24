@@ -44,7 +44,7 @@ Near these items, and not them:
 ## 2. What crosses items
 
 - **An eventstream routes events into the other items**: an Eventhouse,
-  a Lakehouse, an Activator or a derived stream
+  a Lakehouse or an Activator
   ([eventstream.md](references/eventstream/eventstream.md)
   § Destinations, § Activator destination). An Eventhouse destination
   takes a different property set per `dataIngestionMode`, and the wrong

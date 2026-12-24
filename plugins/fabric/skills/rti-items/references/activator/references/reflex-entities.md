@@ -134,8 +134,8 @@ setting a rule on a KQL queryset, as the portal committed it, had no
 `workspaceId` and `itemType` `KustoDatabase`: the KQL database, not the
 Eventhouse. In Git `itemId` was the database's `logicalId` and
 `workspaceId` all zeros; live, both were object IDs. It also held
-`runSettings.isStopped`, the source's own run switch beside the rule's
-`shouldRun`; an empty `queryParameters`; and `metadata`, the
+`runSettings.isStopped`, beside the rule's `shouldRun`, though neither
+stopped a source polling (activator.md § 10, 2026-12-22); an empty `queryParameters`; and `metadata`, the
 `workspaceId`, `querySetId` and `queryId` of the queryset tab the rule
 came from (a committed file and two live `getDefinition` reads, one
 client estate, 2026-10-13; unverified here). Learn still showed its own

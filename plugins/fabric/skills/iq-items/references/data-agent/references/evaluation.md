@@ -19,6 +19,26 @@ show, and a notebook and a lakehouse are a lot to stand up for a
 five-minute check. The script answers those three; the notebook route
 still fits a regression run on a schedule, its history in a lakehouse.
 
+**Price a run before starting it.** The agent's tokens bill 100
+CU-seconds per 1,000 input, 10 per 1,000 cached and 400 per 1,000 output,
+with instructions, example queries and chat history counted as input
+([data agent consumption](https://learn.microsoft.com/fabric/fundamentals/data-agent-consumption),
+read 2026-12-22). They are background work, spread over the capacity's
+next 24 hours. Tests of one agent, in five clock hours over two days,
+took 72.6 CU-hours of them, 18.9% of one F16 day (observed 2026-12-22, one client estate).
+So multiply questions, repeats and tokens by those rates, divide by 3,600
+for CU-hours, and compare with the SKU's day, 24 times its CUs. Put large
+runs on separate days, and the agent off production's capacity where
+there is another. The Capacity Metrics app shows the tokens as *AI
+Query*, item kind `LlmPlugin`.
+
+**The queries bill apart, to the item they read**: the agent's own and,
+under `data-agent-eval.py`, two truth runs a question. On a semantic
+model a query on demand is interactive work
+([Fabric operations](https://learn.microsoft.com/fabric/enterprise/fabric-operations),
+read 2026-12-22), so it weighs on that model's capacity within the hour,
+wherever the agent sits (inferred).
+
 ## The script
 
 `data-agent-eval.py` sits in this skill's own scripts folder, at the path
@@ -48,7 +68,26 @@ fails. `show` prints a results file whole, and `regrade` grades its
 stored replies again without asking. It exits 1 on any failure or
 error, 2 on a bad argument.
 
-Three choices the script makes, and why:
+**One clean pass proves little**: a fault in 3 of 11 answers got past a
+round of twenty questions and four clean reruns (observed 2026-12-21).
+`--repeat N` asks each case N times and ends with a line a case,
+`right 8 of 11`, or `nothing to check` where every ask went to review.
+Before publishing, ask each question that touches an edited measure or
+line about ten times, by `--stage sandbox`, since the default stage asks
+the published agent, `--only` and `--repeat 10`. Price it first, as
+above: every ask bills its tokens and two truth runs.
+
+**A case's `reject` lists phrases no right answer holds**, matched as
+text is, and a reply holding one fails with every figure right. Without
+it the verdict covers the figures and not the words around them, so a
+right figure with its caveat backwards passed (observed 2026-12-21). It
+reads no grammar, "never includes returns" holding "includes returns",
+and knows only the phrases listed, so read the replies too. A reply that
+clears it with no figure to check still goes to review. `regrade` uses
+the phrases stored when the question was asked, so one added to the
+cases file since needs a new run.
+
+Four choices the script makes, and why:
 
 - **The truth runs just before and just after each question**, and the
   refresh history is not read: Learn's Direct Lake overview says the
@@ -64,6 +103,10 @@ Three choices the script makes, and why:
   plus a label only where the reply must name it. A month goes in as its
   first date, which matches "February 2024", "Feb 2024" and "2024-02",
   rather than a `MonthYear` label the agent may word its own way.
+- **A figure in brackets matches either sign**: `(1,234)` is a loss in an
+  accounting column, and an aside after a name in `North ($1,615.34)`,
+  and nothing in the figure says which. Where the direction matters, put
+  the wrong word for it in `reject`.
 
 Its limits, as written on 2026-10-15:
 
@@ -77,12 +120,21 @@ Its limits, as written on 2026-10-15:
   model has a measure for its own local today, use that.
 - The first `uv run` installs about 117 packages, since the SDK brings
   `sempy` with it.
+- The definition read that finds the model can stick where runs overlap
+  (observed 2026-12-21; `rest-api`'s `references/gotchas.md`): the script
+  drops it after 30 s and asks again, up to four times, saying so, and
+  gives the last ask ten minutes. `--model <id>` skips it.
 
 Both routes ran in one client estate on 2026-10-15, as did
 `data-agent-settings.py`'s reads and dry runs. Its `set` and `publish`
 have not run in this form, though the same calls ran from an earlier
-session's scripts. An offline test suite checks the usage refusals and
-the grader.
+session's scripts. The default route ran again on 2026-12-23 with
+`--repeat 2`, both asks right and the definition read finishing first
+time. Since that day's changes to how both scripts read the definition
+and how this one holds its token, the second ask of a stuck read and
+`data-agent-settings.py` have run offline only, and `--route mcp` not at
+all. An offline test suite checks the usage refusals, the grader, and
+whole runs of the default route against fakes of the service.
 
 ## Learn's route: `evaluate_data_agent`
 

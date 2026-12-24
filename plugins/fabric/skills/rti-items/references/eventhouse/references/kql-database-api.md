@@ -106,6 +106,10 @@ filled in.
 | `GET` | `shortcuts/{shortcutName}` | Returns the properties of a table shortcut under a database | | | yes | no |
 | `DELETE` | `shortcuts/{shortcutName}` | Deletes a table shortcut under a database | | | yes | no |
 
+The period an accelerated shortcut caches is set by its query acceleration
+policy, by a management command:
+[`eventhouse.md`](../eventhouse.md) § External Tables (OneLake / ADLS).
+
 ## Measured deltas, and where to look next
 
 What a create does past its response is measured in `eventhouse.md`: Fabric

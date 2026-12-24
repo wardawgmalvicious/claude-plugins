@@ -172,7 +172,7 @@ In a Git-synced repo, steps 1–3 are replaced by reading the file.
 ## 8. The remote MCP server (preview)
 
 Fabric ships an HTTP MCP endpoint scoped to **one** Activator item, with
-four tools. **`create_rule` starts the rule automatically**, where the
+four tools on Learn and seven live. **`create_rule` starts the rule automatically**, where the
 definition path ships `shouldRun: false`, so a rule made this way is live
 and billing from creation. Its endpoint, limits (KQL sources and Teams or
 email actions only) and wiring are in
@@ -224,6 +224,20 @@ incur costs even if no data is ingested into them" — a stale rule on a
 dead stream still bills rule uptime. Audit for stale and redundant rules
 rather than assuming an idle Activator is free.
 
+**A KQL source polled on through every stop tried; a longer interval
+ended it.** The query kept its old 15-minute phase in two stages after an
+`updateDefinition` set the rule's `shouldRun` `false` and the source's
+`isStopped` `true`, and in one after the MCP server's `stop_rule`
+answered `Successfully stopped rule`. Raising the same source's
+`runSettings.executionIntervalInSeconds` from 900 to 86400 left the next
+two or three slots empty in both (observed 2026-12-22, one client estate).
+Unmeasured: whether the daily run then comes, and whether the portal's
+own **Stop** differs. Whoever brings the rule back sets all three, the
+interval and both switches. **Judge a stop by `.show queries` over two
+intervals** (§ 11), never by the definition, `isRunning` or a success
+message. What a poll costs the eventhouse it wakes is
+[eventhouse.md](../eventhouse/eventhouse.md) § Monitoring's.
+
 Stateful computations — lookbacks, cross-event calculations — are
 materially more expensive than per-event evaluation. A Real-Time hub
 subscription is owned by the Activator, so its listener and event
@@ -265,8 +279,9 @@ judge by the next activation, never by the definition. Unverified: that
 **Update** takes up the definition Git wrote, and whether a REST
 `updateDefinition` that changes a query or message on the same
 entities, or a deployment into a stage running the rule, leaves it
-behind the same way. A source's changed database ID did reach the next
-run (below, 2026-10-21).
+behind the same way. A source's own settings do reach the next run: its
+changed database ID (below, 2026-10-21) and its changed interval, with
+nothing selected in the portal (observed 2026-12-22, one client estate).
 
 **A deployed rule polls in its new stage at once.** Deployed into a
 stage that never had it, a rule read `shouldRun: true`, its source's
@@ -323,7 +338,7 @@ Whether a Power BI or Warehouse source copies its query is unchecked.
 | Rule silently stopped | Over 10,000 events/s | Reduce event rate or narrow the rule |
 | A job ran with a 0 or `false` parameter | Silent coercion of an unparseable value | Match the target item's parameter name and type exactly |
 | A cloned attribute reads the wrong column | Only `payload.name` was changed, not the `EventFieldSelector` `fieldName` | Edit both, inside the escaped `instance` |
-| Consumption continues after stopping every rule | Event listeners outlive stopped rules | Delete the rules |
+| Consumption continues after stopping every rule | Event listeners outlive stopped rules, and a KQL source polls on | Delete the rules, or raise the source's interval (§10) |
 | Alert spam on every matching event | A stateless operator where a transitional one was meant | Use `BECOMES` / `INCREASES` / `DECREASES` / `EXIT RANGE` |
 | Rule never fires, no error | Field-name or type mismatch binding rule to data | Check the live sample; Activator can fail to bind silently |
 

@@ -30,6 +30,36 @@ experience and the app setup setting that enables it are removed in
 January 2027. Copilot within a report, one opened in a workspace app
 included, is not affected.
 
+The same setting is `copilotSettings.allowCopilotForReaders` over REST.
+[Update Dataset](https://learn.microsoft.com/rest/api/power-bi/datasets/update-dataset)
+writes it, `Enabled` or `Disabled`, by `PATCH
+https://api.powerbi.com/v1.0/myorg/datasets/{datasetId}`, needing Write
+permission on the model and the scope `Dataset.ReadWrite.All`. This body
+keeps read-only users' access on, and `Disabled` in its place turns it
+off:
+`{"copilotSettings": {"allowCopilotForReaders": "Enabled"}}`.
+[Get Dataset](https://learn.microsoft.com/rest/api/power-bi/datasets/get-dataset)
+and Get Dataset In Group return it only to callers with Write permission,
+so its absence is not an answer of off. A third value, `Default`, means
+not set, which "currently allows read-only users to use Copilot", and a
+write of it returns `400 Bad Request` (both pages read 2026-12-22). This
+is as documented, not called here, and the December 2026 feature summary
+of 2026-12-15 dates the API "later this month", so it may not be live in
+every tenant.
+
+That summary also announces the default becoming the tenant's to choose:
+"An upcoming tenant-level setting will allow administrators to configure
+the default Copilot access for semantic models." A model with no explicit
+value will inherit it, so if that default changes to off, a model nobody
+touched becomes restricted. Before it changes, set `Enabled` on each
+model that must keep access and that Get Dataset returns as `Default`,
+read by a caller with Write permission on it, since anyone else gets no
+property to judge by. A model that reads `Enabled` or `Disabled` already
+has an explicit value. The summary gives the setting no name and no date,
+and Learn's
+[Copilot tenant settings](https://learn.microsoft.com/fabric/admin/service-admin-portal-copilot)
+listed no such setting on 2026-12-22.
+
 ### Reaching the model from Microsoft 365 Copilot Chat
 
 Fabric IQ answers there from a report and the model beneath it, as the
@@ -200,6 +230,16 @@ Fiscal calendar, default date columns, period definitions, reporting cadence.
   measures already on the model (`[Sales MTD]`, `[Sales YTD]`), not ad-hoc
   calculations.
 ```
+
+**Such a rule covers only the measures that have those variants.** Where
+an older measure had a year-to-date variant and a newer one beside it had
+none, a data agent asked for the newer year to date returned the older
+one's in 3 of 11 answers. The newer month to date, which the
+instructions said to filter by date, was right 5 of 5 (observed 2026-12-21, one client model).
+So give a measure added beside another the same variants, or name here
+each window it lacks as one to filter by date, then ask for it in every
+window the older one has. Neither remedy has been tried on the window
+that failed.
 
 ### Default tables and measures
 

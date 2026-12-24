@@ -1,6 +1,6 @@
 # Fabric Eventstream
 
-Streaming-data ingestion item that pulls events from a wide source surface (CDC / Event Hubs / Kafka / IoT / HTTP / MQTT) and routes them into Fabric destinations (Lakehouse, Eventhouse, Activator, derived stream, custom endpoint, business events). Authoring is graph-based: source nodes → optional transformations → destination nodes, edited then **published** to go live.
+Streaming-data ingestion item that pulls events from a wide source surface (CDC / Event Hubs / Kafka / IoT / HTTP / MQTT) and routes them into Fabric destinations (Lakehouse, Eventhouse, Activator, derived stream, custom endpoint, business events, Spark Notebook (preview)). Authoring is graph-based: source nodes → optional transformations → destination nodes, edited then **published** to go live.
 
 ## Read first
 
@@ -96,9 +96,10 @@ See [references/eventstream-api.md](references/eventstream-api.md)
 | **Lakehouse** | Land events as Delta files for batch analytics |
 | **Eventhouse / KQL Database** | Real-time KQL queries; pair with [eventhouse.md](../eventhouse/eventhouse.md) |
 | **Activator** | Rule-based alerts and automation (see below) |
-| **Derived stream** | Chain a downstream Eventstream — useful for fan-out and reusable transforms |
-| **Custom endpoint** | Push to an external Event Hubs / Kafka / AMQP-compatible system |
-| **Business events** | GA (November 2026). Publish the stream as business events: JSON input only, and a **Mapper** node when the schema differs. No REST creation, no Git or deployment-pipeline support, and not directly after a SQL code node. [Learn](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/add-destination-business-events), read 2026-11-21 |
+| **Derived stream** | Route one transformed stream to several destinations, or offer it to others through Real-Time hub: it is the default stream after its operators, inside the same eventstream |
+| **Custom endpoint** | Your own applications connect by the Event Hubs, Kafka or AMQP protocol and consume the events in real time, which is how data reaches a system outside Fabric |
+| **Business events** | GA (November 2026). Publish the stream as business events: JSON input only, and a **Mapper** node when the schema differs. No REST creation, no Git or deployment-pipeline support. The [destination's page](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/add-destination-business-events) says it can't be added directly after a SQL code node, but the [SQL operator's page](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/process-events-using-sql-code-editor) lists Business events among a SQL node's outputs, so the editor's own output menu settles it (both read 2026-12-22) |
+| **Spark Notebook** | Preview. Load an existing notebook in the workspace to process the default or a derived stream by a Spark Structured Streaming job. No Git or deployment-pipeline support ([CI/CD support matrix](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/eventstream-cicd#component-support-matrix), read 2026-12-22) |
 
 ## Activator destination
 
@@ -193,7 +194,9 @@ events** button are the tell.
   classifier column. Each value becomes a classified event type, and a new
   value adds one. An event missing the field, or null in it, stays untyped
   and flows on. Choose a bounded set of values: a unique ID makes too many
-  types.
+  types. **Saving the classifier doesn't publish the eventstream**, so
+  select **Publish** too, and classification registers no schema in an
+  event schema set (Learn, read 2026-12-22).
 - **Registered types.** **Associate event schema**, on the ribbon once
   a source exists, maps a schema to sources for the whole eventstream,
   where the existing experience activates association per source on
@@ -209,6 +212,13 @@ events** button are the tell.
 - **Input schema.** A no-code operator, or an Eventhouse, Lakehouse,
   custom endpoint or derived-stream destination, takes an **Input schema**
   choice: a schematized event, a classified one, or the untyped default.
+- **SQL operator CTE.** Don't hand-write the filter for a classified
+  type: in the SQL editor's **Query data**, expand **Classified events**
+  under the input, hover over the type and select **Insert code snippet**,
+  which writes the common table expression (CTE) filtering to it. Only a
+  schema-aware eventstream can, and the type is listed only once a
+  classifier is saved. **The output still reads the full input** until its
+  `FROM` is pointed at the CTE (Learn, read 2026-12-22).
 
 **Learn documents the portal flow, not the definition, and the
 definition holds neither the mode nor the association**: two
@@ -226,6 +236,7 @@ Not the same as *Multiple-Schema Inferencing* in the existing experience.
 Learn: [overview](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/schema-aware-eventstreams-overview),
 [create](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/create-schema-aware-eventstream),
 [classifier](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/process-events-with-classifier),
+[SQL operator](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/process-events-using-sql-code-editor),
 [use schemas](https://learn.microsoft.com/fabric/real-time-intelligence/schema-sets/use-event-schemas).
 
 ## Producing to a schema-associated custom endpoint

@@ -100,6 +100,14 @@ Git to workspace is no uniform no-op:
 - **A KQL database's `DatabaseSchema.kql` is executed on sync**, its
   commands additive only, so a drop or a rename cannot travel by Git:
   `rti-items`, `references/eventhouse/references/kql-database-api.md`.
+- **A lakehouse's shortcuts are written by name, descending.** An entry
+  appended by hand to `shortcuts.metadata.json`, or a list in A to Z
+  order, leaves the lakehouse `Modified` after the update with every
+  shortcut live and right (observed 2026-12-02 and again 2026-12-21, one client estate).
+  Put a new entry where that order puts it, and compare the two lists as
+  sets before reading a `Modified` as drift. Every entry seen shared one
+  `path`, so how `path` and `name` combine is unknown; Learn names no
+  order (read 2026-12-21).
 - **A notebook sync rewrites markdown.** In `notebook-content.py` each
   line of a `# MARKDOWN ****` cell is stored as `#`, a space, then its
   markdown, so a bare `#` is a blank line, `# ## text` an H2 and

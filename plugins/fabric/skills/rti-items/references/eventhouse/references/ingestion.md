@@ -51,6 +51,7 @@ schema registry:
 ```http
 POST {cluster}/v1/rest/ingest/{db}/{table}?streamFormat=MultiJSON
 Authorization: Bearer <Entra token>
+Accept: application/json
 <body: concatenated JSON objects>
 ```
 
@@ -82,6 +83,15 @@ Authorization: Bearer <Entra token>
   field lands it null, or empty in a `string` column, and a field the
   table lacks is dropped with no error and still counted in
   `ConsumedRecordsCount` (same run). Read the rows back.
+- **Send `Accept: application/json`, or a refusal may be plain text**:
+  without it a failure's body "is not necessarily a JSON document"
+  ([Query/management HTTP response](https://learn.microsoft.com/kusto/api/rest/response), read 2026-12-23),
+  and the streaming page lists the header as optional. Without it a
+  `400` came back `text/plain`, opening `BadRequest_EntityNotFound:` for a
+  missing table and `Bad request:`, no code, for an unknown
+  `streamFormat`. With it the missing table's was JSON, its code in
+  `error.code` (observed 2026-12-23, a sandbox eventhouse). Keep a
+  fallback for a body that is not JSON.
 
 ## Data mappings
 

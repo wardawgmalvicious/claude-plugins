@@ -63,7 +63,14 @@ AND end_time > @Start_Time;
 **Convert the app's Start and End to UTC first.** The Capacity Metrics
 app shows times at the `UTC_offset` entered when it was installed, "your
 organization's standard time" (Learn's install page, read 2026-10-24), so
-subtract that offset before filtering. Learn's `exec_requests_history`
+subtract that offset before filtering. It is a fixed number, so check it
+against an event whose time you know: one install read an hour ahead of
+Eastern in December (observed 2026-12-22, one client estate). Where they
+differ, subtract the offset that event shows. The app
+also trails by 10 to 15 minutes, and its workspace and item names refresh
+at midnight
+([metrics app](https://learn.microsoft.com/fabric/enterprise/metrics-app),
+read 2026-12-22). Learn's `exec_requests_history`
 page names no zone for its columns: check the window against a query you
 ran at a known time before trusting it.
 
@@ -102,6 +109,20 @@ CPU by user), then drills into one query in Query Insights:
    `distributed_statement_id` equals the `OperationId`.
 
 Query Insights can take up to 15 minutes to show a completed execution.
+
+**The table can start hours late, and nothing is backfilled.** On one
+workspace it stayed empty for about three hours after collection was
+turned on, while the pipeline and job tables filled within minutes, and
+480 statements Query Insights held from before its first row never
+arrived. Once it ran, a statement took 323 s from start to ingestion at
+the median and 438 s at most, in batches about five minutes apart
+(observed 2026-12-22, one client workspace). So give it a few hours
+before calling telemetry missing, then report it to the user with Learn's
+fix, disabling and re-enabling monitoring, and change nothing yourself:
+what is off meanwhile is never backfilled, and Learn does not say
+whether stopping and resuming a monitoring item's collection is that fix
+(`rti-items`' `references/eventhouse/references/workspace-monitoring.md`
+§ *Collection*).
 
 What the table holds and omits:
 

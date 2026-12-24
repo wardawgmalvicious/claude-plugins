@@ -85,6 +85,11 @@ logicalId usually does (`rest-api` § Item IDs). What a live
 APIs has what it holds for `.platform`. Normalize both before diffing a
 live agent against its folder.
 
+`git/status` types an agent `LLMPlugin`, where the items API and
+`.platform` say `DataAgent` (observed 2026-12-21, one client estate), so
+a filter on `DataAgent` finds none there: `rest-api` § Git Integration
+APIs has what to match on.
+
 ## REST beyond the generic set
 
 Under `https://api.fabric.microsoft.com/v1/workspaces/{ws}/dataAgents/{id}/`.
@@ -102,13 +107,13 @@ response.
 | --- | --- | --- | --- | --- | --- | --- |
 | `GET` | `staging/settings` | Returns the staging (draft) settings for the specified DataAgent | | preview | yes | 2026-12-11 |
 | `PATCH` | `staging/settings` | Updates the staging settings for the specified DataAgent | `aiInstructions` | preview | yes | 2026-12-11 |
-| `GET` | `staging/datasources` | Returns a list of staging datasources for the specified DataAgent | | preview | yes | no |
+| `GET` | `staging/datasources` | Returns a list of staging datasources for the specified DataAgent | | preview | yes | 2026-12-21 |
 | `POST` | `staging/datasources` | Creates a datasource in the staging environment of the specified DataAgent | `type`, `itemReference`, `lakehouseReference` | LRO, preview | yes | no |
 | `GET` | `staging/datasources/{datasourceId}` | Returns metadata for a specific staging datasource of the specified DataAgent | | preview | yes | no |
 | `PATCH` | `staging/datasources/{datasourceId}` | Updates metadata for a specific staging datasource of the specified DataAgent | `instructions`, `description` | preview | yes | no |
 | `DELETE` | `staging/datasources/{datasourceId}` | Deletes a datasource from the staging environment of the specified DataAgent | | preview | yes | no |
-| `GET` | `staging/datasources/{datasourceId}/elements` | Returns schema elements at a level of the schema tree for a staging datasource | | preview | yes | no |
-| `PATCH` | `staging/datasources/{datasourceId}/elements?id=` | Updates a specific schema element for a staging datasource | `isSelected`, `description` | preview | yes | no |
+| `GET` | `staging/datasources/{datasourceId}/elements` | Returns schema elements at a level of the schema tree for a staging datasource | | preview | yes | 2026-12-21 |
+| `PATCH` | `staging/datasources/{datasourceId}/elements?id=` | Updates a specific schema element for a staging datasource | `isSelected`, `description` | preview | yes | 2026-12-21 |
 | `DELETE` | `staging/datasources/{datasourceId}/elements?id=` | Deletes a schema element that is no longer present in the live schema from a staging datasource | | preview | yes | no |
 | `GET` | `staging/datasources/{datasourceId}/fewshots` | Returns a list of staging fewshots for a datasource of the specified DataAgent | | preview | yes | no |
 | `POST` | `staging/datasources/{datasourceId}/fewshots` | Creates a new fewshot for a staging datasource of the specified DataAgent | `question`, `query` | preview | yes | no |
@@ -177,6 +182,15 @@ Copilot agreed to share with its creators** (spec, `f9be01f`):
   agent; first measured 2026-10-15). It is how the runtime is read and
   switched:
   [authoring-workflow.md § Settings and publish, by REST](authoring-workflow.md#settings-and-publish-by-rest).
+- **A table added to the model is not on in the agent, and `elements` may
+  not list it yet.** A minute after two tables joined a semantic model,
+  the `GET` still listed the older eleven, its `lastSyncDateTime` 36
+  minutes old; a `PATCH` of `{"isSelected": true}` answered 200 for each
+  all the same, and the next `GET` listed thirteen (observed 2026-12-21, one client estate).
+  For a semantic model the `datasourceId` is the model's item ID, and an
+  element's `id` its table name in Base64, URL-encoded: `Orders` is
+  `T3JkZXJz`, `Returns` is `UmV0dXJucw%3D%3D`. A publish carries the
+  selection.
 - **`getDefinition` needs the right to remove an encrypted sensitivity
   label** where one protects the agent, a limit the spec added on
   2026-10-20 (`a96c37a`); unmeasured here.

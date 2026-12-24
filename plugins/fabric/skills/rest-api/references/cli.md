@@ -91,11 +91,11 @@ Role values by resource:
 
 | Command | Purpose |
 |---|---|
-| `fab assign .capacities/<C>.Capacity -W <ws>` | Assign workspace to capacity |
+| `fab assign .capacities/<C>.Capacity -W <ws>` | Assign workspace to capacity. Moving one from another capacity cancels its jobs and needs two owners' yeses: `SKILL.md` § Capacity first |
 | `fab assign .domains/<D>.Domain -W <ws> -f` | Assign workspace to domain |
 | `fab unassign .capacities/<C>.Capacity -W <ws>` | Unassign |
 | `fab start .capacities/<C>.Capacity` | Resume capacity |
-| `fab stop .capacities/<C>.Capacity -f` | Pause capacity (stops all workloads) |
+| `fab stop .capacities/<C>.Capacity -f` | Pause capacity (stops all workloads). Needs the capacity owner's yes: the `capacity` skill first |
 
 **The `.domains` verbs are tenant-admin only.** `ls`, `get`, `mkdir`, `rm`, `set`, `assign` and `unassign` against `.domains` all require tenant-level Fabric Administrator privileges (fab docs, 2026-09-12) — the capacity verbs above do not. A workspace admin holding a domain contributor role can still assign their own workspace through the Core API, which `fab` reaches only as a passthrough: `fab api -X post "workspaces/$WS_ID/assignToDomain" -i '{"domainId":"<id>"}'`. See the catalog-governance skill.
 

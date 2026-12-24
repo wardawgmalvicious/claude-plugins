@@ -53,6 +53,9 @@ The 3 highest-leverage entry points (Eventhouse overview, KQL string-operator be
 - [.show table mirroring operations](https://learn.microsoft.com/kusto/management/show-table-mirroring-operations-command?view=microsoft-fabric) — monitor data latency to OneLake.
 - [OneLake shortcuts](https://learn.microsoft.com/fabric/onelake/onelake-shortcuts) — KQL-database shortcut behavior: shortcuts appear in `Shortcuts` folder, queried via `external_table()`.
 - [External tables overview (Kusto)](https://learn.microsoft.com/kusto/query/schema-entities/external-tables?view=microsoft-fabric) — declaring storage-backed external tables (ADLS, OneLake `abfss://...;impersonate`).
+- [Smart hot cache for query acceleration (preview)](https://learn.microsoft.com/kusto/management/smart-hot-cache?view=microsoft-fabric) — `MinHot`, `MaxHot` and `Profile`, and how the hot period adjusts.
+- [.alter query acceleration policy](https://learn.microsoft.com/kusto/management/alter-query-acceleration-policy-command?view=microsoft-fabric) — the policy's property table, for an external delta table.
+- [.alter-merge query acceleration policy](https://learn.microsoft.com/kusto/management/alter-merge-query-acceleration-policy-command?view=microsoft-fabric) — change some properties without replacing the policy.
 
 ## Permissions and security
 
