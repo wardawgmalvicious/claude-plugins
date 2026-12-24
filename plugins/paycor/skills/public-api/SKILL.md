@@ -47,7 +47,8 @@ covers it.
 **Not here.** Any write: Paycor documents POST, PUT, PATCH and DELETE
 operations, and nobody behind this skill has run one. Event
 subscriptions and their validation, the Reporting and Data Import
-application types, and the punch data streams. For a sync, per the
+application types, and the punch data streams, which are events: the
+GETs that read punches are §4's. For a sync, per the
 Guides' Event Triggers, a leaver arrives as `Employee.Modified`, fired
 by listed fields, `EmploymentDateData.TerminationDate` and
 `StatusData.Status` among them; `Employee.Transferred` names a source
@@ -60,17 +61,16 @@ operations in the v1 and v2 documents reaches it, the `certifications`
 routes being HR records (API reference, read 2026-12-15), so a sync
 with it goes through the LMS's own API: Litmos's, as of Paycor's 2017
 announcement (reported: Paycor's press release, 2017-10-04).
-Paycor's sandbox, which
-nobody behind this skill has used. One company's legal entity IDs, scope
-names, secret names and wrapper, which belong in that repo's guidance;
-it points here for the mechanics.
+Paycor's sandbox, which nobody behind this skill has used. One company's
+legal entity IDs, scope names, secret names and wrapper, which belong in
+that repo's guidance; it points here for the mechanics.
 
 Detail lives in `references/`: `activation.md` (both activation flows,
 the authorize URL, the code exchange, re-activating after a scope
-change, rotating the client secret), `responses.md` (the paged and error
-shapes, a table from symptom to cause, the ID formats) and
-`reading-the-portal.md` (reading Paycor's pages and OpenAPI documents
-without a browser).
+change, rotating the client secret), `responses.md` (the paged, error,
+employee and punch shapes, the lists behind an ID, a table from symptom
+to cause, the ID formats) and `reading-the-portal.md` (reading Paycor's
+pages and OpenAPI documents without a browser).
 
 ## 1. Sign in: no grant a backend runs alone
 
@@ -237,7 +237,7 @@ On a data call prefer the header, which keeps the key out of every URL
 a log or an error records.
 
 **A route is `{version}/{resource}/{uniqueIdentifier}/{sub resource}`**,
-as in `v1/employees/{employeeId}` and
+as in `v2/employees/{employeeId}` and
 `v1/legalentities/{legalEntityId}/employees`. Most operations are `v1`;
 some have a `v2`, a separate document in the API reference.
 
@@ -267,25 +267,18 @@ Access, each "View Legal Entity Employees" and the part's name, spaced:
 What a scope lacking one of them gets back was not checked: name the
 parts the scope holds rather than `All`.
 
-**Where a manager, a title, a department and custom fields come from.**
-`Position` adds `positionData`: `jobTitle`, `jobCode`, `payGroupId`,
-`effectiveEndDate`, which is empty for active employees, and a
-`manager` holding an `id`, an `employeeNumber` and an `employee` link,
-whose `id` and `url` name the manager's own employee record, the place
-for a name or an email; what `manager.id` itself is, is not stated. v1's
-`positionData.effectiveStartDate` "will always return null at this
-time", and v2 drops it, adding `departmentEffectiveDate`, when the
-current department took effect. Every record carries `department`, a
-link to the employee's department with no include part; the tree, each
-node's `id`, `code`, `description`, `parentId` and `level`, is
-`v1/legalentities/{legalEntityId}/departments` (View Legal Entity
-Departments Information), a level-2 node having no `parentId` but its
-payroll's `payrollId`. Job titles list per legal entity or per tenant,
-and custom field values per employee,
-`v1/employees/{employeeId}/customfields` (View Employee Custom Fields);
-a whole legal entity's are a POST taking a JSON body, which this
-skill's paging and retry rules do not cover (API reference, read
-2026-12-15).
+**FLSA class, full or part time, employment type and termination date
+are fields of two parts**, not routes of their own (API reference, read
+2026-12-22). `Status` fills `statusData`: `flsa`, `isFullTime`, `type`,
+`status`, `eligibleForRehire`, `leaveReason`, `leaveStartDate`.
+`EmploymentDates` fills `employmentDateData`: `hireDate`, `reHireDate`,
+`adjustedHireDate`, `seniorityDate`, `terminationDate`,
+`terminationReason`. `Position` fills `positionData`, the job title, the
+`payGroupId` and the manager; `WorkLocation` fills `workLocation`, its
+name and address. Every record links its `department`, with no part.
+`references/responses.md` has each part's values and traps, and the
+routes that name a pay group, a work location or a department, or read
+custom fields.
 
 ## 3. A saved scope is not a live one
 
@@ -360,9 +353,9 @@ def records(get, path, params):
 with `hasMoreResults` true is a short count with no error, and 94 of the 236
 operations in the v1 document page: 93 take `continuationToken`, and
 one, a file-import reporting route outside this skill, spells it
-`ContinuationToken`
-(API reference, read 2026-12-04).
-So check `hasMoreResults` on every list, a short one included.
+`ContinuationToken` (API reference, read 2026-12-04).
+So check `hasMoreResults` on every list, a short one included, bar an
+operation whose 200 schema is an array (`responses.md` § "A paged list").
 
 **A whole list can still hold only today's state.** The onboarding list
 answers "the employees in the onboarding state", with no filter but the
@@ -376,13 +369,17 @@ So read an operation's response schema before asking an admin for a
 scope to get a date (`references/reading-the-portal.md`). A date held
 only as current state is kept from now on, by reading the list on a
 schedule and recording each change, and for a new hire by Paycor's
-event subscriptions too, which this skill does not cover: under View
-New Hire Details, `Employee.Onboarding.Created`, `Modified`, `Deleted`,
-`Hired` and `HiredV2` name the new hire by its ID, with no time in
-their example payloads, so the receiver records when each arrives. No
-event names an ATS candidate, and events subscribed after the client's
-activation need it activated again (Guides, read 2026-12-11). Nothing
-from before either route started returns.
+event subscriptions too, which this skill does not cover
+(`references/responses.md` names them). Nothing from before either
+route started returns.
+
+**The punches route reads back one year**, so keep its hours from now on
+too. `/v2/legalEntities/{legalEntityId}/punches` (View Employee Time
+Card Punches By Legal Entity Id) answers only a client on Perform Time,
+at most 90 days a call, neither date over a year ago. The
+`employeePunches`, `employeeHours` and pay stub GETs document no such
+limit, their reach unchecked (API reference, read 2026-12-22). **Never
+call `timeCard`**, which the page hides. `responses.md` has each.
 
 **A filter that matches nothing can answer 400, not an empty list.** A
 job list filtered on a status no job held answered 400
@@ -478,16 +475,19 @@ documents hold a `socialSecurityNumber` property and an
 - **Ask for the least Data Access** the work needs (§3), and the fewest
   `include` parts.
 - **Print by allow-list.** A tool's default output shows IDs, dates,
-  stages, statuses and counts, and a field prints only because the
-  allow-list names it. Check a deny-list of personal keys first, so a
-  name, an email, a phone, an address, a birth date, a tax ID or a pay
-  figure stays out even where a later edit allow-lists it by mistake.
-  One client's wrapper works this way, printing more only when asked
-  (observed 2026-12-04, a client).
-- **Never paste a raw response** into a transcript, a commit, an issue
-  or a log. To show a shape, show its keys, or the IDs alone.
-- **A sample call counts.** While exploring, print `len(records)` and
-  the record IDs, not the records.
+  stages, job and candidate statuses and counts, and a field prints only
+  because the allow-list names it. Check a deny-list of personal keys
+  first, so a name, email, phone, address, birth date, tax ID, pay
+  figure, leave date, reason for leave or termination, or an employee's
+  `statusData.status`, which can be `ShortTermDisability`, stays out
+  even where a later edit allow-lists it by mistake. Name the field, not
+  its part: hiding `employmentDateData` hides the termination date.
+- **Never paste a raw response**, a sample call's included, into a
+  transcript, a commit, an issue or a log: show its keys
+  (`responses.md`), `len(records)` or the record IDs.
+- **Log the code and status of an error from the store you write to**,
+  never its text, which may quote the refused row (unverified,
+  2026-12-23): searching it for people's names misses a cut or escaped one.
 
 ## 8. Constraints
 
