@@ -34,6 +34,29 @@ the step goes to the user as the skill's own text gives it.
   session under a work root should see only a Chrome profile whose
   extension signs in to the work Claude account. Untested
   (2026-10-29): the login check stops a wrong one either way.
+- **A screenshot failing with `Script injection timed out after 5000ms`
+  is not cured by another one**, though the message says to try again:
+  call `get_page_text` on the tab, which says why.
+  - It names the browser's `Site access` setting: the extension may not
+    read this site, which the user allows as that message says, then
+    reloads the tab (observed 2026-12-23, 2.1.354).
+  - It answers `Page still loading`, waiting on `document_idle`: in 8
+    sessions of 8, two of them on github.com, no wait, retry, fresh
+    navigation or new tab cleared it, at 45 seconds a read (observed
+    2026-10-29 to 2026-12-08). **Change nothing on such a page**:
+    `javascript_tool` still runs there (observed 2026-12-08, 2.1.339),
+    for reading alone, since the looks § "Each step" asks for fail. Ask
+    the user to reload the Claude extension at `chrome://extensions`,
+    which cleared it once (observed 2026-10-29, 2.1.312), then read the
+    page again. Still stuck, hand the step to the user, as the skill's
+    own text gives it.
+- **`javascript_tool` returns some strings short or not at all**, each
+  marked in its place: `[TRUNCATED: a string stops at 1,000 characters]`,
+  so return an array of slices (observed 2026-12-23, 2.1.354), and
+  `[BLOCKED: Base64 encoded data]`, which on a project's `/workflows`
+  page replaced most of the links' `href`s, leaving those that held a
+  hyphen (observed 2026-12-08, 2.1.339): open such a workflow by clicking
+  its link.
 
 ## The login, before any click
 

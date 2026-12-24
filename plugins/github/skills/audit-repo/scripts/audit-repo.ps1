@@ -2035,6 +2035,8 @@ if ($Policy -ne 'releases') {
     $stewardPath = '.claude/skills/steward/SKILL.md'
     $policyFiles = @()
     $hasStewardFile = $false
+    # Why the listing proves no file absent, where it does not.
+    $listingGap = ''
     # Read once, by the dependency pins above.
     if ($treeAnswer.ExitCode -eq 0) {
         $treeJson = $treeAnswer.Text | ConvertFrom-Json -AsHashtable
@@ -2050,14 +2052,18 @@ if ($Policy -ne 'releases') {
         # GitHub cuts a recursive listing past its limit, so what it left out
         # may hold a policy file.
         if (Get-Key $treeJson 'truncated') {
-            Info "the file listing of $defaultBranch came back truncated: a policy file past its end is not read"
+            $listingGap = "the file listing of $defaultBranch came back truncated"
+            Info "${listingGap}: a policy file past its end is not read"
         }
     } else {
+        $listingGap = "the files on $defaultBranch did not list"
         Warn "could not list the files on ${defaultBranch}: $($treeAnswer.Failure)"
     }
+    # A subdirectory's policy file rules its own folder alone.
+    $hasRootPolicy = @($policyFiles | Where-Object { $_ -cmatch '^\.claude/approvals\.ya?ml$' }).Count -gt 0
 
     # The organization policy: the root .claude/approvals.yml on the default
-    # branch of the owner's config repository, claude-config unless an admin
+    # branch of the owner's config repository, claude-config unless an Owner
     # of the Claude organization picked another, and on by default. Its
     # rules apply wherever the Claude GitHub App is installed, and one marked
     # nested: bypass skips the repo's own rules, stricter ones too (the
@@ -2092,7 +2098,7 @@ if ($Policy -ne 'releases') {
     $orgPolicyNote = switch ($orgPolicyState) {
         'none' {
             ", nor an organization policy in $orgPolicyLabel, by the config repository's default name, " +
-            'which a Claude admin can change unseen'
+            'which an Owner of the Claude organization can change unseen'
         }
         'unread' { ", and the organization policy in $configRepo did not read" }
         default { '' }
@@ -2148,7 +2154,6 @@ if ($Policy -ne 'releases') {
                 # files enforcing, so it decides nothing where the repo has
                 # no root policy file, a subdirectory's ruling its own folder
                 # alone; a failed listing proves no such absence.
-                $hasRootPolicy = @($policyFiles | Where-Object { $_ -cmatch '^\.claude/approvals\.ya?ml$' }).Count -gt 0
                 if ($treeAnswer.ExitCode -eq 0 -and -not $hasRootPolicy -and
                     @($orgPolicyLines | Where-Object { $_ -match '^mode:\s*["'']?observe\b' }).Count -gt 0) {
                     $observing += $orgPolicyLabel
@@ -2228,10 +2233,41 @@ if ($Policy -ne 'releases') {
                     'GitHub counts as passing, so requiring it gates nothing under that file yet') `
                 -Fix ('drop mode: observe once the check reads right on recent pull requests, by ' +
                     '/claude-approvals, or require the check only once the policy enforces')
-        } elseif ($approvalsRequired) {
+        } elseif ($approvalsRequired -and $hasRootPolicy) {
             Ok "the $approvalsCheck check is required on $defaultBranch"
-        } elseif ($policyFiles.Count -gt 0 -or $hasOrgPolicy) {
+        } elseif (-not $approvalsRequired -and ($policyFiles.Count -gt 0 -or $hasOrgPolicy)) {
             Info "the $approvalsCheck check is not required on ${defaultBranch}, so it blocks no merge"
+        }
+        # The docs ask for the check only where the default branch has a root
+        # policy file or an organization rule matches the repo (approvals-setup,
+        # "Switch from observe mode to enforcement"). Elsewhere they give two
+        # outcomes, a blocked merge there and a neutral check in
+        # approvals-policy, "Change or turn off an organization policy" (both
+        # read 2026-12-22), and no GitHub read shows which holds here. A
+        # matching organization rule proves no coverage either: it applies only
+        # where the Claude GitHub App is installed (its "Organization policy",
+        # step 1) and while the Organization policy switch is on.
+        if (-not $rulesUnread -and $approvalsRequired -and -not $hasRootPolicy) {
+            $coverage = "the $approvalsCheck check is required on $defaultBranch, and whether a policy covers this repo was not judged"
+            $policyApplies = ('an organization rule applies only where the Claude GitHub App is installed and while the ' +
+                "Claude organization's Organization policy switch is on, and no GitHub read shows that switch")
+            if ($listingGap) {
+                Info "${coverage}: $listingGap"
+            } elseif ($hasOrgPolicy) {
+                Info ("${coverage}: $defaultBranch holds no root policy file, and $orgPolicyLabel is read as text, " +
+                    "so read there whether a rule's paths match $repoName; a match is not enough, as $policyApplies")
+            } elseif ($orgPolicyState -eq 'unread') {
+                Info "${coverage}: $defaultBranch holds no root policy file, and the organization policy did not read"
+            } else {
+                Warn ("the $approvalsCheck check is required on $defaultBranch, which holds no root " +
+                    ".claude/approvals.yml$orgPolicyNote") `
+                    -Why ('where neither a root policy file nor an organization rule covers a repository, the ' +
+                        'required check can block its merges, or end neutral, which GitHub counts as passing, so ' +
+                        "it gates nothing; a subdirectory's policy file covers its own folder alone") `
+                    -Fix ('add a root policy file, by the built-in /claude-approvals, or stop requiring the check; ' +
+                        'an organization policy this account cannot see may have a rule for the repo, but ' +
+                        $policyApplies)
+            }
         }
 
         # The strictest pull_request rule binds, as for the code owner check

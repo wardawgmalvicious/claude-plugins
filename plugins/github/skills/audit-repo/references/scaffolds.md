@@ -47,7 +47,10 @@ What a releases repo was given (2026-11-10), and since (dated):
   "Windows protected your PC", then **More info** and **Run anyway**,
   once the reader trusts where the download came from (Microsoft
   Learn, *Publish your first Windows app* § "Handle SmartScreen for new
-  apps", read 2026-11-10);
+  apps", read 2026-11-10). Whether to sign it, and by which route, is
+  the `code-signing` skill's, where a repo has the `windows` skills;
+  without it, Microsoft Learn's *Code signing options for Windows app
+  developers* compares the routes (read 2026-12-22);
 - while immutable releases are on, how to check a download, the check
   an unsigned installer has: GitHub attests each release as it is
   published, so `gh release verify-asset <file> -R <owner>/<repo>`
@@ -699,8 +702,8 @@ the user links no personal repo to Claude Ship (2026-12-01) and no work
 lands in a releases repo. Offer it only where PR Steward watches the
 repo, or the user runs a `/steward` or `/ship` watch there that can
 start, which on native Windows takes Git for Windows and Claude Code
-v2.1.339 or later (`ship-command` § "Prerequisites for /ship and
-/steward", read 2026-12-15, which on 2026-12-06 still said no watch
+v2.1.339 or later (`ship-command` § "Set up /ship and /steward", read
+2026-12-22, which on 2026-12-06 still said no watch
 starts there), and the page has a watch read the file, never `/ship`'s
 review: no GitHub read shows whether Claude Ship is on, which is an
 organization setting, so ask.
@@ -1043,6 +1046,32 @@ installers (§ "A releases repo"). The check is in `SKILL.md`
 § "Before step 1: an instruction file", which offers `/init` before the
 run starts. It shows up here only when the user chose to go on without
 one: report it again, and never write one unasked.
+
+**A `CLAUDE.local.md` is never scaffolded, but its ignore line is
+checked**, whether or not the repo has the file above. It is one person's
+notes in one checkout, and the memory page says to add it to `.gitignore`
+(code.claude.com `memory`, read 2026-12-22). **Missing when** this prints
+`exit=1` in a clone of the repo audited:
+
+```bash
+git -c core.excludesFile= check-ignore -v --no-index CLAUDE.local.md | grep -q '^\.gitignore:[0-9]*:[^!]'; echo "exit=$?"
+```
+
+`--no-index` keeps a tracked file from reading as no line, since git
+prints nothing for one without it, and `[^!]` keeps a
+`!CLAUDE.local.md`, which un-ignores the file, from reading as one that
+ignores it (observed 2026-12-23, git in Git Bash).
+
+A plain `git check-ignore -q` hides the gap, passing on the user's own
+global ignore file or `.git/info/exclude`, which no colleague has (git
+2.56.1, 2026-12-22). On its own yes, since `.gitignore` is shared, append
+`CLAUDE.local.md` to the root file, beside `/.claude/settings.local.json`
+where that is named: with no leading `/` it covers a nested one too.
+**Report a tracked one first**: where
+`git ls-files -- CLAUDE.local.md '**/CLAUDE.local.md'` prints a path, the
+line does nothing for it, so offer `git rm --cached <path>`, and say that
+what was pushed stays in history. Rank it last in a repo with one
+contributor, whose notes no colleague can commit.
 
 ## A licence
 

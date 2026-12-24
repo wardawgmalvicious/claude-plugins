@@ -146,12 +146,38 @@ a clone of it, before the audit:
 pwsh -NoProfile -NonInteractive -File "${CLAUDE_SKILL_DIR}/scripts/going-public.ps1" -Repo <owner>/<repo> -Login <login>
 ```
 
+**Give the call a timeout before running it**: the scan makes a call for
+each pull request, closed ones too, and one or more for each artifact on
+its Artifacts tab, about a second each (observed 2026-12-22), after its
+other reads. From the clone,
+`git ls-remote origin 'refs/pull/*/head' | wc -l` counts the pull
+requests. Up to about 150, pass the Bash tool's 10-minute maximum,
+`timeout: 600000`; past that, or where they are likely to hold several
+artifacts each, run it by `run_in_background` with `timeout: 7200000`,
+2 hours, since an unattended session stops a background command far
+sooner without one.
+
+**Read how the run ended before what it found.** A `[STOP]` line is exit
+2, no scan, whatever printed above it: settle what it names, then scan
+again. A result saying the command `was moved to the background` is a
+scan still running: wait for it to end, then read its output file.
+Output with neither a `[STOP]` nor the last line, `=== Summary`, was cut
+off: the section under the last `===` heading and every one after it are
+unread, so name them, and run the scan again in the background. The
+sections, in order: the history, its
+secrets, issues and pull requests, discussions with the wiki and
+releases, Actions, rulesets and projects, pull request artifacts.
+
 It reads only, and prints counts, never a denylist term: the terms and
 gitleaks' findings in every commit a ref the remote lists reaches, pull
 request refs included, and in the issues, pull requests, comments,
 discussions, wiki and releases; then the Actions runs and push
-rulesets, and each project's own visibility. Exit 0 is nothing found, 1 a `[HIT]`
-or `[WARN]`, and 2 no scan, which is never a pass. **With no identity
+rulesets, each project's own visibility, and the terms in every version
+of the pull requests' artifacts. Exit 0 is nothing found in what it
+read, 1 a `[HIT]` or `[WARN]`, and 2 no scan, which is never a pass.
+**On a repo with pull requests, `none of 0` artifacts is no all-clear**
+until the one call in the reference below, § "What the scan cannot see",
+shows the account is served artifacts at all. **With no identity
 denylist the scan reads on and warns once that no part was scanned for
 a term**, so it never exits 0: say so, and that the user's own denylist
 is what names a client or an employer. A `[WARN]` naming ref tips the
@@ -372,7 +398,7 @@ a handoff queue with its inbox directory, a
 `.worktreeinclude` for the gitignored files its worktrees need and,
 beside a board, the workflow that closes its parents, a
 pre-commit baseline
-and the workflow that runs it, a settings snapshot, an instruction file, a licence, a pull request
+and the workflow that runs it, a settings snapshot, an instruction file, an ignore line for `CLAUDE.local.md`, a licence, a pull request
 template, where the repo's settings enable plugins a hook that names
 each one a clone has not installed, under `org-published` a CONTRIBUTING file and a code of
 conduct, and under either organization policy the Claude Code Action
