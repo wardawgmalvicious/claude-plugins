@@ -32,11 +32,11 @@ unless the path tail is absolute. The table is the spec's,
 at the SHA above, with *On Learn* filled from Learn's
 *Items* and *SQL Audit Settings* groups (read 2026-10-20, the metadata
 sync rows 2026-11-21) and *Measured*
-from this skill's files, none of which records one of these calls.
+from this skill's files, which record `refreshMetadata` alone.
 
 | Method | Path tail | Does | Body | Flags | On Learn | Measured |
 | --- | --- | --- | --- | --- | --- | --- |
-| `POST` | `/workspaces/{workspaceId}/sqlEndpoints/{sqlEndpointId}/refreshMetadata` | Refreshes tables within a SQL analytics endpoint | `timeout`, `recreateTables`, `tables` | LRO | yes | no |
+| `POST` | `/workspaces/{workspaceId}/sqlEndpoints/{sqlEndpointId}/refreshMetadata` | Refreshes tables within a SQL analytics endpoint | `timeout`, `recreateTables`, `tables` | LRO | yes | 2026-12-24 |
 | `GET` | `metadataSyncMigrationStatus` | Gets the metadata sync migration status of the specified SQL analytics endpoint | | preview | yes | no |
 | `POST` | `preflightMetadataSyncUpgrade` | Assesses the specified SQL analytics endpoint for a metadata sync upgrade | | LRO, preview | yes | no |
 | `POST` | `upgradeMetadataSync` | Upgrades metadata sync for the specified SQL analytics endpoint | | LRO, preview | yes | no |
@@ -57,11 +57,16 @@ analytics endpoint"). The body, all optional (spec, read 2026-10-20):
 
 With no body it refreshes every table. A `200` carries a `value` list, one
 entry per table: `tableName` (as `schema.table`), `startDateTime`,
-`endDateTime`, `status` (`Success` in the examples) and
-`lastSuccessfulSyncDateTime`. The spec's examples are four: all tables,
-selected tables, `recreateTables` with selected tables, and user-defined
-schemas. The operation is flagged long-running, so a `202` is polled as
-`rest-api` § Long-Running Operations says. Unmeasured here.
+`endDateTime`, `status` (`Success`, `Failure` or `NotRun`),
+`syncArchitectureVersion` (`V1` or `V2`, a preview field),
+`lastSuccessfulSyncDateTime` and, on a failure, `error`
+([Learn](https://learn.microsoft.com/rest/api/fabric/sqlendpoint/items/refresh-sql-endpoint-metadata), read 2026-12-24).
+The spec's examples are four: all tables, selected tables,
+`recreateTables` with selected tables, and user-defined schemas. The
+operation is flagged long-running, so a `202` is polled as `rest-api`
+§ Long-Running Operations says; one call on seven V2 tables answered
+`200` with nothing to poll, each `Success` in about 2.3 seconds
+(observed 2026-12-24, 2.1.358).
 
 **It does not clear every lag.** It brought tables rebuilt from an
 Eventhouse's OneLake copy level in seconds, yet left `Msg 24549`

@@ -158,7 +158,7 @@ scanner API**, or per item from Core `sensitivityLabel`.
 | Trust | Endorsement coverage | Scanner `endorsementDetails` — absent on dashboards, which cannot be endorsed | not drilled |
 | Trust | Tag coverage | Admin List Items `tags` | Core List Tags + per-item tags |
 | Trust | Staleness | `lastUpdatedDate`; activity events | Job instances; refresh history |
-| Trust | Ownership | Admin List Items: `defaultIdentity` on a Lakehouse, `creatorPrincipal` on other types; a SQL analytics endpoint or an Eventstream unresolved — *Who owns an item* below | Core List Items `?include=DefaultIdentity` on a Lakehouse, and on an Eventstream whose definition shows no events source; for a SQL analytics endpoint, its Lakehouse's, paired by Get Lakehouse and reported as inferred; none for the rest, as no Core item object carries `creatorPrincipal` ([Get Item](https://learn.microsoft.com/rest/api/fabric/core/items/get-item), read 2026-12-15) |
+| Trust | Ownership | Admin List Items: `defaultIdentity` on a Lakehouse, `creatorPrincipal` on other types; a SQL analytics endpoint or an Eventstream unresolved — *Who owns an item* below | Core Get Item `?include=defaultIdentity` on each Lakehouse Core List Items lists, and on each Eventstream whose definition shows no events source; for a SQL analytics endpoint, its Lakehouse's, paired by Get Lakehouse and reported as inferred; none for the rest, as no Core item object carries `creatorPrincipal` ([Get Item](https://learn.microsoft.com/rest/api/fabric/core/items/get-item), read 2026-12-15) |
 
 Per-endpoint permissions, scopes, limits and response fields are in
 [references/endpoints.md](references/endpoints.md). Read it before
@@ -182,14 +182,14 @@ on another type, as the List Items reference's sample shows on a
 Notebook, is not documented as its owner (read 2026-12-15). Whether
 `creatorPrincipal` follows a Take over, on any type, is unmeasured.
 
-- **The bulk reads are unproven.** Admin List Items documents
-  `defaultIdentity` in its item object, and that article says Core List
-  Items returns it with `include`, which the List Items reference
-  spells `DefaultIdentity`; neither has been seen to fill it, and one
-  Core read the same minute as an owner move answered `null`
-  (`references/endpoints.md`). So confirm a Lakehouse's or such an
-  Eventstream's null or absent `defaultIdentity` by one Get Item, Admin
-  at 200/hour or Core, and with none there, report the owner unresolved.
+- **No bulk read has been seen to fill it.** Admin List Items documents
+  the field, unmeasured. Core List Items, which that article says returns
+  it with `include`, left it out for a Lakehouse in either spelling,
+  `defaultIdentity` or `DefaultIdentity`, a minute from a Core Get Item
+  that filled it (observed 2026-12-24). So read a Lakehouse's or such an
+  Eventstream's by one Get Item each, Admin at 200/hour or Core, again
+  after an owner move, whose own minute can read `null`
+  (`references/endpoints.md`), and with none there, report it unresolved.
 - **A SQL analytics endpoint's own Get Item has no `defaultIdentity`**
   (`references/endpoints.md`). A Lakehouse's endpoint moved with its
   Lakehouse (same): report its owner as the Lakehouse's, inferred, or

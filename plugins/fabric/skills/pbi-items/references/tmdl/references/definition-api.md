@@ -55,7 +55,7 @@ APIs:
 | `definition/tables/<TableName>.tmdl` | TMDL | Per-table: measures, columns, partitions |
 | `definition/` other files | no | `relationships.tmdl`, `expressions.tmdl`, `functions.tmdl`, `roles/`, `perspectives/`, `cultures/` |
 | `model.bim` | TMSL, in place of `definition/` | the whole model as TMSL JSON; mutually exclusive with `definition/` |
-| `definition.pbism` | yes | Semantic model connection settings (JSON): `version` and `settings` such as `qnaEnabled` |
+| `definition.pbism` | yes | Semantic model connection settings (JSON): `version` and `settings`, whose schema holds `qnaEnabled` and `qnaLsdlSharingPermissions` alone (read 2026-12-24). Q&A's featured questions are in neither, nor in Update Dataset's body, and retire with Q&A in February 2027 |
 | `diagramLayout.json` | no | the model diagram's metadata |
 | `Copilot/` parts | no | listed in Learn's example (instructions, verified answers, schema, example prompts, settings), undescribed; see § Git is not the live definition |
 | `.platform` | no | the item's metadata; see the rules above |

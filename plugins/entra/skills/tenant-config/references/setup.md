@@ -40,6 +40,18 @@ Content-Type: application/json
 {"appId": "03b07b79-c5bc-4b5e-9bfa-13acf4a99998"}
 ```
 
+- **Reading whether it is there takes `Application.Read.All`**, or
+  more, of a user and an app alike
+  ([List servicePrincipals](https://learn.microsoft.com/graph/api/serviceprincipal-list),
+  read 2026-12-24), so an app holding `ConfigurationMonitoring` alone
+  should be refused it, a refusal not yet seen here. That says nothing
+  of the principal, so report it as unread and go on to step 1's read of
+  the monitors. **Once that or a later call is refused, or a snapshot
+  job or a monitor's run fails**, have the user run the principal's read
+  on their own sign-in, or an admin where the user is refused: the page
+  lists a member "with default user permissions" among those it serves.
+  That sign-in takes an `AZURE_CONFIG_DIR` of its own, since an
+  `az login` over the app's sends the later calls out as the Azure CLI.
 - **Added, it is named "Unified Tenant Configuration Management"**, not
   the name Learn gives it, so find it by its application ID (observed 2026-12-08, az 2.90.0).
 - **Whether the admin center adds it is still open.** Its permissions

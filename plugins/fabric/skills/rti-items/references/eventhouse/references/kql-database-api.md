@@ -87,9 +87,18 @@ parts table leaves out: one call on a Git-synced database in a client
 estate (measured 2026-12-02, KQL Database definition). It decodes to
 the Git file's JSON, a `queryset` whose `querysetType` is `Embedded` and
 whose `tabs` each carry an `id`, `title`, `content` and `dataSourceId`,
-so read a database's tabs live that way. `updateDefinition` takes every
-part (`rest-api` § Definition APIs), so a REST update that leaves this
-one out likely loses the tabs: inferred, unmeasured.
+so read a database's tabs live that way.
+
+`updateDefinition` takes every part (`rest-api` § Definition APIs) bar
+`DatabaseSchema.kql`, which is additive, so leaving it out removes
+nothing. **To empty the saved tabs by REST**, send only
+`DatabaseProperties.json` and `EmbeddedRealTimeQueryset.json`, the latter
+with `queryset.tabs` and `queryset.dataSources` set to `[]`. Six
+databases in two workspaces read back with no tabs and the same
+properties and schema, and the tables and materialized views of those
+holding data were unchanged (observed 2026-12-23, one client estate). A
+query tab opened in the portal can save one again. Leaving the queryset
+itself out likely loses the tabs: inferred, unmeasured.
 
 ## REST beyond the generic set
 

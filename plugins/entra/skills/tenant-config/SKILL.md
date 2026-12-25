@@ -68,7 +68,9 @@ the steps, by the admin center and by Graph.
    ([authentication setup](https://learn.microsoft.com/graph/utcm-authentication-setup),
    read 2026-12-06). This reads it, by a filter in a file, since a URL
    with a `(…)` key segment fails from PowerShell before any request
-   (step 3 says why); an empty list reads "not added":
+   (step 3 says why). An empty list reads "not added". **A refusal of
+   this one read stops nothing**: report the principal as unread and go
+   on (`references/setup.md` § "Adding the service principal"):
 
    `<folder>/sp-query.json`:
 
@@ -493,7 +495,7 @@ pages.
   after the user saw what it sends.
 - **Never add the service principal, grant it a permission, consent to
   one or activate a role for the user.** A refusal is reported with
-  what it needs, and stops the run.
+  what it needs, and stops the run, bar step 1's read of that principal.
 - **One tenant per repo folder and per scratch folder, and the pin
   checked first** (step 1).
 - **A snapshot stays in the organization's own private repo**, and its

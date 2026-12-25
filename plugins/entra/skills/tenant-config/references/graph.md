@@ -190,6 +190,11 @@ read 2026-12-23).
 **A run with no one to ask commits nothing**: it reports the objects and
 leaves the last committed file standing. A job that meets the same deleted user
 at every run stops at every run, and its snapshots are taken by hand.
+**The user's answer covers that one file**: keep no list of IDs confirmed
+gone to spare the next run. A deleted user can be restored for 30 days
+([restore](https://learn.microsoft.com/graph/api/directory-deleteditems-restore),
+read 2026-12-24), and one restored but still listed would read as
+removed from the policy at the next lookup that failed.
 
 **Where one still exists, the file lost it, so never baseline from it.**
 Have an admin check that the TCM service principal holds what the policy

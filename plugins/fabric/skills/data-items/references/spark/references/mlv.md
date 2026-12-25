@@ -309,7 +309,7 @@ GET  /v1/workspaces/{ws}/lakehouses/{lh}/jobs/instances/{jobInstanceId}
 POST /v1/workspaces/{ws}/lakehouses/{lh}/jobs/instances/{jobInstanceId}/cancel
 ```
 
-Polling pattern: take `Location` from the 202, poll the `Get Item Job Instance` endpoint until `status` ≠ `InProgress`. Job-scheduler limits cap schedules-per-lakehouse and visible historical instances.
+Polling pattern: take `Location` from the 202, poll the `Get Item Job Instance` endpoint until `status` is `Completed`, `Failed`, `Cancelled` or `Deduped`: a running job can read `NotStarted` (`rest-api`'s gotchas). Job-scheduler limits cap schedules-per-lakehouse and visible historical instances.
 
 ### Scoping a refresh — MLV execution definitions
 

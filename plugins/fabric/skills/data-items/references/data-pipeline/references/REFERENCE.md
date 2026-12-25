@@ -437,6 +437,12 @@ pipeline that an ordinary schedule starts once a day does it:
 - Give the child call a `policy.timeout` longer than any child run.
   Whether a timeout cancels the child is on no Learn page, and a child
   left running would overlap the next iteration.
+- **Cancelling the parent does not cancel the child.** Cancelled while
+  its `InvokePipeline` waited, a parent ended in 13 s and the child ran
+  on to `Completed`
+  (observed 2026-12-24, a client's sandbox workspace, once). No Learn
+  page covers it. So cancel the parent at any moment to stop the loop,
+  and the child's own job instance to stop its work.
 
 A client estate runs this shape on a weekday schedule (read 2026-10-24).
 

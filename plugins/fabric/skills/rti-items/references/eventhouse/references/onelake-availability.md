@@ -77,6 +77,19 @@ neither of two exported rows (observed 2026-12-21, one client estate).
 `TargetLatencyInMinutes` is a ceiling: those two exported in 100 s under
 180.
 
+**A row's file time in the copy is not when the row arrived.** The service
+"continuously optimizes the Delta table by compacting small Parquet files
+into larger ones"
+([Learn](https://learn.microsoft.com/fabric/real-time-intelligence/event-house-onelake-availability#near-real-time-latency),
+read 2026-12-24), and `_metadata.file_modification_time` moves with it.
+Over 13 tables and eight days, 2,274 single files were rewritten a median
+3.5 and at most 11 minutes after landing, and 38 merges each took in many
+files; the four read file by file each held a whole UTC day
+(observed 2026-12-24, one client estate). So order no rows by it, recent
+ones included: a rewrite minutes after landing can put the older of two
+rows last. End the sort in a key that cannot tie, and where arrival order
+matters, store it as a column when the row is sent.
+
 **A rewritten copy can also fail on the endpoint for hours, and
 `refreshMetadata` does not cure it.** Of 23 copies rewritten together
 in a second environment, most failed a count through the endpoint with

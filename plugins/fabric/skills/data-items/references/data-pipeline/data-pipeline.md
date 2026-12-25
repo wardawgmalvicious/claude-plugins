@@ -150,12 +150,32 @@ workspace named by `schema` and `table`) ran by
 (measured 2026-12-18, both pages above). Unmeasured: Copy either way,
 `Files`, Get Metadata, Delete, Dataflow Gen2, Copy job, another
 workspace's lakehouse, a pipeline last modified by a principal (§ 8),
-a scheduled run, a create by `POST /v1/connections`, and the
+a scheduled run, a create of this type by `POST /v1/connections`, and the
 principal's minimum workspace role. The switch moves every pipeline
 binding the connection, in every stage, at the save, as
 [../warehouse/warehouse.md](../warehouse/warehouse.md)
 § "Pipeline Integration" has it for Warehouse, and every other item
 bound to it too (inferred, not seen).
+
+**A create by `POST /v1/connections` can take its secret from Key Vault,
+so none passes through the caller.** Its `credentialDetails.credentials`
+holds `credentialType` `ServicePrincipal`, `tenantId`,
+`servicePrincipalClientId` and, in place of `servicePrincipalSecret`,
+`servicePrincipalSecretReference`:
+`{"connectionId": "<the Key Vault reference's connection>", "secretName": "<name>"}`.
+`Basic`, `Key` and `SharedAccessSignature` take `passwordReference`,
+`keyReference` and `tokenReference` the same way
+([Create Connection](https://learn.microsoft.com/rest/api/fabric/core/connections/create-connection), read 2026-12-24).
+A `ShareableCloud` connection of type `AzureDataLakeStorage`, `server`
+`https://onelake.dfs.fabric.microsoft.com` and `path`
+`<workspaceId>/<lakehouseId>/`, answered `201`. With a `secretName` the
+vault lacks it answered `404`,
+`DMTS_CredentialsNotFoundInAzureKeyVaultErrorCode`: the secret is looked
+up at the create, and `supportedConnectionTypes` reads
+`supportsSkipTestConnection` `false` for that type (observed 2026-12-24,
+2.1.358, as a user who owned the reference). Unmeasured: a semantic model
+bound to or refreshed through one, a service principal as the caller, and
+a caller holding only User on the reference.
 
 ## 4. Activity types
 
@@ -215,6 +235,18 @@ that would is not run; the evidence for this mapping is
 So write `InvokePipeline` for a new call, and bulk-rewrite neither way:
 each `InvokePipeline` needs a connection. Set `waitOnCompletion`
 explicitly and confirm the child resolves.
+
+**A run keeps the definition and library values it started with.** A
+child republished by `updateDefinition` 14 s into a run ended that run on
+its old activities, and the next run took the new ones. A parent looping
+in an `Until` kept its old `Wait`, and passed its child the library value
+of its own start in all six iterations, though it changed twice. Each
+child run takes the child's current definition and the library's current
+values. So a flag meant to stop a loop cannot be a library variable the
+parent reads: read it in the child, or from a table
+(observed 2026-12-24, a client's sandbox workspace, one run a case).
+No Learn page covers it. Unmeasured: a publish by fabric-cicd or from
+Git, a switched active value set, and a `.schedules` change.
 
 ## 5. `policy`
 
@@ -313,7 +345,7 @@ the run-on-demand REST API**, where a pipeline is `jobType: Pipeline`
 | `Weekly` | `times[]` + `weekdays[]` |
 | `Monthly` | `times[]`, `recurrence`, `occurrence{occurrenceType, dayOfMonth \| weekIndex + WeekDay}` |
 
-Five traps:
+Six traps:
 
 - **`endDateTime` is mandatory and there is no open-ended schedule.** A
   schedule silently stops firing at its end date with no error and no
@@ -346,6 +378,26 @@ Five traps:
   (`GitSyncFailed`). Set `false` and delete the line in one edit, and
   have a script that flips the flag do both and fail if the pair survives
   (seen in a client estate, 2026-10-13; on no Learn page).
+- **Whoever writes `.schedules` owns the schedules it makes.** One that
+  arrived by an update from Git was owned by the person who ran the
+  update, not the estate's service account (observed 2026-12-23, one client estate).
+  Learn makes the owner the identity that "created or last modified the
+  schedule", and expires a schedule once a user has not signed in to
+  Fabric for 90 days
+  ([job scheduler](https://learn.microsoft.com/fabric/fundamentals/job-scheduler#schedule-ownership-and-item-takeover),
+  read 2026-12-24), so a wrong owner can stop it months later. After a
+  write that carries the part, list the schedules and compare `owner`. To
+  hand one back, the intended account re-sends the pipeline's definition
+  unchanged by `updateDefinition`, `.schedules` included and `.platform`
+  left out: the schedule read back as that account's, its variable
+  binding kept, with no change in Git
+  (observed 2026-10-20 to 2026-12-23, same estate).
+  A send without `.schedules` leaves the owner as it was. **Where the
+  schedule is bound to a variable, that account must be a user**: one a
+  service principal owned read `VariableReferenceResolutionFailed`
+  (observed 2026-10-20; `deploy`'s `references/fabric-cicd.md`,
+  *Item-type caveats*). The account is then the pipeline's last modifier
+  too, which § 8 says its activities run as.
 
 Also: max **20 schedules** per pipeline; `enabled: false` with no
 `enabledControlType` beside it is a real state that survives Git sync

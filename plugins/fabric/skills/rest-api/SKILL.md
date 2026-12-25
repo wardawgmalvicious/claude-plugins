@@ -167,9 +167,13 @@ POST /v1/workspaces/{wsId}/items/{itemId}/updateDefinition[?updateMetadata=true]
 - Conversely, setting `?updateMetadata=true` *requires* a `.platform` part. The flag without `.platform` returns 400. For content-only updates (typical), omit the flag.
 - **`updateDefinition` replaces the whole definition**: send every part,
   changed or not. Learn's page says only that it "overrides the
-  definition for the specified item" (read 2026-10-20); the symptom of a
-  partial send, parts missing afterwards, is in
-  [gotchas.md](references/gotchas.md).
+  definition for the specified item" (read 2026-12-24); a partial send's
+  symptom, parts missing, is in [gotchas.md](references/gotchas.md).
+- **Where the definition holds `.schedules`, list the schedules and their
+  `owner` before and after the update.** On a pipeline, whoever sends the
+  part owns them, so leave it out unless they are meant to change
+  (`data-items`' `data-pipeline.md` § 7). That is one case, not the list:
+  on other item types, leaving it out is unmeasured.
 - An item type's own spec folder also has a typed route, under the path
   its owner's file names, such as
   `POST /v1/workspaces/{wsId}/notebooks/{id}/updateDefinition`: same body
@@ -425,7 +429,7 @@ value**, as `properties.exitValue` (measured 2026-10-23); the
 | SparkJobDefinition | `SparkJob` |
 | SemanticModel | `Refresh` |
 
-**Gotcha**: `DefaultJob` does NOT work for most item types. Use the type-specific value above.
+**Gotcha**: `DefaultJob` does NOT work for most item types. Use the type-specific value above. **A job instance reading `NotStarted` may be running**: its status says when a run ended, not when it began, so count `NotStarted` and `InProgress` both as unfinished ([gotchas.md](references/gotchas.md)).
 
 ## Job Scheduling
 
@@ -494,7 +498,7 @@ Responses carry no general remaining-quota counter, so a client backs off on the
 
 ## Pagination
 
-All list APIs use continuation-token pagination. Keep calling with `?continuationToken={value}` until the token is null. The response also includes `continuationUri` — the fully-formed next-page URL — which you can call directly without re-constructing the query string. The token itself is opaque; never modify it.
+All list APIs use continuation-token pagination. Keep calling with `?continuationToken={value}` until the token is null. The response also includes `continuationUri` — the fully-formed next-page URL — which you can call directly without re-constructing the query string. The token itself is opaque; never modify it. The URI can name another host: List Item Job Instances' named a regional `*.analysis.windows.net` one, and its token passed as `?continuationToken=` on the base URL returned page two (observed 2026-12-24, one client estate), so a client pinned to one host pages by the token.
 
 ## Reference
 

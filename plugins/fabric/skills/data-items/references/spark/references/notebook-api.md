@@ -153,7 +153,10 @@ recorded in the skill before this file existed and carry no date.
   provisioning. Members can manage them once an admin turns on *Customize
   compute configuration for items*; What's New lists delegated management
   as preview.
-- **Job states**: `NotStarted → Running → Completed | Failed | Cancelled`.
+- **Job states**: `NotStarted → InProgress → Completed | Failed |
+  Cancelled`, or `Deduped`, by Learn's enum
+  ([List Item Job Instances](https://learn.microsoft.com/rest/api/fabric/core/job-scheduler/list-item-job-instances), read 2026-12-24);
+  whether the typed read says `Running` is unread.
   Poll `GET {Location}` from the 202 response, or
   `GET .../jobs/instances/{jobInstanceId}` if you captured the ID. **A
   cancel by `POST {Location}/cancel` read `Completed`**, not
@@ -164,8 +167,15 @@ recorded in the skill before this file existed and carry no date.
 - **Never retry POST after a network/timeout error.** Query
   `GET .../jobs/instances` filtered to the last 5 minutes first; if a recent
   run exists, monitor that. Retrying creates duplicate runs and burns CUs.
-- Job stuck in `NotStarted` longer than ~2 minutes usually means pool
-  warm-up or capacity SKU contention, not a notebook bug.
+- Job reading `NotStarted` well past 2 minutes usually means pool
+  warm-up or capacity SKU contention, not a notebook bug. Before that it
+  may be running: a Python notebook read it for 2 minutes with its first
+  cell running (observed 2026-12-24; `rest-api`'s gotchas).
+- **A republish does not reach a run in progress**: updated by
+  `updateDefinition` mid-cell, the next cell ran the old code and the
+  next run the new, on both kernels
+  (observed 2026-12-24, one run each, by the job scheduler). A run that
+  a pipeline's notebook activity starts is unmeasured.
 
 The spec's run lists `ComputeTypeMismatch` among its errors: the compute
 type in the request does not match the one configured in the notebook
@@ -270,7 +280,8 @@ the Livy listings in [spark-monitoring.md](spark-monitoring.md),
 2026-11-05; and the parameter map's types, where Learn's
 known-limitations sample for inline installs uses `Boolean`, a cancel's
 state, `exit()` from an `except`, the typed read's `computeDetails`,
-the handler cell and a run-bound lakehouse, 2026-11-12.
+the handler cell and a run-bound lakehouse, 2026-11-12; and a running
+job's `NotStarted` and a republish mid-run, 2026-12-24.
 
 When this file runs out, read the spec's `swagger.json` and the
 operation's `examples/` file, then Learn. Re-read the spec from the SHA

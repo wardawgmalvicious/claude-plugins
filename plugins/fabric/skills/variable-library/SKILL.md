@@ -195,6 +195,8 @@ pipelines, so a Number variable cannot be consumed from one. Use
 
 Dynamic references must be wrapped in Expression objects: `{"value": "@pipeline().libraryVariables.x", "type": "Expression"}`. Bare strings are treated as literals — not resolved.
 
+**A run reads its library variables once, at its start**: a value changed 18 s into a run reached only the next one (observed 2026-12-24, a client's sandbox workspace). A long-running parent never sees a change; each child run it starts does (`data-items`' `references/data-pipeline/data-pipeline.md` § 4).
+
 ## Lakehouse shortcut consumption
 
 **No Lakehouse file brings this skill in**: a `paths:` glob on
@@ -223,7 +225,7 @@ The backing variable must be type **`ItemReference`**, whose value is a `{"works
 
 Two constraints worth knowing before designing around this:
 
-- **Variable libraries are the only supported assignment method.** Shortcut variables cannot be assigned via REST API; the portal's *Manage shortcut → Edit target* pane is the assignment surface, and Git is where the result is read back.
+- **Assign the variable in the portal, in the lakehouse's definition or through the shortcuts API.** Learn gives the portal's *Manage shortcut → Edit target* pane and says other methods, "including REST API assignment, aren't supported" ([Assign variables to shortcuts](https://learn.microsoft.com/fabric/onelake/assign-variables-to-shortcuts), read 2026-12-24). Yet `$(/**/<library>/<variable>)` as the `itemReference` in `shortcuts.metadata.json` held through an update from Git on all six shortcuts of one lakehouse (observed 2026-12-23, one client estate), and the lakehouse's `updateDefinition` set one (observed 2026-12-17, same estate, once). A fabric-cicd publish, which posts each entry of that file to the shortcuts API, kept the variable too (observed 2026-10-16, 1.4.0; `deploy`'s `references/fabric-cicd.md`, *Item-type caveats*). Read the shortcut back: `propertiesConfiguredByVariables` names the variable, resolved to the active value set's workspace and item.
 - The reference is **static** — it points at one item and does not re-resolve across environments by itself. Per-stage behaviour comes from value sets, each pointing at a different item.
 
 Whether shortcuts reach Git at all is controlled by `alm.settings.json` in the same folder, which carries an `Enabled`/`Disabled` state per target type (`Shortcuts.OneLake`, `Shortcuts.AdlsGen2`, `Shortcuts.Dataverse`, `Shortcuts.AmazonS3`, and four more) plus `DataAccessRoles`. A shortcut whose target type is `Disabled` there will not sync — check it before debugging a shortcut that "vanished" on deploy.
