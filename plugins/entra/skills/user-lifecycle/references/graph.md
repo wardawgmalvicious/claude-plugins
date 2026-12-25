@@ -55,8 +55,10 @@ delegated call also needs of the signed-in user.
 
 The Azure CLI's token carried `User.Read.All`, `User.ReadWrite.All` and
 `Group.ReadWrite.All` (observed 2026-12-06, az 2.90.0, one tenant). None
-of those is a permission Learn lists for `subscribedSkus`; whether the
-token carries one that is was not checked.
+of those is a permission Learn lists for `subscribedSkus`, yet the read
+answered on a token holding them and `Directory.AccessAsUser.All`, for an
+active Global Reader (observed 2026-12-24, az 2.90.0, one tenant), so it
+likely follows the user's own role (inferred).
 
 ### Members
 
@@ -80,7 +82,12 @@ token carries one that is was not checked.
   manage the member object type, the member object will also be deleted
   from Microsoft Entra ID"
   ([Remove member](https://learn.microsoft.com/graph/api/group-delete-members), read 2026-12-06).
-  With `User.ReadWrite.All` on the token, that deletes the user.
+  With `User.ReadWrite.All` on the token, that deletes the user. Inside
+  double quotes Git Bash and PowerShell both empty `$ref`, which sends
+  that shorter URL: single-quote it, or write `\$ref` in Bash (run
+  2026-12-24). An owner with no role that writes groups removed a member
+  of an assigned security group by `az rest`
+  (observed 2026-12-24, az 2.90.0, one tenant).
 - **"You can't remove a member from groups with dynamic memberships"**
   (Remove member): the rule decides, so the script leaves the group and
   says so.
@@ -114,7 +121,15 @@ token carries one that is was not checked.
   "any users without a specific location inherit the location of the
   tenant"
   ([Assign or unassign licenses to a group](https://learn.microsoft.com/microsoft-365/admin/manage/manage-group-licenses), read 2026-12-06).
-  The script writes no group's licences.
+  The script writes no group's licences. Putting one on a group,
+  `POST /groups/{id}/assignLicense`, takes
+  `LicenseAssignment.ReadWrite.All`, or the higher
+  `Group.ReadWrite.All`, and one of Directory Writers, Groups
+  Administrator, License Administrator and User Administrator
+  ([group: assignLicense](https://learn.microsoft.com/graph/api/group-assignlicense), read 2026-12-24).
+  The licensing page's step 1 asks for a License Administrator, where
+  its "Before you begin" takes any of the three administrators
+  (read 2026-12-24).
 - **What removing a group-assigned licence directly does was not
   found on a page**, so the script never tries: it removes only a
   licence whose state says direct.

@@ -194,7 +194,7 @@ to `findings.csv`, bar the table's last two lines, counts whose people
   licensed accounts with neither title nor department on one domain, 33
   were shared, service or device accounts by name and 9 were people, 4 of
   them created five weeks before and never signed in; among 30 enabled
-  with no licence sat one leaver's, under a password spray (observed
+  with no licence sat one leaver's (observed
   2026-12-21, one tenant). So never hand either list over as all one
   kind. `findings.csv` dates each account in `createdDateTime`, and in
   `lastSuccessfulSignInDateTime` where `fetch --sign-ins` read it: a
@@ -457,4 +457,5 @@ mermaid-cli. Without `--root` it draws every tree.
 - **Graph by REST only**, through the script or `az rest`: no PowerShell
   module, which signs in apart from `az` and its tenant pin.
 - **Never activate a role or widen a consent for the user.** A `403` is
-  reported with what it needs, and stops the run.
+  reported with what it needs, and stops the run, bar one on step 2's
+  sign-ins read, after which `fetch` runs without the flag.

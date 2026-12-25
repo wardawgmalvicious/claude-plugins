@@ -83,10 +83,20 @@ GET https://graph.microsoft.com/v1.0/users?$select=id,signInActivity&$top=500
   `lastNonInteractiveSignInDateTime` each record an attempt, successful
   or not, and the last success is kept since 2023-12-01 with no backfill
   ([signInActivity](https://learn.microsoft.com/graph/api/resources/signinactivity),
-  read 2026-12-22). One leaver's account read 2026-12-20, 2026-12-09 and,
-  for the last success, 2026-08-10: a password spray kept the first a day
-  old, and the second was a sign-in that failed with `700082` (observed
+  read 2026-12-22). A password spray can keep an unused account's
+  `lastSignInDateTime` a day old, and a sign-in that fails with `700082`
+  moves the other, while the last success stays months back (observed
   2026-12-21, one tenant).
+- **Learn gives this read its own limit, 10 requests a minute per app**,
+  in one tenant and across all of them alike (`GET signInActivity`,
+  [reports limits](https://learn.microsoft.com/graph/throttling-limits#identity-and-access-reports-service-limits),
+  read 2026-12-24), so a tenant past about 5,000 users can meet it, and
+  the Azure CLI's token shares it with other `az` users. `fetch` waits
+  out the `429`'s `Retry-After`, which that page's limits come with
+  unless it says otherwise
+  ([throttling](https://learn.microsoft.com/graph/throttling), read
+  2026-12-24). Where it still ends on a `429`, it wrote nothing, and a
+  rerun starts from the first page: run it without the flag.
 - **`none recorded` under `lastSuccessfulSignInDateTime` in
   `findings.csv` has three causes in a read that worked**: an
   account that never signed in or last did "before April 2020", which
@@ -167,7 +177,8 @@ was sent under one. So ask for all three.
   `Retry-After` response header"; with none, back off exponentially
   ([throttling](https://learn.microsoft.com/graph/throttling)). The
   script does both, five tries a call.
-- For directory objects the quota is per application and tenant, in
+- The sign-ins read has a lower limit of its own (§ "The sign-ins
+  read"). For directory objects the quota is per application and tenant, in
   ResourceUnits per 10 seconds: 3,500 under 50 users, 5,000 from 50 to
   500, 8,000 above. `GET users` costs 2; "`$select` decreases cost by
   1" and "`$expand` increases cost by 1". Writes: 3,000 requests per 2
@@ -251,7 +262,7 @@ seen from a tenant.
 | `403` on a write | the same as on the read | no write permission or role: User Administrator or a custom role holding the three above, activated if eligible, or an app with the write permission |
 | `404` on a write | "The requested resource doesn't exist" | the user was deleted since the fetch, or the folder is another tenant's: fetch again |
 | `400` on a write | "malformed or incorrect" | a value Graph rejects: read its message, correct the cell |
-| `429` after every retry | "Client application has been throttled" | wait, fetch again, and plan again: what already applied drops out of the plan |
+| `429` after every retry | "Client application has been throttled" | on the sign-ins, `fetch` without `--sign-ins`; else wait, fetch again, and plan again: what already applied drops out of the plan |
 
 A `403` whose message names `insufficient_claims` is Conditional Access
 refusing the sign-in, not a missing role (error responses).

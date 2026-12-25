@@ -80,9 +80,11 @@ Privileged Authentication Administrator or a Global Administrator
 The Azure CLI's own token carried `User.Read.All`, `User.ReadWrite.All`
 and `Group.ReadWrite.All` (observed 2026-12-06, az 2.90.0, one tenant),
 which Learn lists as higher-privileged permissions for every write
-here. None is one it lists for reading the licences, and whether the
-token carries one that is was not checked: a `403` from `licences`
-means it does not, and section 7's path reads them by hand. A token's
+here. None is one it lists for reading the licences, yet that read
+answered on such a token, which also held `Directory.AccessAsUser.All`,
+for a Global Reader (observed 2026-12-24, az 2.90.0, one tenant). A user
+with no directory role is untested: on a `403` from `licences`, section
+7's path reads them by hand. A token's
 scopes are its `scp` claim: read them before the first call, never
 printing the token (observed 2026-12-06, jq 1.8.2, on made-up tokens):
 
@@ -158,7 +160,8 @@ in the repo that holds the tenant's other definitions.
   each group's id.
 - **Prefer a group to a direct licence** where the tenant licenses by
   group: the membership then carries the licence, and the script
-  leaves it to the group (section 4).
+  leaves it to the group (section 4). Before licensing a group that
+  already grants access, read section 7's line on it.
 - **A role file is a list, not a state.** Removing a group from the
   file removes nobody from it.
 - **A tenant's role files go in that tenant owner's repo and no
@@ -302,7 +305,16 @@ uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/user-lifecycle.py" leave <user>
   licenses for users, read 2026-12-06).
 - **See or change a group's licences**: Microsoft 365 admin center,
   **Billing** > **Licenses**
-  ([Assign or unassign licenses to a group](https://learn.microsoft.com/microsoft-365/admin/manage/manage-group-licenses), read 2026-12-06).
+  ([Assign or unassign licenses to a group](https://learn.microsoft.com/microsoft-365/admin/manage/manage-group-licenses), read 2026-12-24).
+  **To put one on a group**: there, **Assign licenses**, the group, the
+  subscription, **Assign licenses**, as at least a Groups, License or
+  User Administrator (`references/graph.md`). **Read the group as a list
+  of seats first**: each direct member takes one, so settle who should
+  not, and check the free units cover the members who lack the product.
+  Afterwards read the product's **Errors & issues** tab, since a failure
+  shows there and not at the assignment. The group's owner cannot assign
+  the licence but adds members, so from then on decides who takes a
+  seat: tell the admin who is asked.
 - **Lifecycle Workflows**: section 2's path.
 
 ## 8. Constraints
