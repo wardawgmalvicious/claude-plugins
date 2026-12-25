@@ -60,7 +60,10 @@ workspace (Git only through dev)" (read 2026-10-09). Decision guide:
 **Identity.** Name the identity the deploy will run as, and check:
 
 - a workspace role on the target: Contributor or above for the library
-  and `fab deploy`, Admin for `enable_hard_delete`;
+  and `fab deploy`, Admin for `enable_hard_delete`, and Admin or Member
+  to create an org app or change what it holds: under a Contributor
+  identity, a workspace Admin publishes it once in each stage first
+  (`pbi-items`' `references/apps/apps.md` § 4, REST);
 - for a service principal, on any route, the tenant setting *Service
   principals can call Fabric public APIs* (older Learn pages: *can use
   Fabric APIs*), and, to create an item the target lacks, *Users can

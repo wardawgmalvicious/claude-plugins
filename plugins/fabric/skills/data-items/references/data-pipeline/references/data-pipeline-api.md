@@ -25,7 +25,22 @@ APIs lists the format as the item's default, so omit it.
 | --- | --- | --- |
 | `pipeline-content.json` | yes | The pipeline: activities, parameters, variables |
 | `.platform` | no | Item metadata: `displayName`, `logicalId` |
-| `.schedules` | no | Job-scheduler triggers, one file per item. **Git only on Learn's page**: its parts table lists the two rows above. `getDefinition` returned none for a pipeline holding only an interval-based schedule, which writes none to Git either (2026-11-16); for another type it is unmeasured. Schedules are read and written through the operations below |
+| `.schedules` | no | Job-scheduler triggers, one file per item; next paragraph |
+
+**Learn's parts table leaves `.schedules` out, yet both definition calls
+carry it** (the page read 2026-12-24). `getDefinition` returned a client
+pipeline's portal-written schedule (2026-10-13), and none for a pipeline
+holding only an interval-based one, which writes none to Git either
+(2026-11-16). `updateDefinition` took the part (2026-12-15), and **sending
+it makes the schedules the sender's**, so a definition read, changed and
+sent back whole takes them over. A send without it leaves them alone:
+`data-pipeline.md` § 7, and `rest-api` § Definition APIs, before an
+update. Compare the schedules before and after by configuration, not ID,
+as a publish that carried the part gave them new IDs (`deploy`'s
+`references/fabric-cicd.md`, *Item-type caveats*). **A create or update by
+the operations below makes the caller the owner too**: Learn's owner is
+the identity that "created or last modified the schedule" (its job
+scheduler page, read 2026-12-24).
 
 The activity JSON inside `pipeline-content.json` is `data-pipeline.md`'s
 (§ 2 to § 6), the activity-type enum and per-activity `typeProperties`

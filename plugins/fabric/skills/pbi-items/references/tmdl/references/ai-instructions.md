@@ -15,7 +15,12 @@ by default: *Allow any person with only read permissions to use AI (for
 example, Copilot, Microsoft's MCP tools) on this model and its related
 reports*. It covers the report pane, standalone Copilot and app-scoped
 Copilot in workspace apps, M365 Copilot Chat and Cowork, data agents and
-Microsoft's remote MCP tools.
+Microsoft's remote MCP tools. In the settings pane, a preview, it is
+**Copilot** > **Copilot and Microsoft's MCP tools**, and on the full
+settings page it is under **Explore and AI access**; the pane's
+**Approved for Copilot** is another setting, which grants no access
+([Governance and security](https://learn.microsoft.com/fabric/iq/connectors/governance),
+read 2026-12-24).
 Turned off, an experience spanning several models also drops the model
 and its reports from search for every user, and a model built on
 another doesn't inherit it
@@ -42,12 +47,19 @@ off:
 and Get Dataset In Group return it only to callers with Write permission,
 so its absence is not an answer of off. A third value, `Default`, means
 not set, which "currently allows read-only users to use Copilot", and a
-write of it returns `400 Bad Request` (both pages read 2026-12-22). This
-is as documented, not called here, and the December 2026 feature summary
-of 2026-12-15 dates the API "later this month", so it may not be live in
-every tenant.
+write of it returns `400 Bad Request` (both pages read 2026-12-22), so
+read the value before a write, which cannot put `Default` back. Both
+calls are live in one tenant, in the In Group form,
+`/groups/{groupId}/datasets/{datasetId}`: a model's owner, by `az rest`
+with `--resource https://analysis.windows.net/powerbi/api`, read a value
+on its copy in each of four stages and wrote `Disabled` on the one that
+read `Default`. The other three kept theirs, and Git status showed no
+change (observed 2026-12-24, 2.1.355). So each copy holds its own and Git
+carries none: read every stage's after a promotion, since whether a
+deployment pipeline carries it is untried.
 
-That summary also announces the default becoming the tenant's to choose:
+The December 2026 feature summary of 2026-12-15 also announces the
+default becoming the tenant's to choose:
 "An upcoming tenant-level setting will allow administrators to configure
 the default Copilot access for semantic models." A model with no explicit
 value will inherit it, so if that default changes to off, a model nobody

@@ -253,6 +253,20 @@ model Model
   next, 3.5 minutes later with nothing changed, passed (observed 2026-12-21, one client estate).
   So a deploy that publishes shortcuts and then refreshes retries on that
   error.
+- **Until that refresh, queries fail with the same text, and waiting does
+  not clear it.** An update from Git added two shortcuts, and every DAX
+  query on the Direct Lake on OneLake model over that lakehouse failed
+  `We cannot process this request right now because the OneLake security
+  configuration has changed. Please wait a few minutes and retry.` for
+  about 15 minutes. A refresh by API then passed first time, and the next
+  query answered (observed 2026-12-23, one client estate).
+  The refresh history showed no framing after the update, so refresh every
+  such model over the lakehouse as a step of whatever changes a shortcut.
+- **Refresh the model before a `VACUUM` can delete the version it
+  reads.** A framed model holds one Delta commit version, and queries fail
+  once that version's files are gone
+  ([Vacuuming](https://learn.microsoft.com/fabric/fundamentals/direct-lake-understand-storage#vacuuming),
+  read 2026-12-24; the failure itself not seen).
 - **Adding the same source table twice is not supported** in Power BI
   Desktop or web modeling — XMLA tools can, but **Edit tables** and
   **refresh** then error. So the role-playing fix above usually has to

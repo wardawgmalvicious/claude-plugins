@@ -344,7 +344,19 @@ To keep the results, use a table or an MLV ([mlv.md](references/mlv.md)).
 ## Lakehouse Table Maintenance (impacts SQL Endpoint performance)
 
 - Run `OPTIMIZE` regularly to compact small files (target 128 MB – 1 GB per file)
-- Run `VACUUM` to remove unreferenced files
+- Schedule `VACUUM` with the first frequent load. Each rewrite leaves the
+  files it replaced until a `VACUUM` past the retention, 7 days by
+  default, and `DRY RUN` lists what one would delete
+  ([VACUUM](https://learn.microsoft.com/fabric/data-engineering/delta-lake-vacuum),
+  read 2026-12-24). A micro-batched lakehouse with none held 93.26 GB of
+  silver and gold for 3.21 GB live, about 53 GB of it under 7 days old and
+  so out of a default `VACUUM`'s reach (observed 2026-12-23, one client estate):
+  there, change the rewrite. To size one, set the table folders' bytes in
+  OneLake against the live files' `size_bytes` from `deltalake`'s
+  `DeltaTable(...).get_add_actions(flatten=True)`
+- Refresh a Direct Lake model before a `VACUUM` that could delete the
+  version it reads: `pbi-items`' `references/tmdl/tmdl.md` *Direct Lake
+  Configuration*
 - V-Order is on by default in a workspace created before April 2025 and
   off in a newer one (§ Spark or a Python notebook, above; Learn's
   [Lakehouse and Delta Lake tables](https://learn.microsoft.com/fabric/data-engineering/lakehouse-and-delta-tables),
@@ -403,6 +415,40 @@ real change until then.
 Learn's
 [incremental copy tutorial](https://learn.microsoft.com/fabric/data-factory/tutorial-incremental-copy-data-warehouse-lakehouse)
 takes `MAX(LastModifytime)` with no cap (read 2026-12-22).
+
+**Make a `MERGE` source give one answer however often it is read.**
+SCD2's usual source, the changed rows unioned with themselves under a NULL
+key, reads them twice: once to close the old version, once to open the
+new. Where those rows come from `ROW_NUMBER() OVER (PARTITION BY <key>
+ORDER BY <change time> DESC) = 1` and two of a key's rows share a change
+time, each read can pick a different one. One run left a key with two open
+versions and committed, and every later run failed
+`[DELTA_MULTIPLE_SOURCE_ROW_MATCHING_TARGET_ROW_IN_MERGE]`, 41 in a day
+(observed 2026-12-23, one client estate).
+The opposite split would fail nothing: a version closed, none opened, and
+the key gone from every reader of current rows (reasoned, not seen).
+`.cache()` does not prevent it: with ties made random over 3,000 keys, 730
+ended with two open versions cached, 717 uncached and 0 after
+`.localCheckpoint(eager=True)` (observed 2026-12-23, same estate's sandbox).
+So do both:
+
+- End the `ORDER BY` in a column that cannot tie, such as a hash of the
+  row. A file's modification time can: `rti-items`'
+  `references/eventhouse/references/onelake-availability.md`.
+- Checkpoint the changed rows before the union,
+  `changed = changed.localCheckpoint(eager=True)`, and build both
+  branches from what it returns, or write them to a table first and read
+  that. A checkpoint of the unioned source comes too late: each branch
+  has picked its row by then.
+
+Delta's own guard comes too late as well. In its default `auto` mode it
+materializes a source whose plan holds a window, but as one result, the
+union's two branches worked out inside it (inferred from
+`MergeIntoMaterializeSource.scala` and `DeltaSparkPlanUtils.scala`,
+delta-io/delta v3.2.0 to v4.1.0, read 2026-12-24; Fabric runs its own
+build). To repair a failing table, end the open version loaded first
+where the other starts: a drop and reload loses the history (proposed,
+not run).
 
 **A named `INSERT` list takes schema evolution on Runtime 2.0, not
 1.3.** With `spark.databricks.delta.schema.autoMerge.enabled` on, a

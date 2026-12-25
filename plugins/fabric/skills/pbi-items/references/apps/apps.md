@@ -3,8 +3,8 @@
 How report readers reach content without a workspace role. Two kinds of
 app do it, and Learn keeps them apart: pick the kind in § 1 before
 answering, since one is a Fabric item with a definition and the other
-is not. Nothing here was run in a tenant: each claim is cited, and
-§ 6 lists what no page settles. Past this file, Learn, by the route the
+is not. Each claim is cited or marked observed, and § 6 lists what
+neither settles. Past this file, Learn, by the route the
 skill's `SKILL.md` § 3 names, which also says which side wins when a
 page contradicts a line here; for an org app's REST calls, the spec
 folders in § 4 first.
@@ -95,8 +95,15 @@ Neither page speaks of the two together. The dashboard itself is
 its readers need Pro or PPU unless the workspace is on Premium capacity
 or Fabric F64 or larger (the workspace app page, read 2026-12-01). An
 org app's workspace must be Pro, Fabric trial, Premium capacity or
-Fabric capacity, and its page names no licence for readers (read
-2026-12-01).
+Fabric capacity (the org app page, read 2026-12-01). That page names no
+licence for readers, but the licences page counts org apps among Power
+BI items: below F64 each reader needs Pro, PPU or an individual trial,
+and at any size so does whoever creates or changes the app
+([licences](https://learn.microsoft.com/fabric/enterprise/licenses), read 2026-12-24).
+Check a group's licences before sharing to it: the share is a
+permission, and nothing in the definition or a deploy shows the gap.
+What the F64 line costs is the `capacity` skill's
+`references/size-and-price.md` § 2.
 
 ## 3. Build and change one
 
@@ -162,10 +169,35 @@ optional `.platform`; Learn's two pages hold the property tables (read
 - **Neither holds a member.** Who is in an audience is a permission,
   set by sharing (§ 3), so no definition, commit or deploy carries it.
 
+**Write the logical form in Git, and never paste a `getDefinition`
+answer there**: it names one workspace's items. An app and its audience
+written by hand, a new GUID for each `logicalId` and `elementId`, were
+created by Update From Git in two workspaces, and in each
+`getDefinition` answered in the runtime form: `itemId` and
+`folderObjectId`, no `itemLogicalId`, and `parentAppId` as the app's
+runtime ID. **Leave out `isHidden` and the audience's `isElementHidden`
+where they are false**: Fabric drops them, so a file holding one, as the
+CI/CD page's first sample does, reads Modified in Git status after its
+first update; without them both items read clean (observed 2026-12-24,
+2.1.358).
+
 **REST.** Each type has the generic seven and no more, and
-`rest-api` § Definition APIs has their conventions. A create needs the
-Contributor role, and service principals and managed identities are
-supported (the spec at `bc8ae82`). Learn's overview marks both types
+`rest-api` § Definition APIs has their conventions. The spec asks a
+create for the Contributor role, and supports service principals and
+managed identities (`bc8ae82`), but **a create that holds items moves
+access, so it needs § 2's write and reshare too**. fabric-cicd 1.6.0, as
+a service principal holding Contributor, failed the first create of two
+apps with `UpdateDependencyFailure` and only a report's name for a
+message, while every other item type published. A workspace Admin
+published each app once in each stage, and the same principal then
+published both, unchanged, on the same item IDs (observed 2026-12-24,
+2.1.355; the missing reshare as the cause is inferred). By § 2 a later
+change to what the app holds or shows needs the Admin or Member again:
+untried, as is a publish over a shared audience. A security group is the
+way to give a principal reshare on a model alone, untried too, since the
+API adds no permission to a service principal
+([Post Dataset User In Group](https://learn.microsoft.com/rest/api/power-bi/datasets/post-dataset-user-in-group), read 2026-12-24).
+Learn's overview marks both types
 create "definition only"
 ([Item management overview](https://learn.microsoft.com/rest/api/fabric/articles/item-management/item-management-overview), read 2026-12-01),
 while each spec folder carries a create example without a definition:
@@ -192,9 +224,10 @@ production alone, through an app, with no workspace role.
 
 1. **Make the app in production, or deploy it there**: an org app by
    default, a workspace app for § 1's reasons.
-2. **Share it to a security group per audience**, and give that group
-   no workspace role: Viewer lets it browse the workspace's content,
-   and Contributor or above is not bound by the model's roles.
+2. **Share it to a security group per audience**, its members licensed
+   (§ 2), and give that group no workspace role: Viewer lets it browse
+   the workspace's content, and Contributor or above is not bound by the
+   model's roles.
 3. **Add the same group to the model's role in production** (§ 2), in
    the sitting that deploys the model's first role there.
 4. **Settle what the model's connection asks of a reader** before
@@ -207,13 +240,12 @@ production alone, through an app, with no workspace role.
 
 ## 6. Not settled by a page
 
-- Which identifier form a live `getDefinition` returns for an item
-  element and for `parentAppId`: Learn's REST samples show the runtime
-  form and its Git samples the logical one.
 - Whether a create with no definition succeeds (§ 4).
 - Whether the dashboard editor's identity serves an org app's reader
   as it serves a viewer of the dashboard alone (§ 2).
-- The licence an org app's reader needs (§ 2).
+- Whether a free licence reads an org app at F64 or larger: the
+  licences page asks a free user for the Viewer role on the workspace,
+  which an app's reader does not hold (§ 2).
 - Whether a model whose only role is OLS cuts off a reader in no role
   (§ 2).
 - Which kind the deploy call's update serves (§ 3): Deploy All's page

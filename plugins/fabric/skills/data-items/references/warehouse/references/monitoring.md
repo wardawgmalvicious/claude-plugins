@@ -293,8 +293,12 @@ FROM sys.dm_db_external_tables_log_status;   -- is_blocked: 1 = last update bloc
 EXEC sys.sp_dw_refresh_ext_table 'dbo.<table>';
 ```
 
-Schema changes (add/drop tables or columns, type changes) need the
-full-item Refresh SQL endpoint metadata REST API instead. The full note —
+To force a schema change through (add/drop tables or columns, type
+changes), call the Refresh SQL endpoint metadata REST API instead. The
+sync also finds one unasked: three tables an endpoint did not list, two
+of them day-old shortcuts, appeared after a first query with no refresh
+call (observed 2026-12-24; the query as the trigger is inferred, and the
+endpoint's sync version was not recorded). The full note —
 enablement, upgrade, architecture, limitations — lives in
 **[spark.md](../../spark/spark.md)**; the slow-SQLEP gotcha
 cross-references it in the **rest-api skill**'s `references/gotchas.md`.
